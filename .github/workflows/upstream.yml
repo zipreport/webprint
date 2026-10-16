@@ -1,0 +1,41 @@
+name: upstream-webkitgtk-check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare pin to latest stable WebKitGTK
+        id: check
+        run: |
+          set +e
+          bash engine/webkit-fork/check-upstream.sh
+          bash engine/webkit-fork/check-upstream.sh --quiet
+          echo "drift=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Open an issue on drift
+        if: steps.check.outputs.drift == '1'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const pin = fs.readFileSync('engine/webkit-fork/PIN', 'utf8').trim();
+            const title = `WebKitGTK rebase available (pinned ${pin})`;
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', labels: 'upstream'
+            });
+            if (issues.some(i => i.title === title)) return;
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title, labels: ['upstream'],
+              body: `A newer stable WebKitGTK release is available.\n\nRun:\n\`\`\`\ncd engine/webkit-fork && ./rebase.sh <version>\n\`\`\`\nThen build (Docker) and run the gates in \`engine/webkit-fork/UPSTREAM.md\` before updating \`PIN\`.`
+            });
