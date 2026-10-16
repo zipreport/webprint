@@ -7,11 +7,43 @@ rebasable, and (where possible) upstreamable.
 ## Current pin
 
 - `PIN` = **2.52.6** (also the Ubuntu 26.04 host package).
-- Fork: `zipreport/zwebkitgtk` — base committed as tag `webkitgtk-2.52.6`,
-  our changes as two commits, release tag `webprint-2.52.6-r1`.
+- Fork: `zipreport/zwebkitgtk` (private).
 - Change set = `patches/series/*.patch` (`git format-patch` of the two commits),
   each 20–30 KB; the squashed `patches/webprint-paged-media.patch` is the
   equivalent one-shot diff. Both touch ~31 files.
+
+## Branches (fork = code review surface)
+
+The fork holds our changes on a **review branch**, not only as patches:
+
+| ref | contents |
+|---|---|
+| `webkitgtk-2.52.6` (tag) | pristine upstream base (our original pin) |
+| `webkitgtk-2.54.1` (tag) / `upstream` | pristine base for the next stable |
+| `webprint/paged-media` | **our delta** — the 2 commits, kept here for review/PR |
+| `master` | integrated fork (base + delta) |
+
+Review: `git log webkitgtk-2.52.6..webprint/paged-media` and
+`git diff webkitgtk-2.52.6..webprint/paged-media --stat`.
+
+## Rebase trial: 2.52.6 → 2.54.1
+
+`git rebase webkitgtk-2.54.1 webprint/paged-media` replayed both commits.
+**Result: 6 of 20 files in commit 1 conflicted** (1–2 hunks each); the rest
+applied cleanly.
+
+Conflicted (all files upstream also changed):
+`Source/WebCore/Sources.txt`, `css/CSSPageRule.cpp`, `css/StyleRule.cpp`,
+`css/StyleRule.h`, `page/PrintContext.cpp`,
+`WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp`.
+
+Cleanly applied: `CMakeLists.txt`, the new `CSSMarginRule.*`, `CSSPageRule.h/.idl`,
+`CSSAtRuleID.*`, `CSSParser*`, `PageRuleCollector.*`, `PrintContext.h`.
+
+Typical conflict cause is context/API drift (e.g. 2.54.1 added `LIFETIME_BOUND` to
+`StyleRulePage::selector()`), so resolution is manual but localized — roughly a
+half-day rebase, not a re-port. The trial was aborted (branch left clean) and is
+reproducible: `git rebase webkitgtk-2.54.1 webprint/paged-media`.
 
 ## How versions are tracked
 
