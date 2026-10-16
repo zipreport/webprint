@@ -1,0 +1,247 @@
+{
+  "batch_doc": "b7_report",
+  "batch_jobs": 24,
+  "nproc": 28,
+  "runs": [
+    {
+      "engine": "chrome_cli",
+      "kind": "cold",
+      "workers": 1,
+      "wall": 13.547,
+      "pages": 144,
+      "pages_per_s": 10.6
+    },
+    {
+      "engine": "chrome_cli",
+      "kind": "cold",
+      "workers": 2,
+      "wall": 7.863,
+      "pages": 144,
+      "pages_per_s": 18.3
+    },
+    {
+      "engine": "chrome_cli",
+      "kind": "cold",
+      "workers": 4,
+      "wall": 4.551,
+      "pages": 144,
+      "pages_per_s": 31.6
+    },
+    {
+      "engine": "chrome_cli",
+      "kind": "cold",
+      "workers": 8,
+      "wall": 10.08,
+      "pages": 144,
+      "pages_per_s": 14.3
+    },
+    {
+      "engine": "chrome_cli",
+      "kind": "cold",
+      "workers": 16,
+      "wall": 5.988,
+      "pages": 144,
+      "pages_per_s": 24.0
+    },
+    {
+      "engine": "chrome_cli",
+      "kind": "cold",
+      "workers": 28,
+      "wall": 3.267,
+      "pages": 144,
+      "pages_per_s": 44.1
+    },
+    {
+      "engine": "weasy_cli",
+      "kind": "cold",
+      "workers": 1,
+      "wall": 26.113,
+      "pages": 144,
+      "pages_per_s": 5.5
+    },
+    {
+      "engine": "weasy_cli",
+      "kind": "cold",
+      "workers": 2,
+      "wall": 12.782,
+      "pages": 144,
+      "pages_per_s": 11.3
+    },
+    {
+      "engine": "weasy_cli",
+      "kind": "cold",
+      "workers": 4,
+      "wall": 6.549,
+      "pages": 144,
+      "pages_per_s": 22.0
+    },
+    {
+      "engine": "weasy_cli",
+      "kind": "cold",
+      "workers": 8,
+      "wall": 4.503,
+      "pages": 144,
+      "pages_per_s": 32.0
+    },
+    {
+      "engine": "weasy_cli",
+      "kind": "cold",
+      "workers": 16,
+      "wall": 2.994,
+      "pages": 144,
+      "pages_per_s": 48.1
+    },
+    {
+      "engine": "weasy_cli",
+      "kind": "cold",
+      "workers": 28,
+      "wall": 2.213,
+      "pages": 144,
+      "pages_per_s": 65.1
+    },
+    {
+      "engine": "wkhtmltopdf",
+      "kind": "cold",
+      "workers": 1,
+      "wall": 7.53,
+      "pages": 96,
+      "pages_per_s": 12.7
+    },
+    {
+      "engine": "wkhtmltopdf",
+      "kind": "cold",
+      "workers": 2,
+      "wall": 3.873,
+      "pages": 96,
+      "pages_per_s": 24.8
+    },
+    {
+      "engine": "wkhtmltopdf",
+      "kind": "cold",
+      "workers": 4,
+      "wall": 2.01,
+      "pages": 96,
+      "pages_per_s": 47.8
+    },
+    {
+      "engine": "wkhtmltopdf",
+      "kind": "cold",
+      "workers": 8,
+      "wall": 1.026,
+      "pages": 96,
+      "pages_per_s": 93.5
+    },
+    {
+      "engine": "wkhtmltopdf",
+      "kind": "cold",
+      "workers": 16,
+      "wall": 0.7,
+      "pages": 96,
+      "pages_per_s": 137.1
+    },
+    {
+      "engine": "wkhtmltopdf",
+      "kind": "cold",
+      "workers": 28,
+      "wall": 0.452,
+      "pages": 96,
+      "pages_per_s": 212.3
+    },
+    {
+      "engine": "chrome_warm",
+      "kind": "warm",
+      "workers": 1,
+      "wall": 3.321,
+      "pages": 144,
+      "pages_per_s": 43.4
+    },
+    {
+      "engine": "chrome_warm",
+      "kind": "warm",
+      "workers": 2,
+      "wall": 2.469,
+      "pages": 144,
+      "pages_per_s": 58.3
+    },
+    {
+      "engine": "chrome_warm",
+      "kind": "warm",
+      "workers": 4,
+      "wall": 1.872,
+      "pages": 144,
+      "pages_per_s": 76.9
+    },
+    {
+      "engine": "chrome_warm",
+      "kind": "warm",
+      "workers": 8,
+      "wall": 1.77,
+      "pages": 144,
+      "pages_per_s": 81.3
+    },
+    {
+      "engine": "chrome_warm",
+      "kind": "warm",
+      "workers": 16,
+      "wall": 1.851,
+      "pages": 144,
+      "pages_per_s": 77.8
+    },
+    {
+      "engine": "chrome_warm",
+      "kind": "warm",
+      "workers": 28,
+      "wall": 3.925,
+      "pages": 144,
+      "pages_per_s": 36.7
+    },
+    {
+      "engine": "weasy_warm",
+      "kind": "warm",
+      "workers": 1,
+      "wall": 15.395,
+      "pages": 144,
+      "pages_per_s": 9.4
+    },
+    {
+      "engine": "weasy_warm",
+      "kind": "warm",
+      "workers": 2,
+      "wall": 8.58,
+      "pages": 144,
+      "pages_per_s": 16.8
+    },
+    {
+      "engine": "weasy_warm",
+      "kind": "warm",
+      "workers": 4,
+      "wall": 4.973,
+      "pages": 144,
+      "pages_per_s": 29.0
+    },
+    {
+      "engine": "weasy_warm",
+      "kind": "warm",
+      "workers": 8,
+      "wall": 4.173,
+      "pages": 144,
+      "pages_per_s": 34.5
+    },
+    {
+      "engine": "weasy_warm",
+      "kind": "warm",
+      "workers": 16,
+      "wall": 3.523,
+      "pages": 144,
+      "pages_per_s": 40.9
+    },
+    {
+      "engine": "weasy_warm",
+      "kind": "warm",
+      "workers": 28,
+      "wall": 3.69,
+      "pages": 144,
+      "pages_per_s": 39.0
+    }
+  ]
+}

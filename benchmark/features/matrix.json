@@ -1,0 +1,72 @@
+{
+  "Chrome": {
+    "size": {
+      "ok": true,
+      "evidence": "420x595pt (A5=420x595)"
+    },
+    "margin_top": {
+      "ok": true,
+      "evidence": "7/7 pages carry header"
+    },
+    "page_counter": {
+      "ok": true,
+      "evidence": "'PAGE 1'&'PAGE 2'=True, 7/7 pages"
+    },
+    "page_total": {
+      "ok": true,
+      "evidence": "expected 'TOTAL 7'"
+    },
+    "string_set": {
+      "ok": false,
+      "evidence": "0/3 pages show running string"
+    },
+    "thead_repeat": {
+      "ok": true,
+      "evidence": "header on 3/3 pages"
+    },
+    "tfoot_repeat": {
+      "ok": true,
+      "evidence": "footer on 4/4 pages"
+    },
+    "break_before": {
+      "ok": true,
+      "evidence": "pages=3 idx={'MARK1': 0, 'MARK2': 1, 'MARK3': 2}"
+    },
+    "named_pages": {
+      "ok": true,
+      "evidence": "2 distinct page sizes"
+    },
+    "links": {
+      "ok": true,
+      "evidence": "link annotation present"
+    },
+    "bookmarks": {
+      "ok": false,
+      "evidence": "empty outline"
+    },
+    "fonts": {
+      "ok": true,
+      "evidence": "font program embedded"
+    },
+    "tagged": {
+      "ok": true,
+      "evidence": "MarkInfo=True StructTreeRoot=True"
+    },
+    "pdfa": {
+      "ok": false,
+      "evidence": "no PDF/A XMP"
+    },
+    "svg_text": {
+      "ok": true,
+      "evidence": "SVG text extractable"
+    },
+    "grid": {
+      "ok": true,
+      "evidence": "1 pages, all items=yes"
+    },
+    "determinism": {
+      "ok": true,
+      "evidence": "text-identical=True, bytes-identical-ex-dates=True"
+    }
+  }
+}

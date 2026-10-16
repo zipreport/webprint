@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "b1_text_1",
+      "class": "B1_text",
+      "path": "b1_text_1.html",
+      "nominal_pages": 1,
+      "repeats": 1
+    },
+    {
+      "id": "b1_text_10",
+      "class": "B1_text",
+      "path": "b1_text_10.html",
+      "nominal_pages": 10,
+      "repeats": 1
+    },
+    {
+      "id": "b1_text_100",
+      "class": "B1_text",
+      "path": "b1_text_100.html",
+      "nominal_pages": 100,
+      "repeats": 1
+    },
+    {
+      "id": "b1_text_500",
+      "class": "B1_text",
+      "path": "b1_text_500.html",
+      "nominal_pages": 500,
+      "repeats": 1
+    },
+    {
+      "id": "b2_tables_40",
+      "class": "B2_tables",
+      "path": "b2_tables_40.html",
+      "nominal_pages": 40,
+      "repeats": 1
+    },
+    {
+      "id": "b3_mixed_20",
+      "class": "B3_mixed",
+      "path": "b3_mixed_20.html",
+      "nominal_pages": 20,
+      "repeats": 1
+    },
+    {
+      "id": "b4_invoice",
+      "class": "B4_short",
+      "path": "b4_invoice.html",
+      "nominal_pages": 1,
+      "repeats": 1
+    },
+    {
+      "id": "b6_paged_15",
+      "class": "B6_pagedmedia",
+      "path": "b6_paged_15.html",
+      "nominal_pages": 15,
+      "repeats": 1
+    },
+    {
+      "id": "b7_report",
+      "class": "B7_complex",
+      "path": "b7_report.html",
+      "nominal_pages": 12,
+      "repeats": 1
+    },
+    {
+      "id": "b8_brochure",
+      "class": "B8_brochure",
+      "path": "b8_brochure.html",
+      "nominal_pages": 7,
+      "repeats": 1,
+      "source": "zipreport examples/reports/product_brochure"
+    }
+  ]
+}

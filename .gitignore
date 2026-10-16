@@ -1,0 +1,25 @@
+# virtualenvs / node
+.venv/
+benchmark/.venv/
+benchmark/node_modules/
+
+# downloaded / external binaries (recreated by bootstrap scripts)
+third_party/
+benchmark/engines/
+
+# generated benchmark/feature outputs (reports + JSON are kept)
+benchmark/results/_out/
+benchmark/features/_out/
+
+# scratch / debug outputs
+out6/
+.webprint-overlay-tmp/
+
+# WebKit fork build volume + vendored source tarball.
+# The fork itself lives in its own git repo: zipreport/zwebkitgtk
+engine/webkit-fork/build/
+engine/webkit-fork/cache/
+
+# python
+__pycache__/
+*.pyc

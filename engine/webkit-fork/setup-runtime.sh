@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run INSIDE the build container: install the built helper processes and injected
+# bundle where the (uninstalled) 6.0 library looks for them, plus pdf tooling.
+set -euo pipefail
+B="${BUILD_DIR:-/build/build}"
+
+mkdir -p /usr/local/libexec/webkitgtk-6.0
+cp "$B"/bin/WebKitNetworkProcess "$B"/bin/WebKitWebProcess /usr/local/libexec/webkitgtk-6.0/ 2>/dev/null || true
+cp "$B"/bin/WebKitGPUProcess /usr/local/libexec/webkitgtk-6.0/ 2>/dev/null || true
+
+mkdir -p /usr/local/lib/webkitgtk-6.0/injected-bundle
+cp "$B"/lib/libwebkitgtkinjectedbundle.so /usr/local/lib/webkitgtk-6.0/injected-bundle/ 2>/dev/null || true
+
+apt-get install -y -qq poppler-utils dbus-x11 libgl1-mesa-dri >/dev/null 2>&1 || true
+echo "runtime helpers installed under /usr/local/lib{exec,}/webkitgtk-6.0"

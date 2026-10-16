@@ -1,0 +1,32 @@
+# Reproducible WebKitGTK source build for the WebPrint fork (ADR-002).
+#   docker build -f Dockerfile --build-arg GTK4=OFF -t zwebkitgtk .
+# The source tarball must be present in ./cache (see build.sh).
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Build tools + the distro's WebKit dependency set (needs deb-src for build-dep).
+RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential cmake ninja-build ccache git python3 ruby perl \
+      curl ca-certificates pkg-config xz-utils \
+ && apt-get build-dep -y webkit2gtk \
+ && rm -rf /var/lib/apt/lists/*
+
+ARG WEBKIT=2.52.6
+COPY cache/webkitgtk-${WEBKIT}.tar.xz /src/
+RUN cd /src && tar xf webkitgtk-${WEBKIT}.tar.xz
+
+# GTK4=ON  -> libwebkitgtk-6.0   (GTK4 ABI)
+# GTK4=OFF -> libwebkit2gtk-4.1  (GTK3 ABI, matches the current engine)
+ARG GTK4=OFF
+ENV CCACHE_DIR=/ccache
+RUN cmake -S /src/webkitgtk-${WEBKIT} -B /build -GNinja -DPORT=GTK \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+      -DENABLE_DOCUMENTATION=OFF -DENABLE_MINIBROWSER=OFF \
+      -DENABLE_SPEECH_SYNTHESIS=OFF -DUSE_LIBBACKTRACE=OFF \
+      -DUSE_GTK4=${GTK4} \
+ && ccache -M 20G \
+ && ninja -C /build -j 8    # -j8 avoids OOM on unified WebCore translation units

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Build the pinned WebKitGTK source in Docker. Reproducible, no host root.
+#   ./build.sh              # GTK4=OFF (4.1 ABI, matches the engine)
+#   GTK4=ON ./build.sh      # 6.0 ABI
+#   DEBUG=1 ./build.sh      # start a persistent container with the tree mounted
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WEBKIT="$(cat "$HERE/PIN")"
+TARBALL="cache/webkitgtk-${WEBKIT}.tar.xz"
+GTK4="${GTK4:-OFF}"
+
+if [ ! -f "$HERE/$TARBALL" ]; then
+  echo "missing $TARBALL; fetching..." >&2
+  mkdir -p "$HERE/cache"
+  curl -fsSL -o "$HERE/$TARBALL" "https://webkitgtk.org/releases/webkitgtk-${WEBKIT}.tar.xz"
+fi
+
+if [ "${DEBUG:-0}" = "1" ]; then
+  # Persistent container so configure/build can be iterated and logged.
+  docker rm -f webkit-build 2>/dev/null || true
+  docker run -d --name webkit-build \
+    -v "$HERE/$TARBALL:/cache/$(basename "$TARBALL"):ro" \
+    -v "$HERE/build:/build" \
+    ubuntu:24.04 sleep infinity
+  echo "container 'webkit-build' running; exec into it, e.g.:"
+  echo "  docker exec -it webkit-build bash"
+  exit 0
+fi
+
+docker build -f "$HERE/Dockerfile" --build-arg GTK4="$GTK4" \
+  -t "zwebkitgtk:${WEBKIT}-gtk4-${GTK4}" "$HERE"
+echo "built image zwebkitgtk:${WEBKIT}-gtk4-${GTK4}"

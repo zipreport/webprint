@@ -1,0 +1,488 @@
+"""WebPrint engine — headless HTML/CSS -> PDF on WebKitGTK's print path.
+
+Phase 0b spike: use the WebKit port's existing printing facilities (no WebCore
+patches yet). WebKitGTK 2.52 paints through the Skia/PDF backend, so output is
+vector with embedded/subset fonts and selectable text.
+
+Entry points:
+  * ``WebKitSession`` — owns one ephemeral context + window/WebView and renders
+    many documents (the warm-worker building block).
+  * ``WebKitEngine``  — convenience wrapper holding a session for its lifetime.
+
+Security (ADR-001 / untrusted HTML):
+  * page JavaScript, plugins, media, WebGL, storage and persistence are off;
+  * the context is ephemeral (no cookies, cache or site data persisted);
+    * the document and its assets are served through a custom ``webprint://``
+    scheme confined to a bundle directory (path-traversal safe, per-asset size
+    capped); oversized documents are rejected before load;
+  * main-frame navigation is locked to the initial document; the doc is loaded
+    from a non-file origin so local ``file://`` reads are blocked by WebKit;
+  * network egress cannot be blocked from inside WebKitGTK (2.52 forbids
+    overriding built-in schemes), so untrusted documents must be rendered under
+    the process sandbox in ``scripts/webprint-sandbox.sh`` (bubblewrap,
+    ``--unshare-net``).
+"""
+import mimetypes
+import os
+import re
+import subprocess
+import time
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("WebKit", "6.0")
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
+from gi.repository import WebKit as WebKit2  # 6.0 namespace, aliased to limit churn
+
+PAGE_SIZES = {"A4": Gtk.PAPER_NAME_A4, "A3": Gtk.PAPER_NAME_A3,
+              "A5": Gtk.PAPER_NAME_A5, "LETTER": Gtk.PAPER_NAME_LETTER,
+              "LEGAL": Gtk.PAPER_NAME_LEGAL}
+_UNIT_MM = {"mm": 1.0, "cm": 10.0, "in": 25.4, "pt": 25.4 / 72.0, "px": 25.4 / 96.0}
+
+
+def _iter_page_blocks(css):
+    i = 0
+    while True:
+        j = css.find("@page", i)
+        if j < 0:
+            return
+        k = css.find("{", j)
+        if k < 0:
+            return
+        depth, p = 1, k + 1
+        while p < len(css) and depth:
+            depth += (css[p] == "{") - (css[p] == "}")
+            p += 1
+        yield css[j:p]
+        i = p
+
+
+def parse_page_css(html_path):
+    """Read base @page size/margins. WebKitGTK ignores CSS @page margins, so we
+    emulate them through GtkPageSetup."""
+    import re
+    try:
+        css = open(html_path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return None, None
+    for block in _iter_page_blocks(css):
+        head = block[:block.find("{")]
+        if ":" in head[len("@page"):]:          # named or pseudo page, skip
+            continue
+        body = block[block.find("{") + 1:block.rfind("}")]
+        size = re.search(r"(?:^|;|\s)size\s*:\s*([^;]+)", body)
+        margin = re.search(r"(?:^|;|\s)margin\s*:\s*([^;]+)", body)
+        size_name = None
+        if size:
+            for tok in size.group(1).split():
+                if tok.upper() in PAGE_SIZES:
+                    size_name = tok.upper()
+                    break
+            if size_name is None:
+                # Arbitrary size: `<length>{1,2}` (e.g. "210mm 14mm").
+                lengths = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
+                           for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", size.group(1))
+                           if n]
+                if len(lengths) >= 2:
+                    size_name = (lengths[0], lengths[1])
+                elif len(lengths) == 1:
+                    size_name = (lengths[0], lengths[0])
+        margins = None
+        if margin:
+            vals = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
+                    for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", margin.group(1))]
+            if len(vals) == 1:
+                margins = {s: vals[0] for s in ("top", "bottom", "left", "right")}
+            elif len(vals) == 2:
+                margins = {"top": vals[0], "bottom": vals[0],
+                           "left": vals[1], "right": vals[1]}
+            elif len(vals) >= 4:
+                margins = {"top": vals[0], "right": vals[1],
+                           "bottom": vals[2], "left": vals[3]}
+        return size_name, margins
+    return None, None
+
+SERVE_SCHEME = "webprint"
+VENDOR_PREFIX = "_webprint/"
+VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
+_WEBPRINT_READY = "webprintReady"
+MIME = mimetypes.MimeTypes()
+for _ext, _t in {".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",
+                 ".otf": "font/otf", ".svg": "image/svg+xml", ".webp": "image/webp",
+                 ".json": "application/json", ".mjs": "text/javascript"}.items():
+    MIME.add_type(_t, _ext)
+
+
+class SecurityPolicy:
+    """Resource policy for rendering untrusted documents."""
+
+    def __init__(self, js=False, max_doc_bytes=64 * 1024 * 1024,
+                 max_asset_bytes=64 * 1024 * 1024):
+        self.js = js
+        self.max_doc_bytes = max_doc_bytes
+        self.max_asset_bytes = max_asset_bytes
+
+    def __repr__(self):
+        return (f"SecurityPolicy(js={self.js}, max_doc_mb={self.max_doc_bytes >> 20}, "
+                f"max_asset_mb={self.max_asset_bytes >> 20})")
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+class RenderResult:
+    __slots__ = ("path", "bytes", "load_s", "print_s", "total_s", "pages", "rss_mb", "hwm_mb")
+
+    def __init__(self, path, nbytes, load_s, print_s, total_s, pages, rss_mb=None, hwm_mb=None):
+        self.path, self.bytes = path, nbytes
+        self.load_s, self.print_s, self.total_s = load_s, print_s, total_s
+        self.pages, self.rss_mb, self.hwm_mb = pages, rss_mb, hwm_mb
+
+    def as_dict(self):
+        d = {"path": self.path, "bytes": self.bytes, "load_s": round(self.load_s, 4),
+             "print_s": round(self.print_s, 4), "total_s": round(self.total_s, 4),
+             "pages": self.pages}
+        if self.rss_mb is not None:
+            d["rss_mb"] = round(self.rss_mb, 1)
+            d["hwm_mb"] = round(self.hwm_mb, 1)
+        return d
+
+
+def process_rss_mb():
+    rss = hwm = 0.0
+    try:
+        with open("/proc/self/status") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    rss = int(line.split()[1]) / 1024
+                elif line.startswith("VmHWM:"):
+                    hwm = int(line.split()[1]) / 1024
+    except OSError:
+        pass
+    return rss, hwm
+
+
+class WebKitSession:
+    """Owns one ephemeral context + view; renders documents sequentially."""
+
+    def __init__(self, policy=None, user_agent=None, bundle_root=None, ready_message=None,
+                 paged=False):
+        self.policy = policy or SecurityPolicy()
+        self.user_agent = user_agent
+        self.bundle_root = os.path.realpath(bundle_root) if bundle_root else None
+        self.paged = paged
+        self.ready_message = ready_message or (_WEBPRINT_READY if paged else None)
+        self._win = None
+        self._web = None
+        self._ctx = None
+        self._allowed_uri = None
+        self._start_print = None
+        self.blocked_assets = 0
+
+    def _on_ready(self, ucm, result):
+        if callable(self._start_print):
+            self._start_print()
+
+    # -- setup -----------------------------------------------------------
+    def _ensure(self):
+        if self._web is not None:
+            return
+        # WebKitGTK 6.0: custom schemes live on the (default) WebContext; the
+        # per-view isolation comes from an ephemeral NetworkSession.
+        ctx = WebKit2.WebContext.get_default()
+        try:
+            ctx.unregister_uri_scheme(SERVE_SCHEME)
+        except Exception:  # noqa: BLE001
+            pass
+        ctx.register_uri_scheme(SERVE_SCHEME, self._serve)
+        self._ctx = ctx
+
+        session = WebKit2.NetworkSession.new_ephemeral()
+        self._web = WebKit2.WebView(settings=self._settings(), network_session=session)
+        self._web.connect("decide-policy", self._on_decide_policy)
+        if self.ready_message and self.policy.js:
+            ucm = self._web.get_user_content_manager()
+            ucm.register_script_message_handler(self.ready_message)
+            ucm.connect(f"script-message-received::{self.ready_message}", self._on_ready)
+        self._win = Gtk.Window()
+        self._win.set_child(self._web)
+        self._win.set_default_size(1024, 768)
+        self._win.present()
+
+    def _settings(self):
+        s = WebKit2.Settings()
+        s.set_enable_javascript(self.policy.js)
+        for setter, val in (
+            ("set_enable_plugins", False), ("set_enable_webgl", False),
+            ("set_enable_webaudio", False), ("set_enable_mediasource", False),
+            ("set_enable_media", False), ("set_enable_hyperlink_auditing", False),
+            ("set_enable_dns_prefetching", False), ("set_enable_offline_web_application_cache", False),
+            ("set_enable_page_cache", False), ("set_enable_html5_local_storage", False),
+            ("set_enable_html5_database", False), ("set_enable_smooth_scrolling", False),
+            ("set_allow_file_access_from_file_urls", False),
+            ("set_allow_universal_access_from_file_urls", False),
+        ):
+            try:
+                getattr(s, setter)(val)
+            except (AttributeError, TypeError):
+                pass
+        if self.user_agent:
+            s.set_user_agent(self.user_agent)
+        return s
+
+    # -- scheme handlers -------------------------------------------------
+    def _empty(self, request, mime="text/plain"):
+        request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(b"")), 0, mime)
+
+    def _inject(self, data):
+        """Inject the vendored Paged.js polyfill + ready handshake into HTML."""
+        snippet = (
+            "<script>window.PagedConfig={auto:true,after:function(){"
+            "try{window.webkit.messageHandlers.%s.postMessage('ready')}catch(e){}}};</script>"
+            '<script src="%s://local/%spaged.polyfill.js"></script>' % (
+                self.ready_message, SERVE_SCHEME, VENDOR_PREFIX))
+        import re
+        s = data.decode("utf-8", "replace")
+        s2, n = re.subn(r"(<head[^>]*>)", lambda m: m.group(1) + snippet, s,
+                        count=1, flags=re.I)
+        if not n:
+            s2 = snippet + s
+        return s2.encode("utf-8")
+
+    def _serve_file(self, request, root, rel, inject=False):
+        target = os.path.realpath(os.path.join(root, rel))
+        if target != root and not target.startswith(root + os.sep):
+            self.blocked_assets += 1                       # path traversal
+            self._empty(request)
+            return
+        if not os.path.isfile(target):
+            self.blocked_assets += 1
+            self._empty(request)
+            return
+        size = os.path.getsize(target)
+        limit = self.policy.max_doc_bytes if target.lower().endswith((".html", ".htm")) \
+            else self.policy.max_asset_bytes
+        if size > limit:
+            self.blocked_assets += 1                       # oversized asset
+            self._empty(request)
+            return
+        with open(target, "rb") as f:
+            data = f.read()
+        if inject and target.lower().endswith((".html", ".htm")):
+            data = self._inject(data)
+        mime = MIME.guess_type(target)[0] or "application/octet-stream"
+        request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data)), len(data), mime)
+
+    def _serve(self, request, *_):
+        """Serve bundle files, or vendored engine assets under ``_webprint/``."""
+        rel = (request.get_path() or "").lstrip("/")
+        if rel.startswith(VENDOR_PREFIX):
+            return self._serve_file(request, os.path.realpath(VENDOR_DIR),
+                                    rel[len(VENDOR_PREFIX):])
+        if self.bundle_root is None:
+            self.blocked_assets += 1
+            self._empty(request)
+            return
+        return self._serve_file(request, self.bundle_root, rel, inject=self.paged)
+
+    def _on_decide_policy(self, webview, decision, dtype):
+        if dtype == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+            action = decision.get_navigation_action()
+            uri = action.get_request().get_uri() if action else None
+            if self._allowed_uri and uri == self._allowed_uri:
+                decision.use()
+            else:
+                decision.ignore()
+            return True
+        if dtype == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+            decision.ignore()
+            return True
+        return False
+
+    # -- render ----------------------------------------------------------
+    def render(self, html_path, out_pdf, base_uri=None, page_size=None,
+               margin_mm=None, timeout=60, dpi=None):
+        self._ensure()
+        out_pdf = os.path.abspath(out_pdf)
+        if os.path.exists(out_pdf):
+            os.remove(out_pdf)
+        self.blocked_assets = 0
+
+        if not base_uri:
+            if not os.path.isfile(html_path):
+                raise RenderError(f"input not found: {html_path}")
+            size = os.path.getsize(html_path)
+            if size > self.policy.max_doc_bytes:
+                raise RenderError(f"document exceeds size limit ({size} > {self.policy.max_doc_bytes} bytes)")
+
+        if base_uri:
+            uri = self._allowed_uri = base_uri
+        else:
+            if self.bundle_root is None:
+                self.bundle_root = os.path.realpath(os.path.dirname(os.path.abspath(html_path)))
+            uri = self._allowed_uri = f"{SERVE_SCHEME}://local/{os.path.basename(html_path)}"
+
+        eff_size, eff_margins = page_size, margin_mm
+        if not base_uri:
+            p_size, p_margins = parse_page_css(html_path)
+            if eff_size is None:
+                eff_size = p_size
+            if eff_margins is None:
+                eff_margins = p_margins
+
+        loop = GLib.MainLoop()
+        st = {"t0": time.perf_counter(), "t_load": None, "error": None, "printed": False}
+
+        def stop():
+            if loop.is_running():
+                loop.quit()
+
+        def on_failed(wv, event, failed_uri, err):
+            st["error"] = f"load failed ({failed_uri}): {err.message}"
+            stop()
+
+        def start_print():
+            if st["printed"]:
+                return
+            st["printed"] = True
+            st["t_load"] = time.perf_counter()
+            op = WebKit2.PrintOperation.new(self._web)
+            settings = Gtk.PrintSettings()
+            settings.set("printer", "Print to File")
+            settings.set("output-uri", "file://" + out_pdf)
+            settings.set("output-file-format", "pdf")
+            if dpi:
+                settings.set_resolution(int(dpi))
+                settings.set_resolution_xy(int(dpi), int(dpi))
+            op.set_print_settings(settings)
+            if eff_size or eff_margins is not None:
+                op.set_page_setup(self._page_setup(eff_size, eff_margins))
+            op.connect("finished", lambda *a: stop())
+            op.connect("failed", lambda o, e: (st.__setitem__("error", e.message), stop()))
+            op.print_()
+
+        def on_load(wv, event):
+            if event != WebKit2.LoadEvent.FINISHED:
+                return
+            if self.ready_message and self.policy.js:
+                # wait for the page (e.g. Paged.js) to signal completion
+                GLib.timeout_add_seconds(timeout, lambda: (start_print(), False)[1])
+            else:
+                start_print()
+
+        def on_timeout():
+            st["error"] = st["error"] or f"timeout after {timeout}s"
+            stop()
+            return False
+
+        handlers = [self._web.connect("load-failed", on_failed),
+                    self._web.connect("load-changed", on_load)]
+        self._start_print = start_print
+        tid = GLib.timeout_add_seconds(timeout, on_timeout)
+        try:
+            self._web.load_uri(uri)
+            loop.run()
+        finally:
+            self._start_print = None
+            GLib.source_remove(tid)
+            for hid in handlers:
+                self._web.disconnect(hid)
+
+        total = time.perf_counter() - st["t0"]
+        if st["error"]:
+            raise RenderError(st["error"])
+        if not os.path.exists(out_pdf):
+            raise RenderError("no PDF produced")
+        rss, hwm = process_rss_mb()
+        load_s = (st["t_load"] - st["t0"]) if st["t_load"] else total
+        print_s = (total - load_s) if st["t_load"] else 0.0
+        return RenderResult(out_pdf, os.path.getsize(out_pdf), load_s, print_s,
+                            total, _count_pages(out_pdf), rss, hwm)
+
+    @staticmethod
+    def _page_setup(page_size, margins):
+        """margins: None, a float (uniform mm), or a dict mm per side."""
+        setup = Gtk.PageSetup()
+        if isinstance(page_size, tuple):
+            w_mm, h_mm = page_size
+            setup.set_paper_size(Gtk.PaperSize.new_custom(
+                "webprint", "webprint", w_mm, h_mm, Gtk.Unit.MM))
+        elif page_size:
+            setup.set_paper_size(Gtk.PaperSize.new(PAGE_SIZES.get(page_size.upper(), page_size)))
+        if margins is not None:
+            if isinstance(margins, (int, float)):
+                margins = {"top": margins, "bottom": margins,
+                           "left": margins, "right": margins}
+            for side in ("top", "bottom", "left", "right"):
+                if side in margins:
+                    getattr(setup, f"set_{side}_margin")(
+                        float(margins[side]), Gtk.Unit.MM)
+        return setup
+
+    def reset(self):
+        if self._web is not None:
+            try:
+                self._web.stop_loading()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def close(self):
+        if self._win is not None:
+            try:
+                self._win.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+        self._win = self._web = self._ctx = None
+
+
+class WebKitEngine:
+    """Single-document convenience API; holds a session for repeated renders."""
+
+    def __init__(self, js=False, timeout=60, base_uri=None, page_size=None,
+                 margin_mm=None, user_agent=None, policy=None, bundle_root=None, dpi=None,
+                 ready_message=None, paged=False):
+        self.timeout = timeout
+        self.paged = paged
+        self.ready_message = ready_message
+        self.base_uri = base_uri
+        self.page_size = page_size
+        self.margin_mm = margin_mm
+        self.user_agent = user_agent
+        self.policy = policy or SecurityPolicy(js=js or paged)
+        if paged:
+            self.policy.js = True               # Paged.js requires JS
+        self.bundle_root = bundle_root
+        self.dpi = dpi
+        self._session = None
+
+    def render(self, html_path, out_pdf, timeout=None):
+        if self._session is None:
+            self._session = WebKitSession(policy=self.policy, user_agent=self.user_agent,
+                                          bundle_root=self.bundle_root,
+                                          ready_message=self.ready_message, paged=self.paged)
+        return self._session.render(html_path, out_pdf, base_uri=self.base_uri,
+                                    page_size=self.page_size, margin_mm=self.margin_mm,
+                                    timeout=timeout or self.timeout, dpi=self.dpi)
+
+    def close(self):
+        if self._session is not None:
+            self._session.close()
+            self._session = None
+
+
+def _count_pages(pdf_path):
+    try:
+        out = subprocess.run(["pdfinfo", pdf_path], capture_output=True, text=True,
+                             timeout=10).stdout
+        m = re.search(r"^Pages:\s+(\d+)", out, re.M)
+        if m:
+            return int(m.group(1))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from pypdf import PdfReader
+        return len(PdfReader(pdf_path).pages)
+    except Exception:  # noqa: BLE001
+        return -1

@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Styled HTML header/footer via band overlays.
+
+Native `@page` margin boxes render limited (text) content. For fully styled
+header/footer *blocks* (logos, gradients, borders, columns) we render the
+header and footer as their own small (band) documents — arbitrary HTML/CSS —
+with the same engine, one band page per content page, then merge each band into
+the corresponding margin. Bands cover only the margins, so content is preserved.
+
+Subcommands:
+  build-bands --content-pdf C [--header H] [--footer F] [--source-html S]
+              [--header-mm N] [--footer-mm N] --out-dir DIR
+  merge --content-pdf C [--header-pdf HP] [--footer-pdf FP]
+        [--header-mm N] [--footer-mm N] --out final.pdf
+
+Tokens in header/footer HTML: {page} {pages} {section} {title} {date}
+"""
+import argparse
+import datetime
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+MM2PT = 72.0 / 25.4
+PAGE_SIZES_MM = {"A4": (210, 297), "A5": (148, 210), "A3": (297, 420),
+                 "Letter": (215.9, 279.4), "Legal": (215.9, 355.6)}
+
+
+def _geometry(content_pdf):
+    from pypdf import PdfReader
+    reader = PdfReader(content_pdf)
+    page = reader.pages[0]
+    w_pt, h_pt = float(page.mediabox.width), float(page.mediabox.height)
+    name = min(PAGE_SIZES_MM, key=lambda n: abs(PAGE_SIZES_MM[n][0] * MM2PT - w_pt)
+               + abs(PAGE_SIZES_MM[n][1] * MM2PT - h_pt))
+    w_mm, h_mm = PAGE_SIZES_MM[name]
+    return w_mm, h_mm, len(reader.pages)
+
+
+def _per_page_data(content_pdf, count, source_html, title):
+    sections = [""] * count
+    if source_html:
+        try:
+            import outline as outline_mod
+            heads, meta = outline_mod.extract(source_html)
+            items = outline_mod.assign_pages(content_pdf, heads)
+            sections = outline_mod.section_map(items, count)
+            title = title or meta.get("title") or ""
+        except Exception:  # noqa: BLE001
+            pass
+    today = datetime.date.today().isoformat()
+    return [{"page": str(i + 1), "pages": str(count), "section": sections[i],
+             "title": title, "date": today} for i in range(count)]
+
+
+def _band_html(fragment, w_mm, band_mm, data_list, first_fragment=None):
+    pages = []
+    for i, data in enumerate(data_list):
+        frag = first_fragment if (i == 0 and first_fragment is not None) else fragment
+        text = frag
+        for k, v in data.items():
+            text = text.replace("{" + k + "}", str(v))
+        pages.append(f"<section class='wp-band'>{text}</section>")
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>
+@page {{ size: {w_mm}mm {band_mm}mm; margin: 0; }}
+html, body {{ margin: 0; padding: 0; }}
+.wp-band {{ position: relative; width: {w_mm}mm; height: {band_mm - 0.4:.1f}mm;
+           overflow: hidden; box-sizing: border-box; break-after: page; }}
+.wp-band:last-child {{ break-after: auto; }}
+</style></head><body>{''.join(pages)}</body></html>"""
+
+
+def build_bands(content_pdf, out_dir, header=None, footer=None, source_html=None,
+                title="", header_mm=14.0, footer_mm=10.0,
+                first_header=None, first_footer=None):
+    w_mm, h_mm, count = _geometry(content_pdf)
+    data = _per_page_data(content_pdf, count, source_html, title)
+    made = {}
+    if header:
+        first = open(first_header).read() if first_header else None
+        path = os.path.join(out_dir, "header.html")
+        open(path, "w").write(_band_html(open(header).read(), w_mm, header_mm, data, first))
+        made["header"] = path
+    if footer:
+        first = open(first_footer).read() if first_footer else None
+        path = os.path.join(out_dir, "footer.html")
+        open(path, "w").write(_band_html(open(footer).read(), w_mm, footer_mm, data, first))
+        made["footer"] = path
+    return made
+
+
+def merge(content_pdf, out_pdf, header_pdf=None, footer_pdf=None,
+          header_mm=14.0, footer_mm=10.0):
+    from pypdf import PdfReader, PdfWriter, Transformation
+    content = PdfReader(content_pdf)
+    page_h_pt = float(content.pages[0].mediabox.height)
+    header = PdfReader(header_pdf) if header_pdf else None
+    footer = PdfReader(footer_pdf) if footer_pdf else None
+    writer = PdfWriter()
+    for i, page in enumerate(content.pages):
+        if header and i < len(header.pages):
+            ty = page_h_pt - header_mm * MM2PT
+            page.merge_transformed_page(header.pages[i],
+                                        Transformation().translate(0, ty))
+        if footer and i < len(footer.pages):
+            page.merge_transformed_page(footer.pages[i],
+                                        Transformation().translate(0, 0))
+        writer.add_page(page)
+    with open(out_pdf, "wb") as f:
+        writer.write(f)
+    return len(content.pages)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="webprint-overlay")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    b = sub.add_parser("build-bands")
+    b.add_argument("--content-pdf", required=True)
+    b.add_argument("--header", default=None)
+    b.add_argument("--footer", default=None)
+    b.add_argument("--first-header", default=None)
+    b.add_argument("--first-footer", default=None)
+    b.add_argument("--source-html", default=None)
+    b.add_argument("--title", default="")
+    b.add_argument("--header-mm", type=float, default=14.0)
+    b.add_argument("--footer-mm", type=float, default=10.0)
+    b.add_argument("--out-dir", required=True)
+
+    m = sub.add_parser("merge")
+    m.add_argument("--content-pdf", required=True)
+    m.add_argument("--header-pdf", default=None)
+    m.add_argument("--footer-pdf", default=None)
+    m.add_argument("--header-mm", type=float, default=14.0)
+    m.add_argument("--footer-mm", type=float, default=10.0)
+    m.add_argument("--out", required=True)
+
+    args = ap.parse_args(argv)
+    if args.cmd == "build-bands":
+        os.makedirs(args.out_dir, exist_ok=True)
+        made = build_bands(args.content_pdf, args.out_dir, args.header, args.footer,
+                           args.source_html, args.title, args.header_mm, args.footer_mm,
+                           args.first_header, args.first_footer)
+        print(" ".join(f"{k}={v}" for k, v in made.items()) or "no bands")
+    elif args.cmd == "merge":
+        n = merge(args.content_pdf, args.out, args.header_pdf, args.footer_pdf,
+                  args.header_mm, args.footer_mm)
+        print(f"wrote {args.out} ({n} pages)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
