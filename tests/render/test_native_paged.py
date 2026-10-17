@@ -151,6 +151,34 @@ def main():
     c.check("margin box honoured font-family", any("Mono" in f for f in fonts),
             str(sorted(fonts))[:140])
 
+    # @page :nth(2) — margin box only on the matching page.
+    nth = write(os.path.join(work, "nth.html"),
+                '<style>@page{size:A5;margin:20mm}'
+                '@page :nth(2){@top-center{content:"NTH2";}}'
+                'body{font-family:sans-serif}</style>'
+                '<body>' + _para(60) + '</body>')
+    o7 = os.path.join(work, "nth.pdf")
+    WebKitEngine().render(nth, o7)
+    npages = pdf_page_texts(o7)
+    c.check("@page :nth(2) matches only page 2",
+            len(npages) >= 2 and "NTH2" in npages[1] and "NTH2" not in npages[0],
+            f"{len(npages)} pages")
+
+    # @page :blank — margin box on a blank page (forced empty page).
+    blank = write(os.path.join(work, "blank.html"),
+                  '<style>@page{size:A5;margin:20mm}'
+                  '@page :blank{@top-center{content:"BLANKPAGE";}}'
+                  'body{font-family:sans-serif}</style>'
+                  '<body><div style="break-after:page">PAGEONE</div>'
+                  '<p style="break-before:page;break-after:page"></p>'
+                  '<div>PAGETHREE</div></body>')
+    o8 = os.path.join(work, "blank.pdf")
+    WebKitEngine().render(blank, o8)
+    bpages = pdf_page_texts(o8)
+    c.check("@page :blank applies to a blank page",
+            any("BLANKPAGE" in p for p in bpages),
+            f"{len(bpages)} pages: " + " | ".join(x.strip()[:12] for x in bpages))
+
     return c.done()
 
 
