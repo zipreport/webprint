@@ -55,9 +55,9 @@ Implemented **in WebKit** (WebCore/WebKitGTK 2.52.6), JS off, no polyfill:
   left/right), `counter(page)`/`counter(pages)`, per-box `font-size`/`color`,
   `:first`/`:left`/`:right`, and margin-box-only `@page` rules. Exposed in the
   CSSOM as `CSSPageRule.cssRules` → `CSSMarginRule` (`name`, `style`).
-  **Not** implemented: named pages (`page: name`), `:blank`/`:nth()`, and
-  `:first`-vs-base margin-box cascade merging (box overprint — tracked in
-  `patch_plan.md`).
+  **Not** implemented: named pages (`page: name`) and `:blank`/`:nth()`
+  (tracked in `patch_plan.md`). The `:first`/`:left`/`:right` cascade is
+  resolved per box name (no overprint).
 - **`string-set` / `string()`** running content — new computed type
   `Style::NamedStrings`, per-page resolution from element `content()`.
 - **Arbitrary `@page` sizes** (`size: 210mm 14mm`) for band documents.

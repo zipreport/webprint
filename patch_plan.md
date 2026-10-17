@@ -15,7 +15,7 @@ Each item names its area, the change, and the test that proves the fix.
   loudly instead of emitting a blank page.
 - Test: `tests/runtime/test_worker.py::test_jobs_in_different_dirs`.
 
-### C2 `[v]` `@page` containing only margin boxes is dropped
+### C2 `[v]` `@page` containing only margin boxes is dropped  — **done**
 - Area: fork `Source/WebCore/style/PageRuleCollector.cpp` (`properties()->isEmpty()` filter)
 - Change: collect page rules that carry margin child-rules even when they have
   no page declarations; apply the empty-properties filter only to the declaration
@@ -64,7 +64,7 @@ Each item names its area, the change, and the test that proves the fix.
   force-close the view; ensure no partial output is returned.
 - Test: `tests/security/test_policy.py::test_timeout_aborts`.
 
-### H7 `[v]` Margin-box cascade not resolved → overprint
+### H7 `[v]` Margin-box cascade not resolved → overprint  — **done**
 - Area: fork `page/PrintContext.cpp`, `WebPrintOperationGtk.cpp`
 - Change: merge matched boxes by name (specificity/page-pseudo order) and paint
   once per box.

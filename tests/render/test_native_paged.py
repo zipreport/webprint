@@ -82,19 +82,22 @@ def main():
     except RenderError as e:
         c.check("margin-box-only @page paints (C2)", False, str(e))
 
-    # H7: with base + :first margin boxes the cascade must resolve to one box,
-    # not paint both on top of each other.
-    if os.environ.get("WEBPRINT_FORK_H7_FIXED") == "1":
-        h3 = write(os.path.join(work, "first.html"), """<!doctype html><html><head>
-<style>@page{size:A4;margin:20mm;@top-center{content:"BASE"}}
-@page :first{@top-center{content:"FIRST"}}</style></head>
-<body>{}</body></html>""".format(_para(10)))
-        o3 = os.path.join(work, "first.pdf")
-        WebKitEngine().render(h3, o3)
-        p1 = pdf_page_texts(o3)[0]
-        c.check(":first overrides base margin box", "FIRST" in p1 and "BASE" not in p1)
-    else:
-        c.skip(":first overrides base margin box", "fork H7 fix pending")
+    # H7: with base + :first margin boxes the cascade must resolve to a single
+    # box per name (:first wins on page 1), not paint both on top of each other.
+    h3 = write(os.path.join(work, "first.html"),
+               '<!doctype html><html><head><style>'
+               '@page{size:A4;margin:20mm;@top-center{content:"BASE"}}'
+               '@page :first{@top-center{content:"FIRST"}}</style></head>'
+               '<body>' + _para(10) + '</body></html>')
+    o3 = os.path.join(work, "first.pdf")
+    WebKitEngine().render(h3, o3)
+    page1 = pdf_page_texts(o3)[0]
+    later = pdf_page_texts(o3)[1:]
+    c.check(":first overrides base margin box (H7)",
+            "FIRST" in page1 and "BASE" not in page1,
+            f"page1 has FIRST={'FIRST' in page1} BASE={'BASE' in page1}")
+    c.check("base margin box on later pages (H7)",
+            later and all("BASE" in p for p in later))
 
     return c.done()
 
