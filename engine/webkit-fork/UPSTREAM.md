@@ -20,7 +20,8 @@ The fork holds our changes on a **review branch**, not only as patches:
 |---|---|
 | `webkitgtk-2.52.6` (tag) | pristine upstream base (our original pin) |
 | `webkitgtk-2.54.1` (tag) / `upstream` | pristine base for the next stable |
-| `webprint/paged-media` | **our delta** — the 2 commits, kept here for review/PR |
+| `webprint/paged-media` | **our delta on 2.52.6** — the 2 commits, for review/PR |
+| `webprint/paged-media-2.54` | **our delta on 2.54.1** — same features, rebased + ported |
 | `master` | integrated fork (base + delta) |
 
 Review: `git log webkitgtk-2.52.6..webprint/paged-media` and
@@ -35,20 +36,28 @@ Git-level result: both commits replayed. Conflicts resolved — 6 files in the
 margin-box commit, 5 in the string-set commit (`Sources.txt`, `CSSValueKeywords.in`,
 `CSSPropertyParserConsumer+Content.cpp`, `PrintContext.cpp`, `StyleBuilderCustom.h`).
 
-**Build status on 2.54.1:** the margin-box commit is buildable; the string-set
-commit needs porting to 2.54.1's refactored value model before the tree compiles:
-- `RenderStyle` → `Style::ComputedStyle`; `String` inside `namespace Style` now
-  binds to `Style::String` (must use `WTF::String`).
-- `CSSPrimitiveValue` stripped of `valueID()/isCustomIdent()/customIdent()/isString()/stringValue()/createCustomIdent()`;
-  values are now typed classes (`CSSKeywordValue`, `CSS::String`, `CSS::CustomIdent`)
-  read via `ToStyle`/`ToCSS`.
-- The `content` property became a typed model (`CSS::Content` / `Style::Content`
-  `VisibleContentListItem` variants); `forwardInheritedValue` was unified (our
-  per-type overload is obsolete).
-Adaptations made so far: `StyleNamedStrings` renames, `Content.cpp` rebuilt from
-the 2.54.1 base + our `consumeStringSet`/`string()`; remaining: rewrite
-`CSSValueConversion<NamedStrings>` + `CSSValueCreation<NamedStrings>` against the
-typed value API, then rebuild.
+**Status: ported, builds clean, verified.** A full `ninja` of
+`WebKitGTK 6.0 / GTK4` (2.54.1) succeeds, and `stringset.html` renders with text
+output byte-identical to the 2.52.6 build (19 pages, "Page N of 19" + running
+`Alpha/Beta/Gamma Section`). A final adaptation commit sits on the branch:
+`css,print: adapt paged media to WebKitGTK 2.54.1 APIs`.
+
+Port notes (2.54.1 refactored the value model):
+- `RenderStyle` → `Style::ComputedStyle`; bare `String` inside `namespace Style`
+  now binds to `Style::String` (use `WTF::String`).
+- `CSSPrimitiveValue` lost `valueID()/isCustomIdent()/customIdent()/isString()/stringValue()/createCustomIdent()`.
+  `StyleNamedStrings` now uses `requiredDowncast<CSSKeywordValue|CSSCustomIdentValue|CSSStringValue>`
+  + `toStyle(...)`, and builds values with `createCSSValue(pool, style, Style::CustomIdent/Style::String)`.
+- The `content` property became a typed model; `forwardInheritedValue` was unified
+  (our per-type overload was dropped).
+- GTK print path is **Skia-only** (the `USE(CAIRO)` branch was removed); dropped
+  the stale guard and added `<WebCore/FontSelector.h>` for the complete type.
+
+**Runtime staging:** the uninstalled 6.0 library loads helper processes from
+`/usr/local/libexec/webkitgtk-6.0`, so to run the 2.54.1 build:
+`BUILD_DIR=/build/build254 engine/webkit-fork/setup-runtime.sh`, then point
+`LD_LIBRARY_PATH`/`GI_TYPELIB_PATH`/`WEBKIT_EXEC_PATH` at `/build/build254`.
+Restage with `BUILD_DIR=/build/build` to return to 2.52.6.
 
 ## Rebase trial notes (reference)
 
