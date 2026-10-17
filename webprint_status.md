@@ -30,9 +30,15 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
 
 ### 2.3 Security (untrusted HTML)
 - Ephemeral context; JS off by default; `webprint://` bundle scheme
-  (traversal-safe, size caps); navigation lock; timeouts. Network egress is
-  enforced by the **bwrap sandbox** (WebKit 2.52 can't block it internally).
-- Tests: `tests/security/` (engine policy 7/7, sandbox network 2/2).
+  (traversal- and symlink-safe, size caps); navigation lock; timeout that
+  aborts the load/print (not just the wait) and drops partial output. WebKit
+  cannot block network egress internally, so the "no network" guarantee holds
+  **only when rendered under `scripts/webprint-sandbox.sh`** (bwrap
+  `--unshare-net`) or a `--network=none` container — the plain
+  `webprint6.sh`/Docker path is not isolated.
+- Tests: `tests/security/test_policy.py` (8/8) and
+  `tests/security/test_network_isolation.py` (egress detected unsandboxed;
+  sandbox case skipped where bwrap namespaces are unavailable).
 
 ### 2.4 Warm worker (`runtime/worker.py`)
 - Reused WebKit view, warmup, whole-process-tree RSS, recycling by count/memory;
@@ -47,8 +53,11 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
 Implemented **in WebKit** (WebCore/WebKitGTK 2.52.6), JS off, no polyfill:
 - **`@page` margin boxes** — all 16 (`@top-*`, `@bottom-*`, corners, rotated
   left/right), `counter(page)`/`counter(pages)`, per-box `font-size`/`color`,
-  `:first`/`:left`/`:right`/named pages. Exposed in the CSSOM as
-  `CSSPageRule.cssRules` → `CSSMarginRule` (`name`, `style`).
+  `:first`/`:left`/`:right`, and margin-box-only `@page` rules. Exposed in the
+  CSSOM as `CSSPageRule.cssRules` → `CSSMarginRule` (`name`, `style`).
+  **Not** implemented: named pages (`page: name`), `:blank`/`:nth()`, and
+  `:first`-vs-base margin-box cascade merging (box overprint — tracked in
+  `patch_plan.md`).
 - **`string-set` / `string()`** running content — new computed type
   `Style::NamedStrings`, per-page resolution from element `content()`.
 - **Arbitrary `@page` sizes** (`size: 210mm 14mm`) for band documents.
@@ -60,6 +69,15 @@ Implemented **in WebKit** (WebCore/WebKitGTK 2.52.6), JS off, no polyfill:
   arbitrary HTML/CSS **band** documents with the engine and merge into the
   margins; tokens `{page}/{pages}/{section}/{title}/{date}`; first-page override.
   Wired into `runtime/worker.py`.
+
+### 2.8 Test suite
+- `scripts/webprint-test.sh` runs `tests/run_all.py` in the build container
+  (WebKit 6.0 env + xvfb). Modules: `render/` (native margin boxes, string-set,
+  `@page` sizes, Paged.js), `security/` (policy, network), `runtime/` (warm
+  worker), `pdf/` (outline, overlay, postprocess + veraPDF). State: 9/9 modules.
+- Remaining gaps are gated (shown as SKIP) and tracked in `patch_plan.md`
+  (e.g. `:first` margin-box cascade = H7; bwrap sandbox case needs host/CI
+  privileges).
 
 ## 3. How the new code is managed
 
