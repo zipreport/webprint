@@ -134,8 +134,8 @@ Not done — each is a separate, larger piece of work:
   subtrees into margin boxes (GC/selection/counters); not in upstream WebKit.
 - **Named pages** (`page: name`) — needs the `page` property resolved through
   fragmentation to a page index (PageRuleCollector::pageName).
-- **`@page :blank` / `:nth(An+B)`** — needs blank-page detection and selector
-  parsing/matching for page pseudos.
+- **`@page :blank` / `:nth(An+B)`** — **done** (parsed + matched; blankness
+  computed once per print).
 - **Footnotes (`float: footnote`) and `target-counter` cross-references** —
   layout-level features; not in upstream WebKit.
 - **Full margin-box box model** — vertical-align, per-box alignment, sizing
