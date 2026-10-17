@@ -78,11 +78,23 @@ html, body {{ margin: 0; padding: 0; }}
 </style></head><body>{''.join(pages)}</body></html>"""
 
 
+def _check_band_fits(label, band_mm, content_margin_mm):
+    if content_margin_mm is not None and band_mm > content_margin_mm + 0.1:
+        print(f"warning: {label} band {band_mm:.1f}mm exceeds the page margin "
+              f"{content_margin_mm:.1f}mm; it will overlap content",
+              file=sys.stderr)
+
+
 def build_bands(content_pdf, out_dir, header=None, footer=None, source_html=None,
                 title="", header_mm=14.0, footer_mm=10.0,
-                first_header=None, first_footer=None):
+                first_header=None, first_footer=None, content_margin_mm=None):
+    os.makedirs(out_dir, exist_ok=True)
     w_mm, h_mm, count = _geometry(content_pdf)
     data = _per_page_data(content_pdf, count, source_html, title)
+    if header:
+        _check_band_fits("header", header_mm, content_margin_mm)
+    if footer:
+        _check_band_fits("footer", footer_mm, content_margin_mm)
     made = {}
     if header:
         first = open(first_header).read() if first_header else None
@@ -162,6 +174,8 @@ def main(argv=None):
     b.add_argument("--title", default="")
     b.add_argument("--header-mm", type=float, default=14.0)
     b.add_argument("--footer-mm", type=float, default=10.0)
+    b.add_argument("--content-margin-mm", type=float, default=None,
+                   help="page margin, to warn when a band would overlap content")
     b.add_argument("--out-dir", required=True)
 
     m = sub.add_parser("merge")
@@ -177,7 +191,7 @@ def main(argv=None):
         os.makedirs(args.out_dir, exist_ok=True)
         made = build_bands(args.content_pdf, args.out_dir, args.header, args.footer,
                            args.source_html, args.title, args.header_mm, args.footer_mm,
-                           args.first_header, args.first_footer)
+                           args.first_header, args.first_footer, args.content_margin_mm)
         print(" ".join(f"{k}={v}" for k, v in made.items()) or "no bands")
     elif args.cmd == "merge":
         n = merge(args.content_pdf, args.out, args.header_pdf, args.footer_pdf,

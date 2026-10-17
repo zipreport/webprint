@@ -24,6 +24,7 @@ Security (ADR-001 / untrusted HTML):
 """
 import mimetypes
 import os
+import pathlib
 import re
 import subprocess
 import time
@@ -80,6 +81,25 @@ def parse_page_css(html_path):
         css = open(html_path, encoding="utf-8", errors="replace").read()
     except OSError:
         return None, None
+    # Include local linked stylesheets so `@page` in an external CSS is honoured
+    # (remote/data URLs are ignored: they are not part of the bundle).
+    base = os.path.dirname(os.path.abspath(html_path))
+    for m in re.finditer(r"<link\b[^>]*>", css, re.I):
+        tag = m.group(0)
+        if "stylesheet" not in tag.lower():
+            continue
+        href = re.search(r"""href\s*=\s*["']([^"']+)["']""", tag, re.I)
+        if not href:
+            continue
+        ref = href.group(1).split("?")[0].split("#")[0]
+        if ref.startswith(("http:", "https:", "//", "data:")) or os.path.isabs(ref):
+            continue
+        path = os.path.normpath(os.path.join(base, ref))
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                css += "\n" + f.read()
+        except OSError:
+            pass
     for block in _iter_page_blocks(css):
         head = block[:block.find("{")][len("@page"):]
         # Skip named (`@page report`) and pseudo (`@page :first`) pages: only the
@@ -122,6 +142,23 @@ def parse_page_css(html_path):
 SERVE_SCHEME = "webprint"
 VENDOR_PREFIX = "_webprint/"
 VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
+# sha256 of vendor/paged.polyfill.js; guards against an unexpected/modified
+# vendored script being injected into every page under --paged.
+PAGED_JS_SHA256 = "f59f361802416c770d549a647958649af2cf6601999924bc00e4f507dad5269f"
+
+
+def _verify_vendor():
+    import hashlib
+    path = os.path.join(VENDOR_DIR, "paged.polyfill.js")
+    try:
+        with open(path, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return
+    if digest != PAGED_JS_SHA256:
+        raise RenderError(
+            "vendored paged.polyfill.js does not match the pinned hash "
+            f"({digest}); refusing to inject it")
 _WEBPRINT_READY = "webprintReady"
 MIME = mimetypes.MimeTypes()
 for _ext, _t in {".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",
@@ -226,6 +263,8 @@ class WebKitSession:
     def _ensure(self):
         if self._web is not None:
             return
+        if self.paged:
+            _verify_vendor()
         # WebKitGTK 6.0: custom schemes live on the (default) WebContext; the
         # per-view isolation comes from an ephemeral NetworkSession.
         ctx = WebKit2.WebContext.get_default()
@@ -390,7 +429,7 @@ class WebKitSession:
             op = WebKit2.PrintOperation.new(self._web)
             settings = Gtk.PrintSettings()
             settings.set("printer", "Print to File")
-            settings.set("output-uri", "file://" + out_pdf)
+            settings.set("output-uri", pathlib.Path(out_pdf).as_uri())
             settings.set("output-file-format", "pdf")
             if dpi:
                 settings.set_resolution(int(dpi))

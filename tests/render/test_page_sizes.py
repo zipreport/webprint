@@ -39,6 +39,15 @@ def main():
     c.check("margin-box margin ignored (M2)",
             margins and margins["top"] == 10.0, f"margins={margins}")
 
+    # M4: @page in a linked (local) stylesheet is honoured.
+    write(os.path.join(work, "ext.css"), "@page{size:A5;margin:8mm}")
+    linked = write(os.path.join(work, "linked.html"),
+                   "<link rel='stylesheet' href='ext.css'><body>x</body>")
+    size, margins = parse_page_css(linked)
+    c.check("linked stylesheet @page honoured (M4)",
+            size == "A5" and margins and margins["top"] == 8.0,
+            f"size={size} margins={margins}")
+
     # --- rendered geometry ---------------------------------------------
     gtk_init()
     from webkit_engine import WebKitEngine
@@ -66,6 +75,15 @@ def main():
                 f"{_mm(w)}x{_mm(h)}mm")
     except Exception as e:  # noqa: BLE001
         c.check("arbitrary @page size", False, str(e))
+
+    # An output path containing spaces/("(") must be written correctly (the
+    # output URI is percent-encoded).
+    spaced = os.path.join(work, "my out (1).pdf")
+    try:
+        WebKitEngine().render(a5, spaced)
+        c.check("output path with spaces/#-safe", os.path.exists(spaced))
+    except Exception as e:  # noqa: BLE001
+        c.check("output path with spaces/#-safe", False, str(e))
 
     return c.done()
 

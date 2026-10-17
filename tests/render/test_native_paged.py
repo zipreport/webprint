@@ -99,6 +99,17 @@ def main():
     c.check("base margin box on later pages (H7)",
             later and all("BASE" in p for p in later))
 
+    # M14: content that literally contains `counter(page)` must not be resolved.
+    h4 = write(os.path.join(work, "literal.html"),
+               '<style>@page{size:A4;margin:20mm;'
+               '@top-left{content:"counter(page) literal"}}</style>'
+               '<body>' + _para(2) + '</body>')
+    o4 = os.path.join(work, "literal.pdf")
+    WebKitEngine().render(h4, o4)
+    lit = "\n".join(pdf_page_texts(o4))
+    c.check("literal counter() text preserved (M14)",
+            "counter(page) literal" in lit, "resolved/replaced" if "1 literal" in lit else "")
+
     return c.done()
 
 

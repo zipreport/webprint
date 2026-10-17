@@ -52,10 +52,13 @@ def main():
     c.check("job 2 renders its own document (C1)", "DOCB" in txt_b,
             "blank/other doc" if "DOCB" not in txt_b else "")
 
-    # Recycling by document count returns exit code 3.
+    # Recycling by document count returns exit code 3 and lists the remaining
+    # jobs so a supervisor can resume deterministically.
     oc, od = os.path.join(work, "c.pdf"), os.path.join(work, "d.pdf")
     p = _run([{"input": a, "output": oc}, {"input": a, "output": od}], "--max-docs", "1")
     c.check("recycle on --max-docs returns 3", p.returncode == 3, f"rc={p.returncode}")
+    c.check("recycle reports remaining jobs",
+            '"remaining"' in p.stderr and od in p.stderr, p.stderr[-120:])
 
     # Per-job error isolation: a bad job must not lose the good ones.
     oe, og = os.path.join(work, "e.pdf"), os.path.join(work, "g.pdf")

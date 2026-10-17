@@ -169,4 +169,8 @@ cd engine/webkit-fork && GTK4=ON ./build.sh
 # warm worker
 WEBPRINT_ENTRY=/work/runtime/worker.py ./scripts/webprint6.sh --jobs jobs.json \
   --overlay-header header.html --overlay-footer footer.html
+# untrusted content: render with no network (bwrap --unshare-net)
+./scripts/webprint6-sandbox.sh render page.html -o out.pdf
+# test suite (container + xvfb)
+./scripts/webprint-test.sh
 ```

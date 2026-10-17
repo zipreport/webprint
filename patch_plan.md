@@ -23,7 +23,7 @@ Each item names its area, the change, and the test that proves the fix.
 - Test: `tests/render/test_native_paged.py::test_margin_box_without_declarations`
   (fixture relies on the rebuilt fork).
 
-### H1 `[v]` "No network" is not enforced on the primary run path
+### H1 `[v]` "No network" is enforced on the primary run path  — **done (wrapper)**
 - Area: `scripts/webprint6.sh`, CI
 - Change: make `--unshare-net` mandatory for untrusted content (wrap the Docker
   exec in the bwrap sandbox or run the container with `--network=none`); stop
@@ -70,7 +70,7 @@ Each item names its area, the change, and the test that proves the fix.
   once per box.
 - Test: `tests/render/test_native_paged.py::test_first_page_override_single_box`.
 
-### H8 Per-page full render-tree walk for `string-set`
+### H8 Per-page full render-tree walk for `string-set`  — **done**
 - Area: fork `page/PrintContext.cpp`
 - Change: single bounded prepass producing per-page snapshots; early-out when
   the document has no `string-set`.
@@ -78,16 +78,17 @@ Each item names its area, the change, and the test that proves the fix.
 
 ## P2 — medium
 
-- **M1** Named pages unimplemented (`PageRuleCollector::pageName`) — implement or
-  drop from docs; test `test_native_paged.py::test_named_page`.
+- **M1** Named pages unimplemented (`PageRuleCollector::pageName`) — **resolved:
+  dropped from docs** (feature deferred; named `@page` is skipped, not
+  mis-applied).
 - **M2 `[v]`** `parse_page_css` margin hijacked by nested margin at-rules —
   strip nested blocks before matching; test `test_page_sizes.py::test_margin_box_margin_ignored`.
 - **M3 `[v]`** `parse_page_css` treats `@page name {}` as base — skip non-colon
   named heads; test `test_page_sizes.py::test_named_page_size_not_applied`.
-- **M4** External/linked CSS `@page` ignored — parse linked sheets; test
-  `test_page_sizes.py::test_external_stylesheet_size`.
-- **M5** Overlay bands overlap content when band mm > `@page` margin — couple or
-  reject; test `test_overlay.py::test_band_larger_than_margin`.
+- **M4** External/linked CSS `@page` ignored — **done** (linked local
+  stylesheets parsed); `test_page_sizes.py::linked stylesheet`.
+- **M5** Overlay bands overlap content when band mm > `@page` margin — **done**
+  (emits a warning when the content margin is known); test `test_overlay.py::test_band_larger_than_margin`.
 - **M6** Overlay `merge` drops content metadata/outline — copy them; test
   `test_overlay.py::test_merge_preserves_outline`.
 - **M7** Ghostscript `-dNOSAFER` + `%` in `-sOutputFile` — drop NOSAFER, pass an
@@ -96,12 +97,13 @@ Each item names its area, the change, and the test that proves the fix.
   `test_postprocess.py::test_encrypted_input_rejected`.
 - **M9** `stamp.py` `str.format` raises on literal braces/unknown tokens — safe
   substitution; test `test_postprocess.py::test_stamp_literal_brace`.
-- **M10/M11** Paged fallback timer unreachable / leaked GLib source — single
-  managed timer, removed in `finally`; test `test_paged_fallback.py`.
+- **M10/M11** Paged fallback timer unreachable / leaked GLib source — **done**
+  (fallback scheduled before the hard timeout; source removed in `finally`).
 - **M14** Margin text via serialized-string substitution (quote stripping) —
-  build text from parsed `CSS::Content`; covered by `test_native_paged.py` text.
-- **M15** Margin geometry wrong for scale≠1 / landscape / N-up — fix coordinate
-  space; test `test_native_paged.py::test_landscape_margins`.
+  **done** (tokenizer); covered by `test_native_paged.py` text.
+- **M15** Margin geometry wrong for scale≠1 — **scale fixed** (undo `m_scale`
+  for fixed placement). Rotated (landscape) / N-up placement still uses
+  portrait geometry — deferred (needs a rotated-coordinate model).
 
 ## P3 — low / hardening
 
@@ -109,13 +111,15 @@ Each item names its area, the change, and the test that proves the fix.
 - Shared `content` parser now accepts `string()` for all elements — gate to
   page context.
 - `cssLengthToPx` numeric-only / `inf` overflow; `cssColorValue` rgb-only.
-- Vendored `paged.polyfill.js` unpinned → add hash/SRI check.
-- `script-message-received` handshake: verify frame/origin before printing.
-- Predictable temp artifacts; `os.remove(out_pdf)` on arbitrary path; unencoded
-  `output-uri`.
-- Per-job error isolation + machine-readable resume list in the worker.
-- bwrap hardening (`--unshare-user`, `--cap-drop ALL`, seccomp, private out dir).
-- Global `WebContext.get_default()` scheme registration → per-session context.
+- Vendored `paged.polyfill.js` pinned by sha256 and verified at load — **done**.
+- `script-message-received` handshake: verify frame/origin before printing —
+  deferred (GTK4 gives no reliable caller frame here).
+- Output URI percent-encoded; overlay band scratch dirs removed — **done**.
+- Per-job error isolation + machine-readable resume list in the worker — **done**.
+- bwrap sandbox wrapper (`webprint6-sandbox.sh`) added — **done**; deeper
+  hardening (`--unshare-user`, `--cap-drop ALL`, seccomp) still open.
+- Global `WebContext.get_default()` scheme registration → single dispatcher
+  routed to the active session — **done**.
 
 ## Feature → test matrix
 

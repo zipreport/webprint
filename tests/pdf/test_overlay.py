@@ -75,6 +75,19 @@ def main():
             per_page[0]["section"] == "Alpha Section",
             f"section={per_page[0]['section']!r}")
 
+    # --- M5: band taller than the content margin warns --------------------
+    import contextlib
+    import io
+    hdr_frag = os.path.join(work, "hdr_frag.html")
+    with open(hdr_frag, "w") as f:
+        f.write("<div>HEADER {page}</div>")
+    buf = io.StringIO()
+    with contextlib.redirect_stderr(buf):
+        overlay.build_bands(landscape, os.path.join(work, "bands"), header=hdr_frag,
+                            header_mm=20.0, content_margin_mm=10.0)
+    c.check("band larger than margin warns (M5)",
+            "exceeds the page margin" in buf.getvalue(), buf.getvalue().strip()[:80])
+
     # --- merge preserves metadata + outline (M6) --------------------------
     content = make_pdf(os.path.join(work, "content.pdf"), ["Alpha\nbody"], (210 * MM2PT, 297 * MM2PT),
                        meta={"/Title": "DocTitle"}, outline=[("Alpha", 0)])

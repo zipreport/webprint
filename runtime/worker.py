@@ -15,6 +15,7 @@ Exit codes: 0 = all jobs done; 3 = recycled (restart worker).
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -61,13 +62,15 @@ def tree_rss_mb(root_pid):
     return total / (1024 * 1024)
 
 
-def _apply_overlay(session, source, pdf, args, post_py, overlay_py, root):
+def _apply_overlay(session, source, pdf, args, post_py, overlay_py, root, margin=None):
     """Merge styled header/footer bands into the rendered PDF, in place."""
     band_dir = pdf + ".bands"
     os.makedirs(band_dir, exist_ok=True)
     build = [post_py, overlay_py, "build-bands", "--content-pdf", pdf,
              "--source-html", source, "--header-mm", str(args.overlay_header_mm),
              "--footer-mm", str(args.overlay_footer_mm), "--out-dir", band_dir]
+    if isinstance(margin, (int, float)):
+        build += ["--content-margin-mm", str(margin)]
     for flag, val in (("--header", args.overlay_header), ("--footer", args.overlay_footer),
                       ("--first-header", args.first_header), ("--first-footer", args.first_footer)):
         if val:
@@ -90,6 +93,7 @@ def _apply_overlay(session, source, pdf, args, post_py, overlay_py, root):
             merge += [f"--{kind}-pdf", out]
     subprocess.run(merge, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     os.replace(pdf + ".merged.pdf", pdf)
+    shutil.rmtree(band_dir, ignore_errors=True)
 
 
 def main(argv=None):
@@ -141,9 +145,11 @@ def main(argv=None):
     done = 0
     failures = 0
     recycled = False
-    for job in jobs:
+    remaining = []
+    for idx, job in enumerate(jobs):
         if args.max_docs and done >= args.max_docs:
             recycled = True
+            remaining = [j.get("output") for j in jobs[idx:]]
             break
         post_s = 0.0
         work = postproc or overlay
@@ -154,7 +160,8 @@ def main(argv=None):
                                  margin_mm=job.get("margin"))
             if overlay:
                 t_ov = time.perf_counter()
-                _apply_overlay(session, job["input"], render_out, args, POST_PY, OVERLAY, ROOT)
+                _apply_overlay(session, job["input"], render_out, args, POST_PY, OVERLAY,
+                               ROOT, job.get("margin"))
                 post_s += time.perf_counter() - t_ov
             if postproc:
                 t_post = time.perf_counter()
@@ -190,6 +197,7 @@ def main(argv=None):
                   f"print={res.print_s*1000:.0f}ms{extra} treeRSS={tree:.0f}MB", flush=True)
         if args.max_rss_mb and tree > args.max_rss_mb:
             recycled = True
+            remaining = [j.get("output") for j in jobs[idx + 1:]]
             break
 
     wall = time.perf_counter() - t0
@@ -202,7 +210,7 @@ def main(argv=None):
                "mean_doc_s": round(wall / done, 4) if done else None,
                "peak_tree_rss_mb": round(peak_tree, 1),
                "worker_rss_mb": round(rss, 1), "worker_hwm_mb": round(hwm, 1),
-               "recycled": recycled}
+               "recycled": recycled, "remaining": remaining}
     print("SUMMARY " + json.dumps(summary), file=sys.stderr)
     if recycled:
         return 3
