@@ -121,6 +121,29 @@ Each item names its area, the change, and the test that proves the fix.
 - Global `WebContext.get_default()` scheme registration → single dispatcher
   routed to the active session — **done**.
 
+## Native paged-media conformance (block 1)
+
+Done (fork, both 2.52.6 and 2.54.1 lines, each with render tests):
+- `string(name, first|start|last)` with `first` default, resolved from
+  per-page assignment order; `counter(pages)` = document total.
+- Margin-box `font-family`/`font-weight`; margin-box-only `@page` (C2);
+  `:first`/`:left`/`:right` cascade (H7); literal-content-safe rendering (M14).
+
+Not done — each is a separate, larger piece of work:
+- **`position: running()` / `element()`** — requires transplanting live DOM
+  subtrees into margin boxes (GC/selection/counters); not in upstream WebKit.
+- **Named pages** (`page: name`) — needs the `page` property resolved through
+  fragmentation to a page index (PageRuleCollector::pageName).
+- **`@page :blank` / `:nth(An+B)`** — needs blank-page detection and selector
+  parsing/matching for page pseudos.
+- **Footnotes (`float: footnote`) and `target-counter` cross-references** —
+  layout-level features; not in upstream WebKit.
+- **Full margin-box box model** — vertical-align, per-box alignment, sizing
+  precedence, clipping (only font-family/weight/size/color are honoured).
+- **Landscape/N-up margin geometry** — needs a rotated-coordinate model.
+- **`WebPrintPagedMedia` runtime flag** and gating `string()` to page context
+  in the shared `content` parser.
+
 ## Feature → test matrix
 
 | feature | test |
