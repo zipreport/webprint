@@ -179,6 +179,17 @@ def main():
             any("BLANKPAGE" in p for p in bpages),
             f"{len(bpages)} pages: " + " | ".join(x.strip()[:12] for x in bpages))
 
+    # string() is only valid in a page margin box; on an element it must be
+    # rejected (not rendered as literal text).
+    gate = write(os.path.join(work, "gate.html"),
+                 '<style>p::before{content:"A";}p::after{content:string(section);}'
+                 'body{font-family:sans-serif}</style><body><p>BODY</p></body>')
+    o9 = os.path.join(work, "gate.pdf")
+    WebKitEngine().render(gate, o9)
+    gt = "\n".join(pdf_page_texts(o9))
+    c.check("string() rejected outside page context",
+            "A" in gt and "string(" not in gt, gt.strip()[:60])
+
     return c.done()
 
 
