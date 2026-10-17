@@ -68,14 +68,36 @@ def page_texts(pdf_path):
 
 
 def assign_pages(pdf_path, headings):
-    """Attach a 1-based page number to each heading by first-text-match."""
+    """Attach a 1-based page to each heading by text match at or after the
+    previous heading's page (document order).
+
+    Searching the whole document from page 1 lets a table of contents (which
+    repeats every heading) — or any earlier occurrence of the text — steal the
+    destination. A monotonic cursor keeps headings in reading order.
+    """
     pages = [_norm(t) for t in page_texts(pdf_path)]
+    needles = [_norm(h["text"])[:60] for h in headings]
+
+    # A page that repeats *every* heading is a table of contents / index, not
+    # where the sections live; exclude it so it cannot steal the destinations.
+    toc = set()
+    if len(needles) >= 2 and all(needles):
+        for i, t in enumerate(pages):
+            if all(n in t for n in needles):
+                toc.add(i)
+
     items = []
-    last = 1
-    for h in headings:
-        needle = _norm(h["text"])[:60]
-        page = next((i + 1 for i, t in enumerate(pages) if needle and needle in t), last)
-        last = page
+    cursor = 1
+    for h, needle in zip(headings, needles):
+        page = cursor
+        if needle:
+            for i in range(cursor - 1, len(pages)):
+                if i in toc:
+                    continue
+                if needle in pages[i]:
+                    page = i + 1
+                    break
+        cursor = page
         items.append({"level": h["level"], "title": h["text"], "page": page})
     return items
 

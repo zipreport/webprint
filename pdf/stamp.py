@@ -8,6 +8,7 @@ valid) and merged with pypdf. Supported tokens in any segment:
 """
 import datetime
 import io
+import re
 
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.units import mm
@@ -17,6 +18,16 @@ from reportlab.pdfgen import canvas
 
 DEFAULT_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 MM = 72.0 / 25.4
+_TOKEN = re.compile(r"\{(page|pages|section|title|date)\}")
+
+
+def _fill(text, vars_):
+    """Substitute known tokens only; leave literal braces untouched.
+
+    `str.format` would raise (aborting the whole batch) on any literal `{` or
+    unknown token in operator-supplied header/footer text.
+    """
+    return _TOKEN.sub(lambda m: str(vars_.get(m.group(1), "")), text)
 
 
 def _font(name_hint, path):
@@ -62,10 +73,10 @@ def stamp_pdf(infile, outfile, header=None, footer=None, sections=None, meta=Non
         top_y = h - margin_pt / 2.0 - size * 0.35
         bot_y = margin_pt / 2.0 - size * 0.35
         if header:
-            _draw_row(c, [s.format(**vars_) if s else s for s in header],
+            _draw_row(c, [_fill(s, vars_) if s else s for s in header],
                       top_y, w, margin_pt, color, size)
         if footer:
-            _draw_row(c, [s.format(**vars_) if s else s for s in footer],
+            _draw_row(c, [_fill(s, vars_) if s else s for s in footer],
                       bot_y, w, margin_pt, color, size)
         c.showPage()
         c.save()

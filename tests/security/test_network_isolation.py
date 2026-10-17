@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Network egress is blocked by the process sandbox, not by WebKit.
+"""Network egress must be blocked by a process sandbox, not by WebKit.
 
-Renders a document that references a local HTTP server. Unsandboxed, the
-resource is fetched; under scripts/webprint-sandbox.sh (bwrap --unshare-net) it
-is not. Does not need a display: it shells out to the wrappers.
+Unsandboxed, the engine fetches a referenced resource (WebKitGTK cannot block
+egress internally). Under `bwrap --unshare-net` the same render must complete
+successfully (exit 0) yet make no request.
 """
 import http.server
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from _common import gtk_init  # noqa: E402
+
 HITS = []
 
 
@@ -25,56 +26,72 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         HITS.append(self.path)
-        body = b"<html><body>REMOTE</body></html>"
+        body = b"x"
         self.send_response(200)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", "image/png")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
 
-def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
-
-
-def run(wrapper, fixture, out):
-    return subprocess.run([wrapper, "render", fixture, "-o", out],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          cwd=ROOT, timeout=120).returncode
+def _child(fixture, out):
+    gtk_init()
+    from webkit_engine import WebKitEngine
+    try:
+        WebKitEngine(timeout=30).render(fixture, out)
+        return 0
+    except Exception as e:  # noqa: BLE001
+        print(f"child render error: {e}", file=sys.stderr)
+        return 1
 
 
 def main():
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", free_port()), Handler)
+    if len(sys.argv) > 3 and sys.argv[1] == "--child":
+        return _child(sys.argv[2], sys.argv[3])
+
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    from _common import Checker
+    c = Checker("network_isolation")
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-    work = tempfile.mkdtemp(prefix="wpnet_")
+    work = tempfile.mkdtemp(prefix="wp_net_")
     fixture = os.path.join(work, "net.html")
     with open(fixture, "w") as f:
-        f.write(f"<html><body>NET<img src='http://127.0.0.1:{port}/pixel.png'></body></html>")
+        f.write(f"<body>NET<img src='http://127.0.0.1:{port}/pixel.png'></body>")
 
-    results = []
-
-    def check(name, ok, detail=""):
-        results.append(ok)
-        print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  [{detail}]" if detail else ""))
-
-    HITS.clear()
-    run(os.path.join(ROOT, "scripts", "webprint.sh"), fixture, os.path.join(work, "a.pdf"))
-    check("unsandboxed render reaches the network", len(HITS) >= 1, f"hits={HITS}")
+    def run(prefix):
+        p = subprocess.run(prefix + [sys.executable, os.path.abspath(__file__),
+                                     "--child", fixture, os.path.join(work, "o.pdf")],
+                           env=os.environ, cwd=work, capture_output=True, text=True)
+        return p.returncode, (p.stderr or "")
 
     HITS.clear()
-    run(os.path.join(ROOT, "scripts", "webprint-sandbox.sh"), fixture, os.path.join(work, "b.pdf"))
-    check("sandboxed render has no network", len(HITS) == 0, f"hits={HITS}")
+    rc, _ = run([])
+    c.check("unsandboxed render reaches the network",
+            rc == 0 and len(HITS) >= 1, f"rc={rc} hits={HITS}")
+
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        c.skip("sandboxed render has no network", "bwrap not installed")
+    else:
+        HITS.clear()
+        prefix = [bwrap, "--unshare-net", "--unshare-pid", "--die-with-parent",
+                  "--ro-bind", "/", "/", "--dev-bind", "/dev", "/dev",
+                  "--proc", "/proc", "--tmpfs", "/dev/shm", "--bind", "/tmp", "/tmp"]
+        rc, err = run(prefix)
+        if rc != 0 and "namespace" in err and "Operation not permitted" in err:
+            c.skip("sandboxed render has no network",
+                   "bwrap namespaces not permitted here; enforce via "
+                   "docker --network=none / host sandbox")
+        else:
+            c.check("sandboxed render has no network and still succeeds",
+                    rc == 0 and len(HITS) == 0, f"rc={rc} hits={HITS} err={err[-80:]}")
 
     srv.shutdown()
-    passed = sum(results)
-    print(f"\n{passed}/{len(results)} passed")
-    return 0 if passed == len(results) else 1
+    return c.done()
 
 
 if __name__ == "__main__":

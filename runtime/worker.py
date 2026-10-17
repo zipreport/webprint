@@ -127,17 +127,19 @@ def main(argv=None):
     mypid = os.getpid()
 
     # uncounted warmup to reach steady state
-    for _ in range(args.warmup):
-        try:
-            session.render(jobs[0]["input"], jobs[0]["output"] + ".warmup")
-            os.remove(jobs[0]["output"] + ".warmup")
-        except RenderError:
-            break
+    if jobs:
+        for _ in range(args.warmup):
+            try:
+                session.render(jobs[0]["input"], jobs[0]["output"] + ".warmup")
+                os.remove(jobs[0]["output"] + ".warmup")
+            except RenderError:
+                break
 
     rows = []
     peak_tree = tree_rss_mb(mypid)
     t0 = time.perf_counter()
     done = 0
+    failures = 0
     recycled = False
     for job in jobs:
         if args.max_docs and done >= args.max_docs:
@@ -169,9 +171,11 @@ def main(argv=None):
                 os.remove(render_out)
             elif work:
                 os.replace(render_out, job["output"])
-        except (RenderError, subprocess.CalledProcessError) as e:
-            print(f"error: {e}", file=sys.stderr)
-            return 1
+        except (RenderError, subprocess.CalledProcessError, ValueError) as e:
+            # Isolate per job: one bad document must not lose the rest of a batch.
+            failures += 1
+            print(f"job {done + 1} error: {e}", file=sys.stderr)
+            continue
         done += 1
         tree = tree_rss_mb(mypid)
         peak_tree = max(peak_tree, tree)
@@ -191,7 +195,8 @@ def main(argv=None):
     wall = time.perf_counter() - t0
     pages = sum(r["pages"] for r in rows)
     rss, hwm = process_rss_mb()
-    summary = {"docs": done, "pages": pages, "pdfa": args.pdfa, "outline": args.outline,
+    summary = {"docs": done, "failures": failures, "pages": pages,
+               "pdfa": args.pdfa, "outline": args.outline,
                "wall_s": round(wall, 4),
                "pages_per_s": round(pages / wall, 2) if wall else None,
                "mean_doc_s": round(wall / done, 4) if done else None,
@@ -199,7 +204,9 @@ def main(argv=None):
                "worker_rss_mb": round(rss, 1), "worker_hwm_mb": round(hwm, 1),
                "recycled": recycled}
     print("SUMMARY " + json.dumps(summary), file=sys.stderr)
-    return 3 if recycled else 0
+    if recycled:
+        return 3
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

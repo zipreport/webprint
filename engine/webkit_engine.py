@@ -58,6 +58,20 @@ def _iter_page_blocks(css):
         i = p
 
 
+def _strip_nested_blocks(body):
+    """Drop nested `{...}` (e.g. margin at-rules) so page-level declarations are
+    not confused with ones inside `@top-center { margin: 0 }`."""
+    out, depth = [], 0
+    for ch in body:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            out.append(ch)
+    return "".join(out)
+
+
 def parse_page_css(html_path):
     """Read base @page size/margins. WebKitGTK ignores CSS @page margins, so we
     emulate them through GtkPageSetup."""
@@ -67,10 +81,12 @@ def parse_page_css(html_path):
     except OSError:
         return None, None
     for block in _iter_page_blocks(css):
-        head = block[:block.find("{")]
-        if ":" in head[len("@page"):]:          # named or pseudo page, skip
+        head = block[:block.find("{")][len("@page"):]
+        # Skip named (`@page report`) and pseudo (`@page :first`) pages: only the
+        # bare `@page { ... }` base rule governs the emulated page box.
+        if head.strip() or ":" in head:
             continue
-        body = block[block.find("{") + 1:block.rfind("}")]
+        body = _strip_nested_blocks(block[block.find("{") + 1:block.rfind("}")])
         size = re.search(r"(?:^|;|\s)size\s*:\s*([^;]+)", body)
         margin = re.search(r"(?:^|;|\s)margin\s*:\s*([^;]+)", body)
         size_name = None
@@ -133,17 +149,20 @@ class RenderError(RuntimeError):
 
 
 class RenderResult:
-    __slots__ = ("path", "bytes", "load_s", "print_s", "total_s", "pages", "rss_mb", "hwm_mb")
+    __slots__ = ("path", "bytes", "load_s", "print_s", "total_s", "pages",
+                 "rss_mb", "hwm_mb", "blocked_assets")
 
-    def __init__(self, path, nbytes, load_s, print_s, total_s, pages, rss_mb=None, hwm_mb=None):
+    def __init__(self, path, nbytes, load_s, print_s, total_s, pages, rss_mb=None,
+                 hwm_mb=None, blocked_assets=0):
         self.path, self.bytes = path, nbytes
         self.load_s, self.print_s, self.total_s = load_s, print_s, total_s
         self.pages, self.rss_mb, self.hwm_mb = pages, rss_mb, hwm_mb
+        self.blocked_assets = blocked_assets
 
     def as_dict(self):
         d = {"path": self.path, "bytes": self.bytes, "load_s": round(self.load_s, 4),
              "print_s": round(self.print_s, 4), "total_s": round(self.total_s, 4),
-             "pages": self.pages}
+             "pages": self.pages, "blocked_assets": self.blocked_assets}
         if self.rss_mb is not None:
             d["rss_mb"] = round(self.rss_mb, 1)
             d["hwm_mb"] = round(self.hwm_mb, 1)
@@ -167,11 +186,20 @@ def process_rss_mb():
 class WebKitSession:
     """Owns one ephemeral context + view; renders documents sequentially."""
 
+    # Custom URI schemes live on WebKitGTK's process-global default context, so
+    # the handler is installed once and dispatched to whichever session is
+    # currently rendering (otherwise later sessions' handlers never run).
+    _scheme_installed = False
+    _active = None
+
     def __init__(self, policy=None, user_agent=None, bundle_root=None, ready_message=None,
                  paged=False):
         self.policy = policy or SecurityPolicy()
         self.user_agent = user_agent
-        self.bundle_root = os.path.realpath(bundle_root) if bundle_root else None
+        # An explicit bundle_root is fixed for the session; otherwise it is
+        # recomputed per render from the input path (see render()).
+        self._bundle_root_fixed = os.path.realpath(bundle_root) if bundle_root else None
+        self.bundle_root = self._bundle_root_fixed
         self.paged = paged
         self.ready_message = ready_message or (_WEBPRINT_READY if paged else None)
         self._win = None
@@ -180,6 +208,15 @@ class WebKitSession:
         self._allowed_uri = None
         self._start_print = None
         self.blocked_assets = 0
+
+    @staticmethod
+    def _dispatch(request, *args):
+        session = WebKitSession._active
+        if session is None:
+            request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(b"")),
+                           0, "text/plain")
+            return
+        return session._serve(request, *args)
 
     def _on_ready(self, ucm, result):
         if callable(self._start_print):
@@ -192,11 +229,9 @@ class WebKitSession:
         # WebKitGTK 6.0: custom schemes live on the (default) WebContext; the
         # per-view isolation comes from an ephemeral NetworkSession.
         ctx = WebKit2.WebContext.get_default()
-        try:
-            ctx.unregister_uri_scheme(SERVE_SCHEME)
-        except Exception:  # noqa: BLE001
-            pass
-        ctx.register_uri_scheme(SERVE_SCHEME, self._serve)
+        if not WebKitSession._scheme_installed:
+            ctx.register_uri_scheme(SERVE_SCHEME, WebKitSession._dispatch)
+            WebKitSession._scheme_installed = True
         self._ctx = ctx
 
         session = WebKit2.NetworkSession.new_ephemeral()
@@ -305,6 +340,7 @@ class WebKitSession:
     def render(self, html_path, out_pdf, base_uri=None, page_size=None,
                margin_mm=None, timeout=60, dpi=None):
         self._ensure()
+        WebKitSession._active = self
         out_pdf = os.path.abspath(out_pdf)
         if os.path.exists(out_pdf):
             os.remove(out_pdf)
@@ -320,7 +356,9 @@ class WebKitSession:
         if base_uri:
             uri = self._allowed_uri = base_uri
         else:
-            if self.bundle_root is None:
+            if self._bundle_root_fixed is not None:
+                self.bundle_root = self._bundle_root_fixed
+            else:
                 self.bundle_root = os.path.realpath(os.path.dirname(os.path.abspath(html_path)))
             uri = self._allowed_uri = f"{SERVE_SCHEME}://local/{os.path.basename(html_path)}"
 
@@ -333,7 +371,8 @@ class WebKitSession:
                 eff_margins = p_margins
 
         loop = GLib.MainLoop()
-        st = {"t0": time.perf_counter(), "t_load": None, "error": None, "printed": False}
+        st = {"t0": time.perf_counter(), "t_load": None, "error": None,
+              "printed": False, "fb_tid": None}
 
         def stop():
             if loop.is_running():
@@ -368,12 +407,19 @@ class WebKitSession:
                 return
             if self.ready_message and self.policy.js:
                 # wait for the page (e.g. Paged.js) to signal completion
-                GLib.timeout_add_seconds(timeout, lambda: (start_print(), False)[1])
+                st["fb_tid"] = GLib.timeout_add_seconds(
+                    max(1, timeout - 1), lambda: (start_print(), False)[1])
             else:
                 start_print()
 
         def on_timeout():
             st["error"] = st["error"] or f"timeout after {timeout}s"
+            # Abort the load/print, not just the wait, so a hung page cannot
+            # wedge the (warm) process or leave a partial PDF behind.
+            try:
+                self._web.stop_loading()
+            except Exception:  # noqa: BLE001
+                pass
             stop()
             return False
 
@@ -385,13 +431,23 @@ class WebKitSession:
             self._web.load_uri(uri)
             loop.run()
         finally:
+            if WebKitSession._active is self:
+                WebKitSession._active = None
             self._start_print = None
             GLib.source_remove(tid)
+            if st["fb_tid"] is not None:
+                GLib.source_remove(st["fb_tid"])
+                st["fb_tid"] = None
             for hid in handlers:
                 self._web.disconnect(hid)
 
         total = time.perf_counter() - st["t0"]
         if st["error"]:
+            if os.path.exists(out_pdf):
+                try:
+                    os.remove(out_pdf)
+                except OSError:
+                    pass
             raise RenderError(st["error"])
         if not os.path.exists(out_pdf):
             raise RenderError("no PDF produced")
@@ -399,7 +455,8 @@ class WebKitSession:
         load_s = (st["t_load"] - st["t0"]) if st["t_load"] else total
         print_s = (total - load_s) if st["t_load"] else 0.0
         return RenderResult(out_pdf, os.path.getsize(out_pdf), load_s, print_s,
-                            total, _count_pages(out_pdf), rss, hwm)
+                            total, _count_pages(out_pdf), rss, hwm,
+                            blocked_assets=self.blocked_assets)
 
     @staticmethod
     def _page_setup(page_size, margins):

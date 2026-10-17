@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""@page size handling: named and arbitrary sizes, and the CSS reader that
+emulates them (which must ignore nested margin boxes and named pages)."""
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from _common import Checker, gtk_init, mediabox_mm, write  # noqa: E402
+
+
+def _mm(v):
+    return round(v, 1)
+
+
+def main():
+    from webkit_engine import parse_page_css
+    work = tempfile.mkdtemp(prefix="wp_size_")
+    c = Checker("page_sizes")
+
+    # --- parse_page_css unit behaviour ---------------------------------
+    base = write(os.path.join(work, "base.html"),
+                 "<style>@page{size:A4;margin:12mm}</style>")
+    size, margins = parse_page_css(base)
+    c.check("reads base size/margin", size == "A4" and margins["top"] == 12.0,
+            f"size={size} margins={margins}")
+
+    # M3: a preceding named page must not be mistaken for the base rule.
+    named = write(os.path.join(work, "named.html"),
+                  "<style>@page report{size:A5}@page{size:A4;margin:10mm}</style>")
+    size, _ = parse_page_css(named)
+    c.check("named @page ignored (M3)", size == "A4", f"size={size}")
+
+    # M2: a margin box's own `margin` must not become the page margin.
+    nested = write(os.path.join(work, "nested.html"),
+                   "<style>@page{size:A4;margin:10mm;"
+                   "@top-center{margin:0}}</style>")
+    _, margins = parse_page_css(nested)
+    c.check("margin-box margin ignored (M2)",
+            margins and margins["top"] == 10.0, f"margins={margins}")
+
+    # --- rendered geometry ---------------------------------------------
+    gtk_init()
+    from webkit_engine import WebKitEngine
+
+    a5 = write(os.path.join(work, "a5.html"),
+               "<style>@page{size:A5;margin:10mm}body{font-family:sans-serif}</style>"
+               "<body><p>hello</p></body>")
+    out5 = os.path.join(work, "a5.pdf")
+    try:
+        WebKitEngine().render(a5, out5)
+        w, h = mediabox_mm(out5)
+        c.check("named A5 page size", abs(w - 148) < 3 and abs(h - 210) < 3,
+                f"{_mm(w)}x{_mm(h)}mm")
+    except Exception as e:  # noqa: BLE001
+        c.check("named A5 page size", False, str(e))
+
+    custom = write(os.path.join(work, "custom.html"),
+                   "<style>@page{size:210mm 100mm;margin:5mm}"
+                   "body{font-family:sans-serif}</style><body><p>band</p></body>")
+    outc = os.path.join(work, "custom.pdf")
+    try:
+        WebKitEngine().render(custom, outc)
+        w, h = mediabox_mm(outc)
+        c.check("arbitrary @page size", abs(w - 210) < 3 and abs(h - 100) < 3,
+                f"{_mm(w)}x{_mm(h)}mm")
+    except Exception as e:  # noqa: BLE001
+        c.check("arbitrary @page size", False, str(e))
+
+    return c.done()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

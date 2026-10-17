@@ -62,22 +62,89 @@ def apply_metadata(infile, outfile, meta, outline_items=None):
         writer.write(f)
 
 
+_XMP = """<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+   <pdfaid:part>{part}</pdfaid:part>
+   <pdfaid:conformance>{conf}</pdfaid:conformance>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>"""
+
+
+def _add_output_intent_and_xmp(src, dst, part):
+    """Add a PDF/A OutputIntent (ICCBased sRGB) and pdfaid XMP to `src`.
+
+    Done in Python rather than through Ghostscript's `PDFA_def.ps`, because gs
+    only reads the ICC profile via the PostScript `file` operator, which some
+    distro builds refuse even under `-dNOSAFER`/`--permit-file-read`.
+    """
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import (ArrayObject, ByteStringObject, DecodedStreamObject,
+                               DictionaryObject, NameObject, NumberObject,
+                               TextStringObject)
+    icc = open(ICC, "rb").read()
+
+    reader = PdfReader(src)
+    writer = PdfWriter()
+    writer.append(reader)
+    if reader.metadata:
+        writer.add_metadata({k: v for k, v in reader.metadata.items() if v})
+    # PDF/A 6.1.3: the trailer must carry a two-element file /ID.
+    file_id = ByteStringObject(os.urandom(16))
+    writer._ID = ArrayObject([file_id, file_id])
+
+    icc_stream = DecodedStreamObject()
+    icc_stream.set_data(icc)
+    icc_stream[NameObject("/N")] = NumberObject(3)
+    icc_stream[NameObject("/Alternate")] = NameObject("/DeviceRGB")
+    icc_ref = writer._add_object(icc_stream)
+
+    intent = DictionaryObject()
+    intent[NameObject("/Type")] = NameObject("/OutputIntent")
+    intent[NameObject("/S")] = NameObject("/GTS_PDFA1")
+    intent[NameObject("/OutputConditionIdentifier")] = TextStringObject("sRGB")
+    intent[NameObject("/Info")] = TextStringObject("sRGB IEC61966-2.1")
+    intent[NameObject("/DestOutputProfile")] = icc_ref
+    intent_ref = writer._add_object(intent)
+
+    xmp = DecodedStreamObject()
+    xmp.set_data(_XMP.format(part=part, conf="B").encode("utf-8"))
+    xmp[NameObject("/Type")] = NameObject("/Metadata")
+    xmp[NameObject("/Subtype")] = NameObject("/XML")
+    xmp_ref = writer._add_object(xmp)
+
+    root = writer._root_object
+    root[NameObject("/OutputIntents")] = ArrayObject([intent_ref])
+    root[NameObject("/Metadata")] = xmp_ref
+
+    with open(dst, "wb") as f:
+        writer.write(f)
+
+
 def to_pdfa(infile, outfile, part="2b"):
-    """Ghostscript PDF/A pass using PDFA_def.ps (adds OutputIntent + pdfaid XMP)."""
+    """Convert to PDF/A: Ghostscript normalizes content (RGB, fonts), then the
+    OutputIntent + pdfaid XMP are added in Python (see above). gs writes to a
+    neutral temp path because it treats `%` in `-sOutputFile` as a page pattern.
+    """
     level = {"2b": "2", "3b": "3"}.get(part, "2")
-    ps = open(os.path.join(ASSETS, "PDFA_def.ps")).read().replace(
-        "__ICC__", os.path.abspath(ICC))
-    fd, psfile = tempfile.mkstemp(suffix=".ps")
-    os.write(fd, ps.encode("latin-1"))
+    fd, gsout = tempfile.mkstemp(suffix=".pdf")
     os.close(fd)
+    os.remove(gsout)
     try:
         subprocess.run(
-            [GS, "-q", "-dNOPAUSE", "-dBATCH", "-dNOSAFER", "-sDEVICE=pdfwrite",
+            [GS, "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite",
              f"-dPDFA={level}", "-dPDFACompatibilityPolicy=1",
-             "-sColorConversionStrategy=RGB", f"-sOutputFile={outfile}",
-             psfile, infile], check=True, capture_output=True, timeout=300)
+             "-sColorConversionStrategy=RGB", f"-sOutputFile={gsout}", infile],
+            check=True, capture_output=True, timeout=300)
+        _add_output_intent_and_xmp(gsout, outfile, level)
     finally:
-        os.remove(psfile)
+        try:
+            os.remove(gsout)
+        except OSError:
+            pass
 
 
 def apply(infile, outfile, source_html=None, meta=None, outline_spec="auto", pdfa="none",
@@ -86,6 +153,9 @@ def apply(infile, outfile, source_html=None, meta=None, outline_spec="auto", pdf
     meta = dict(meta or {})
     meta.setdefault("/Creator", "WebPrint")
     meta.setdefault("/Producer", "WebKitGTK + WebPrint")
+
+    if PdfReader(infile).is_encrypted:
+        raise ValueError(f"encrypted input PDF is not supported: {infile}")
 
     headings = build_outline_items(source_html, infile) if source_html else None
     items = None

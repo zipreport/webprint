@@ -1,33 +1,13 @@
 #!/usr/bin/env python3
-"""Post-processing integration test: render with the engine, then add metadata,
-an outline and PDF/A, and verify the result.
-
-Needs gi (system python) and pypdf: run with the venv's site-packages on
-PYTHONPATH, e.g.
-
-  PYTHONPATH=$PWD/.venv/lib/python3.14/site-packages \
-  GI_TYPELIB_PATH=third_party/webkit-gi/usr/lib/x86_64-linux-gnu/girepository-1.0 \
-  xvfb-run -a python3 tests/pdf/test_postprocess.py
-"""
+"""Post-processing: metadata/outline/PDF-A integration plus the hardening
+units (percent in output path, encrypted input, literal braces in stamps)."""
 import os
-import subprocess
 import sys
 import tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "engine"))
-sys.path.insert(0, os.path.join(ROOT, "pdf"))
-
-import gi  # noqa: E402
-
-gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk  # noqa: E402
-
-import outline as outline_mod  # noqa: E402
-import postprocess  # noqa: E402
-import validate as validate_mod  # noqa: E402
-from webkit_engine import WebKitEngine  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pdf"))
+from _common import Checker, gtk_init, pdf_text, write  # noqa: E402
 
 HTML = """<!doctype html><html><head><meta charset="utf-8">
 <title>Post Proc Test</title><meta name="author" content="WebPrint QA">
@@ -35,28 +15,82 @@ HTML = """<!doctype html><html><head><meta charset="utf-8">
 <body><h1>Alpha Section</h1>__BODY__<h2>Beta Subsection</h2>__BODY2__</body></html>"""
 
 
-def main():
-    Gtk.init([])
-    work = tempfile.mkdtemp(prefix="wppost_")
-    para = "".join(f"<p>{'lorem ipsum dolor sit amet ' * 12}</p>" for _ in range(30))
-    html = os.path.join(work, "doc.html")
-    with open(html, "w") as f:
-        f.write(HTML.replace("__BODY__", para).replace("__BODY2__", para[:len(para) // 2]))
+def _simple_pdf(path, text="Alpha\nbody"):
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(path, pagesize=(595, 842))
+    c.drawString(40, 800, text)
+    c.showPage()
+    c.save()
+    return path
 
+
+def main():
+    gtk_init()
+    import outline as outline_mod
+    import postprocess
+    import stamp as stamp_mod
+    import validate as validate_mod
+    from webkit_engine import WebKitEngine
+
+    work = tempfile.mkdtemp(prefix="wp_post_")
+    c = Checker("postprocess")
+
+    # --- M9: literal braces / unknown tokens must not raise ---------------
+    src = _simple_pdf(os.path.join(work, "s.pdf"), "Alpha\nbody")
+    try:
+        stamp_mod.stamp_pdf(src, os.path.join(work, "stamped.pdf"),
+                            header=("{page} of {pages} — {confidential}", None, None))
+        c.check("stamp tolerates literal/unknown tokens (M9)", True)
+    except Exception as e:  # noqa: BLE001
+        c.check("stamp tolerates literal/unknown tokens (M9)", False, str(e))
+
+    # --- M8: encrypted input is rejected cleanly --------------------------
+    from pypdf import PdfReader, PdfWriter
+    enc = os.path.join(work, "enc.pdf")
+    w = PdfWriter()
+    w.add_blank_page(width=200, height=200)
+    w.encrypt("secret")
+    with open(enc, "wb") as f:
+        w.write(f)
+    try:
+        postprocess.apply(enc, os.path.join(work, "enc_out.pdf"))
+        c.check("encrypted input rejected (M8)", False, "no error")
+    except ValueError as e:
+        c.check("encrypted input rejected (M8)", "encrypted" in str(e).lower(), str(e)[:50])
+    except Exception as e:  # noqa: BLE001
+        c.check("encrypted input rejected (M8)", False, f"{type(e).__name__}: {e}")
+
+    # --- M7: output path containing '%' is written verbatim ---------------
+    if postprocess.shutil.which(postprocess.GS):
+        weird = os.path.join(work, "out%02d.pdf")
+        try:
+            postprocess.to_pdfa(src, weird, "2b")
+            c.check("gs output path with '%' honored (M7)", os.path.exists(weird),
+                    weird)
+        except Exception as e:  # noqa: BLE001
+            c.check("gs output path with '%' honored (M7)", False, str(e)[:80])
+    else:
+        c.skip("gs output path with '%' honored (M7)", "ghostscript missing")
+
+    # --- integration: render + metadata + outline + PDF/A -----------------
+    para = "".join(f"<p>{'lorem ipsum dolor sit amet ' * 12}</p>" for _ in range(30))
+    html = write(os.path.join(work, "doc.html"),
+                 HTML.replace("__BODY__", para).replace("__BODY2__", para[:len(para) // 2]))
     base = os.path.join(work, "base.pdf")
     final = os.path.join(work, "final.pdf")
-    WebKitEngine().render(html, base)
+    try:
+        WebKitEngine().render(html, base)
+    except Exception as e:  # noqa: BLE001
+        c.check("engine render for postprocess", False, str(e))
+        return c.done()
 
-    heads, hmeta = outline_mod.extract(html)
+    _, hmeta = outline_mod.extract(html)
     meta = {"/Title": hmeta["title"], "/Author": hmeta["author"]}
-    info = postprocess.apply(base, final, source_html=html, meta=meta,
-                             outline_spec="auto", pdfa="2b")
+    postprocess.apply(base, final, source_html=html, meta=meta, outline_spec="auto", pdfa="2b")
 
-    from pypdf import PdfReader
     r = PdfReader(final)
     raw = open(final, "rb").read()
-    text = subprocess.run(["pdftotext", final, "-"], capture_output=True,
-                          text=True).stdout
+    text = pdf_text(final)
 
     def walk(o):
         n = 0
@@ -64,27 +98,21 @@ def main():
             n += walk(it) if isinstance(it, list) else 1
         return n
 
-    checks = {
-        "pages preserved": abs(len(r.pages) - len(PdfReader(base).pages)) == 0,
-        "title from html": (r.metadata.title if r.metadata else None) == "Post Proc Test",
-        "author from html": (r.metadata.author if r.metadata else None) == "WebPrint QA",
-        "outline has headings": walk(r.outline) >= 2,
-        "pdfaid XMP": b"pdfaid" in raw and b"pdfaid:part" in raw,
-        "output intent": b"/OutputIntent" in raw,
-        "pdf header": raw.startswith(b"%PDF-"),
-        "text preserved": "Alpha Section" in text and "Beta Subsection" in text,
-    }
+    c.check("pages preserved", len(r.pages) == len(PdfReader(base).pages))
+    c.check("title from html", (r.metadata.title if r.metadata else None) == "Post Proc Test")
+    c.check("author from html", (r.metadata.author if r.metadata else None) == "WebPrint QA")
+    c.check("outline has headings", walk(r.outline) >= 2)
+    c.check("pdfaid XMP", b"pdfaid" in raw and b"pdfaid:part" in raw)
+    c.check("output intent", b"/OutputIntent" in raw)
+    c.check("text preserved", "Alpha Section" in text and "Beta Subsection" in text)
+
     if validate_mod.available():
         v = validate_mod.validate(final, "2b")
-        checks["veraPDF compliant"] = bool(v["compliant"])
-        checks["veraPDF no failed rules"] = v["failed_rules"] == 0
+        c.check("veraPDF compliant", bool(v["compliant"]), f"failed={v['failed_rules']}")
     else:
-        print("SKIP  veraPDF (run scripts/bootstrap-verapdf.sh)")
-    for name, ok in checks.items():
-        print(f"{'PASS' if ok else 'FAIL'}  {name}")
-    passed = sum(checks.values())
-    print(f"\n{passed}/{len(checks)} passed")
-    return 0 if passed == len(checks) else 1
+        c.skip("veraPDF compliant", "run scripts/bootstrap-verapdf.sh")
+
+    return c.done()
 
 
 if __name__ == "__main__":

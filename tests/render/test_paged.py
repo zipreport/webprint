@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "engine"))
 
 import gi  # noqa: E402
 
-gi.require_version("Gtk", "3.0")
+gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
 from webkit_engine import SecurityPolicy, WebKitEngine  # noqa: E402
@@ -34,7 +34,7 @@ body { font-family: sans-serif }
 
 
 def main():
-    Gtk.init([])
+    Gtk.init()
     work = tempfile.mkdtemp(prefix="wppaged_")
     html = os.path.join(work, "doc.html")
     para = "".join(f"<p>{'lorem ipsum dolor sit amet ' * 20}</p>" for _ in range(30))

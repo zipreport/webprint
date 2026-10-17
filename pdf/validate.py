@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,12 @@ JAVA = os.environ.get("WEBPRINT_JAVA", "java")
 
 
 def available():
-    return os.path.exists(JAR)
+    """veraPDF is usable only if both the CLI jar and a JRE are present."""
+    if not os.path.exists(JAR):
+        return False
+    if os.path.sep in JAVA:
+        return os.path.exists(JAVA)
+    return shutil.which(JAVA) is not None
 
 
 def validate(pdf_path, flavour="2b"):

@@ -18,35 +18,41 @@ Tokens in header/footer HTML: {page} {pages} {section} {title} {date}
 import argparse
 import datetime
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 MM2PT = 72.0 / 25.4
-PAGE_SIZES_MM = {"A4": (210, 297), "A5": (148, 210), "A3": (297, 420),
-                 "Letter": (215.9, 279.4), "Legal": (215.9, 355.6)}
+_TOKEN = re.compile(r"\{(page|pages|section|title|date)\}")
 
 
 def _geometry(content_pdf):
+    """Exact band geometry from the content MediaBox (max over pages).
+
+    Using the nearest *named* size would, e.g., map A4 landscape (297x210) to
+    A5 and render a half-width band. The band must match the content width.
+    """
     from pypdf import PdfReader
     reader = PdfReader(content_pdf)
-    page = reader.pages[0]
-    w_pt, h_pt = float(page.mediabox.width), float(page.mediabox.height)
-    name = min(PAGE_SIZES_MM, key=lambda n: abs(PAGE_SIZES_MM[n][0] * MM2PT - w_pt)
-               + abs(PAGE_SIZES_MM[n][1] * MM2PT - h_pt))
-    w_mm, h_mm = PAGE_SIZES_MM[name]
-    return w_mm, h_mm, len(reader.pages)
+    w_pt = h_pt = 0.0
+    for page in reader.pages:
+        w_pt = max(w_pt, float(page.mediabox.width))
+        h_pt = max(h_pt, float(page.mediabox.height))
+    return w_pt / MM2PT, h_pt / MM2PT, len(reader.pages)
 
 
 def _per_page_data(content_pdf, count, source_html, title):
     sections = [""] * count
+    title = title or ""
     if source_html:
+        import outline as outline_mod
+        import stamp as stamp_mod
         try:
-            import outline as outline_mod
             heads, meta = outline_mod.extract(source_html)
-            items = outline_mod.assign_pages(content_pdf, heads)
-            sections = outline_mod.section_map(items, count)
             title = title or meta.get("title") or ""
+            items = outline_mod.assign_pages(content_pdf, heads)
+            sections = stamp_mod.section_map(items, count)
         except Exception:  # noqa: BLE001
             pass
     today = datetime.date.today().isoformat()
@@ -54,14 +60,15 @@ def _per_page_data(content_pdf, count, source_html, title):
              "title": title, "date": today} for i in range(count)]
 
 
+def _fill(text, data):
+    return _TOKEN.sub(lambda m: str(data.get(m.group(1), "")), text)
+
+
 def _band_html(fragment, w_mm, band_mm, data_list, first_fragment=None):
     pages = []
     for i, data in enumerate(data_list):
         frag = first_fragment if (i == 0 and first_fragment is not None) else fragment
-        text = frag
-        for k, v in data.items():
-            text = text.replace("{" + k + "}", str(v))
-        pages.append(f"<section class='wp-band'>{text}</section>")
+        pages.append(f"<section class='wp-band'>{_fill(frag, data)}</section>")
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
 @page {{ size: {w_mm}mm {band_mm}mm; margin: 0; }}
 html, body {{ margin: 0; padding: 0; }}
@@ -90,6 +97,28 @@ def build_bands(content_pdf, out_dir, header=None, footer=None, source_html=None
     return made
 
 
+def _copy_outline(writer, reader):
+    """Best-effort clone of the content PDF's bookmark tree onto the writer."""
+    try:
+        outline = reader.outline
+    except Exception:  # noqa: BLE001
+        return
+
+    def clone(items, parent):
+        last = None
+        for it in items:
+            if isinstance(it, list):
+                clone(it, last)
+                continue
+            try:
+                page = reader.get_destination_page_number(it)
+            except Exception:  # noqa: BLE001
+                continue
+            last = writer.add_outline_item(it.title, page, parent=parent)
+
+    clone(outline, None)
+
+
 def merge(content_pdf, out_pdf, header_pdf=None, footer_pdf=None,
           header_mm=14.0, footer_mm=10.0):
     from pypdf import PdfReader, PdfWriter, Transformation
@@ -107,6 +136,13 @@ def merge(content_pdf, out_pdf, header_pdf=None, footer_pdf=None,
             page.merge_transformed_page(footer.pages[i],
                                         Transformation().translate(0, 0))
         writer.add_page(page)
+    # A fresh writer drops the content document's metadata/outline; carry them.
+    try:
+        if content.metadata:
+            writer.add_metadata({k: v for k, v in content.metadata.items() if v})
+    except Exception:  # noqa: BLE001
+        pass
+    _copy_outline(writer, content)
     with open(out_pdf, "wb") as f:
         writer.write(f)
     return len(content.pages)

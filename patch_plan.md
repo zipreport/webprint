@@ -1,0 +1,133 @@
+# WebPrint — prioritized patch plan (from the adversarial review)
+
+Companion to the adversarial review. Priorities: **P0** = correctness/security
+blocker, **P1** = high, **P2** = medium, **P3** = low / hardening.
+`[v]` = defect re-confirmed in source during review.
+
+Each item names its area, the change, and the test that proves the fix.
+
+## P0 — blockers
+
+### C1 `[v]` Warm worker freezes `bundle_root` from the first job
+- Area: `engine/webkit_engine.py`, `runtime/worker.py`
+- Change: recompute `bundle_root` on every `render()` when no `base_uri` is
+  given (reset, don't keep the first); expose `blocked_assets` so a job fails
+  loudly instead of emitting a blank page.
+- Test: `tests/runtime/test_worker.py::test_jobs_in_different_dirs`.
+
+### C2 `[v]` `@page` containing only margin boxes is dropped
+- Area: fork `Source/WebCore/style/PageRuleCollector.cpp` (`properties()->isEmpty()` filter)
+- Change: collect page rules that carry margin child-rules even when they have
+  no page declarations; apply the empty-properties filter only to the declaration
+  list.
+- Test: `tests/render/test_native_paged.py::test_margin_box_without_declarations`
+  (fixture relies on the rebuilt fork).
+
+### H1 `[v]` "No network" is not enforced on the primary run path
+- Area: `scripts/webprint6.sh`, CI
+- Change: make `--unshare-net` mandatory for untrusted content (wrap the Docker
+  exec in the bwrap sandbox or run the container with `--network=none`); stop
+  setting `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` on the content path.
+- Test: `tests/security/test_network_isolation.py` (assert subresource egress is
+  blocked on the *documented* path; require exit code 0).
+
+### H2 `[v]` Security/render/pdf test suites cannot run (Gtk 3.0 vs 4.0)
+- Area: `tests/**`
+- Change: `gi.require_version("Gtk","4.0")`; add a single runner; make
+  assertions structural (assert render succeeded; inspect print output, not
+  iframes); require return codes.
+- Test: the suite itself (`scripts/webprint-test.sh`).
+
+## P1 — high
+
+### H3 `[v]` Overlay `{section}`/`{title}` tokens are dead
+- Area: `pdf/overlay.py`
+- Change: call `stamp.section_map` (not `outline.section_map`); narrow the
+  `except`; set `title` before assignment.
+- Test: `tests/pdf/test_overlay.py::test_section_and_title_tokens`.
+
+### H4 `[v]` Overlay geometry snaps to the nearest named size
+- Area: `pdf/overlay.py`
+- Change: derive band width from the real content MediaBox (all pages, not just
+  page 0) and render bands at exactly that size.
+- Test: `tests/pdf/test_overlay.py::test_landscape_and_custom_geometry`.
+
+### H5 `[v]` Bookmark/`{section}` mapping uses first text occurrence
+- Area: `pdf/outline.py`
+- Change: assign pages with a monotonic document-order cursor (a heading can
+  only match at or after the previous heading's page).
+- Test: `tests/pdf/test_outline.py::test_toc_does_not_steal_headings`.
+
+### H6 Render timeout does not abort the load/print
+- Area: `engine/webkit_engine.py`
+- Change: on timeout call `stop_loading()`, cancel the `PrintOperation` and
+  force-close the view; ensure no partial output is returned.
+- Test: `tests/security/test_policy.py::test_timeout_aborts`.
+
+### H7 `[v]` Margin-box cascade not resolved → overprint
+- Area: fork `page/PrintContext.cpp`, `WebPrintOperationGtk.cpp`
+- Change: merge matched boxes by name (specificity/page-pseudo order) and paint
+  once per box.
+- Test: `tests/render/test_native_paged.py::test_first_page_override_single_box`.
+
+### H8 Per-page full render-tree walk for `string-set`
+- Area: fork `page/PrintContext.cpp`
+- Change: single bounded prepass producing per-page snapshots; early-out when
+  the document has no `string-set`.
+- Test: `tests/render/test_native_paged.py::test_large_doc_print_time` (loose bound).
+
+## P2 — medium
+
+- **M1** Named pages unimplemented (`PageRuleCollector::pageName`) — implement or
+  drop from docs; test `test_native_paged.py::test_named_page`.
+- **M2 `[v]`** `parse_page_css` margin hijacked by nested margin at-rules —
+  strip nested blocks before matching; test `test_page_sizes.py::test_margin_box_margin_ignored`.
+- **M3 `[v]`** `parse_page_css` treats `@page name {}` as base — skip non-colon
+  named heads; test `test_page_sizes.py::test_named_page_size_not_applied`.
+- **M4** External/linked CSS `@page` ignored — parse linked sheets; test
+  `test_page_sizes.py::test_external_stylesheet_size`.
+- **M5** Overlay bands overlap content when band mm > `@page` margin — couple or
+  reject; test `test_overlay.py::test_band_larger_than_margin`.
+- **M6** Overlay `merge` drops content metadata/outline — copy them; test
+  `test_overlay.py::test_merge_preserves_outline`.
+- **M7** Ghostscript `-dNOSAFER` + `%` in `-sOutputFile` — drop NOSAFER, pass an
+  fd/sanitize path; test `test_postprocess.py::test_output_path_with_percent`.
+- **M8** Encrypted input aborts the whole batch — detect and fail per job; test
+  `test_postprocess.py::test_encrypted_input_rejected`.
+- **M9** `stamp.py` `str.format` raises on literal braces/unknown tokens — safe
+  substitution; test `test_postprocess.py::test_stamp_literal_brace`.
+- **M10/M11** Paged fallback timer unreachable / leaked GLib source — single
+  managed timer, removed in `finally`; test `test_paged_fallback.py`.
+- **M14** Margin text via serialized-string substitution (quote stripping) —
+  build text from parsed `CSS::Content`; covered by `test_native_paged.py` text.
+- **M15** Margin geometry wrong for scale≠1 / landscape / N-up — fix coordinate
+  space; test `test_native_paged.py::test_landscape_margins`.
+
+## P3 — low / hardening
+
+- `WebPrintPagedMedia` runtime flag (plan claims one); WPT-style fixtures.
+- Shared `content` parser now accepts `string()` for all elements — gate to
+  page context.
+- `cssLengthToPx` numeric-only / `inf` overflow; `cssColorValue` rgb-only.
+- Vendored `paged.polyfill.js` unpinned → add hash/SRI check.
+- `script-message-received` handshake: verify frame/origin before printing.
+- Predictable temp artifacts; `os.remove(out_pdf)` on arbitrary path; unencoded
+  `output-uri`.
+- Per-job error isolation + machine-readable resume list in the worker.
+- bwrap hardening (`--unshare-user`, `--cap-drop ALL`, seccomp, private out dir).
+- Global `WebContext.get_default()` scheme registration → per-session context.
+
+## Feature → test matrix
+
+| feature | test |
+|---|---|
+| engine CLI render | `tests/render/test_paged_fallback.py`, `tests/render/test_page_sizes.py` |
+| native margin boxes (parse→CSSOM→paint) | `tests/render/test_native_paged.py` |
+| `string-set`/`string()` running content | `tests/render/test_native_paged.py` |
+| arbitrary `@page` sizes | `tests/render/test_page_sizes.py` |
+| security policy (JS/traversal/size/nav/timeout) | `tests/security/test_policy.py` |
+| network isolation | `tests/security/test_network_isolation.py` |
+| warm worker reuse/recycling | `tests/runtime/test_worker.py` |
+| outline/bookmarks + metadata | `tests/pdf/test_outline.py`, `tests/pdf/test_postprocess.py` |
+| PDF/A + veraPDF | `tests/pdf/test_postprocess.py` |
+| styled overlay bands/tokens | `tests/pdf/test_overlay.py` |
