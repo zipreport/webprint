@@ -26,7 +26,31 @@ The fork holds our changes on a **review branch**, not only as patches:
 Review: `git log webkitgtk-2.52.6..webprint/paged-media` and
 `git diff webkitgtk-2.52.6..webprint/paged-media --stat`.
 
-## Rebase trial: 2.52.6 → 2.54.1
+## Rebase to 2.54.1 (performed)
+
+`git rebase webkitgtk-2.54.1 webprint/paged-media` was run for real and pushed as
+branch **`webprint/paged-media-2.54`** (master stays on the working 2.52.6 line).
+
+Git-level result: both commits replayed. Conflicts resolved — 6 files in the
+margin-box commit, 5 in the string-set commit (`Sources.txt`, `CSSValueKeywords.in`,
+`CSSPropertyParserConsumer+Content.cpp`, `PrintContext.cpp`, `StyleBuilderCustom.h`).
+
+**Build status on 2.54.1:** the margin-box commit is buildable; the string-set
+commit needs porting to 2.54.1's refactored value model before the tree compiles:
+- `RenderStyle` → `Style::ComputedStyle`; `String` inside `namespace Style` now
+  binds to `Style::String` (must use `WTF::String`).
+- `CSSPrimitiveValue` stripped of `valueID()/isCustomIdent()/customIdent()/isString()/stringValue()/createCustomIdent()`;
+  values are now typed classes (`CSSKeywordValue`, `CSS::String`, `CSS::CustomIdent`)
+  read via `ToStyle`/`ToCSS`.
+- The `content` property became a typed model (`CSS::Content` / `Style::Content`
+  `VisibleContentListItem` variants); `forwardInheritedValue` was unified (our
+  per-type overload is obsolete).
+Adaptations made so far: `StyleNamedStrings` renames, `Content.cpp` rebuilt from
+the 2.54.1 base + our `consumeStringSet`/`string()`; remaining: rewrite
+`CSSValueConversion<NamedStrings>` + `CSSValueCreation<NamedStrings>` against the
+typed value API, then rebuild.
+
+## Rebase trial notes (reference)
 
 `git rebase webkitgtk-2.54.1 webprint/paged-media` replayed both commits.
 **Result: 6 of 20 files in commit 1 conflicted** (1–2 hunks each); the rest
