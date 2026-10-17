@@ -141,8 +141,12 @@ Not done — each is a separate, larger piece of work:
 - **Full margin-box box model** — vertical-align, per-box alignment, sizing
   precedence, clipping (only font-family/weight/size/color are honoured).
 - **Landscape/N-up margin geometry** — needs a rotated-coordinate model.
-- **`WebPrintPagedMedia` runtime flag** and gating `string()` to page context
-  in the shared `content` parser.
+- **`WebPrintPagedMedia` runtime flag** and gating `string()` to page context —
+  **done** (setting default on; `string()` only parses in Page/Margin rules).
+- **Named pages** — attempted via a `Style::String` computed property, but the
+  property codegen rejects a string `initial`; needs a dedicated
+  `Style::PageName` type (Variant of `auto` + name) like `string-set`. Reverted
+  to keep the fork green; to be implemented next.
 
 ## Feature → test matrix
 
