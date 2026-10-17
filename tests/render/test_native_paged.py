@@ -110,6 +110,47 @@ def main():
     c.check("literal counter() text preserved (M14)",
             "counter(page) literal" in lit, "resolved/replaced" if "1 literal" in lit else "")
 
+    # GCPM string() modes: first/start/last, default = first. Two string-set
+    # assignments on page 1 must give first=One, last=Two, default=One; `start`
+    # on the next page carries the prior page's last value (Two).
+    modes = write(os.path.join(work, "modes.html"),
+                  '<style>@page{size:A4;margin:20mm;'
+                  '@top-left{content:"F:" string(sec,first);}'
+                  '@top-center{content:"D:" string(sec);}'
+                  '@top-right{content:"L:" string(sec,last);}'
+                  '@bottom-center{content:"S:" string(sec,start);}'
+                  '}h1{string-set:sec content();}body{font-family:sans-serif}</style>'
+                  '<body><h1>One</h1><p>a</p><h1>Two</h1>' + _para(30) + '</body>')
+    o5 = os.path.join(work, "modes.pdf")
+    WebKitEngine().render(modes, o5)
+    mpages = pdf_page_texts(o5)
+    p1 = re.sub(r"\s+", " ", mpages[0])
+    later = " ".join(re.sub(r"\s+", " ", p) for p in mpages[1:])
+    c.check("string(...,first) on page 1", "F:One" in p1, p1[:60])
+    c.check("string(...,last) on page 1", "L:Two" in p1, p1[:60])
+    c.check("string() default is first", "D:One" in p1, p1[:60])
+    c.check("string(...,start) carries to next page", "S:Two" in later, later[:60])
+
+    # Margin-box font styling: the requested font-family must reach the paint.
+    hdr = write(os.path.join(work, "font.html"),
+                '<style>@page{size:A4;margin:20mm;'
+                '@top-left{font-family:"DejaVu Sans Mono";font-weight:bold;'
+                'content:"MONOHDR"}}body{font-family:sans-serif}</style>'
+                '<body>' + _para(2) + '</body>')
+    o6 = os.path.join(work, "font.pdf")
+    WebKitEngine().render(hdr, o6)
+    from pypdf import PdfReader
+    fonts = set()
+    for pg in PdfReader(o6).pages:
+        res = pg.get("/Resources")
+        if res and "/Font" in res:
+            for f in res["/Font"].values():
+                base = f.get_object().get("/BaseFont")
+                if base:
+                    fonts.add(str(base))
+    c.check("margin box honoured font-family", any("Mono" in f for f in fonts),
+            str(sorted(fonts))[:140])
+
     return c.done()
 
 
