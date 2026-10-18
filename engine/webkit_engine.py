@@ -263,6 +263,15 @@ class WebKitSession:
         # recomputed per render from the input path (see render()).
         self._bundle_root_fixed = os.path.realpath(bundle_root) if bundle_root else None
         self.bundle_root = self._bundle_root_fixed
+        # The fork dumps the element id -> page map when this env var is set.
+        # Set it at session creation so a warm WebProcess (spawned on the first
+        # render) also has it; the path is stable for the session.
+        self._target_pages_file = os.environ.get("WEBPRINT_TARGET_PAGES_FILE")
+        if not self._target_pages_file:
+            import tempfile
+            self._target_pages_file = os.path.join(
+                tempfile.mkdtemp(prefix="wp_pages_"), "pages.txt")
+            os.environ["WEBPRINT_TARGET_PAGES_FILE"] = self._target_pages_file
         self.paged = paged
         self.ready_message = ready_message or (_WEBPRINT_READY if paged else None)
         self._win = None
@@ -432,19 +441,12 @@ class WebKitSession:
                 target_counter = None
             if pseudo:
                 import tempfile
-                dump = os.path.join(tempfile.mkdtemp(prefix="wp_tc_"), "pages.txt")
                 first = os.path.join(tempfile.mkdtemp(prefix="wp_tc1_"), "out.pdf")
-                previous = os.environ.get("WEBPRINT_TARGET_PAGES_FILE")
-                os.environ["WEBPRINT_TARGET_PAGES_FILE"] = dump
-                try:
-                    self._render_once(html_path, first, base_uri, page_size,
-                                      margin_mm, timeout, dpi)
-                    page_map = target_counter.read_page_map(dump)
-                finally:
-                    if previous is None:
-                        os.environ.pop("WEBPRINT_TARGET_PAGES_FILE", None)
-                    else:
-                        os.environ["WEBPRINT_TARGET_PAGES_FILE"] = previous
+                # The dump path was fixed at session creation, so it works even
+                # when the WebProcess was spawned by an earlier render.
+                self._render_once(html_path, first, base_uri, page_size,
+                                  margin_mm, timeout, dpi)
+                page_map = target_counter.read_page_map(self._target_pages_file)
                 overrides = target_counter.build_overrides(html_text, page_map, pseudo)
                 if overrides:
                     self._extra_style = overrides

@@ -95,6 +95,19 @@ def main():
             m is not None and "ch2" in expected and int(m.group(1)) == expected["ch2"],
             f"rendered={m.group(1) if m else None} expected={expected.get('ch2')}")
 
+    # Warm session: render a plain doc first (spawns the WebProcess), then a
+    # target-counter doc on the same reused session.
+    warm = WebKitEngine(timeout=180)
+    try:
+        warm.render(plain, os.path.join(work, "warm_plain.pdf"))
+        warm.render(tc, os.path.join(work, "warm_tc.pdf"))
+    finally:
+        warm.close()
+    m2 = re.search(r"chapter\s*(\d+)", pdf_text(os.path.join(work, "warm_tc.pdf")))
+    c.check("target-counter on a warm session",
+            m2 is not None and int(m2.group(1)) == expected.get("ch2"),
+            f"rendered={m2.group(1) if m2 else None} expected={expected.get('ch2')}")
+
     return c.done()
 
 
