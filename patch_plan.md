@@ -130,8 +130,15 @@ Done (fork, both 2.52.6 and 2.54.1 lines, each with render tests):
   `:first`/`:left`/`:right` cascade (H7); literal-content-safe rendering (M14).
 
 Not done — each is a separate, larger piece of work:
-- **`position: running()` / `element()`** — requires transplanting live DOM
-  subtrees into margin boxes (GC/selection/counters); not in upstream WebKit.
+- **`position: running()` / `element()`** — **done on the 2.52.6 line**:
+  `position: running(NAME)` is translated to `string-set: NAME content()` and
+  `content: element(NAME)` resolves like `string(NAME)`. Approximation: the
+  element is not removed from the normal flow (it also renders inline). The
+  2.54.1 forward line does not yet have it.
+- **Differential harness** — `tests/differential/` compares native vs the
+  vendored Paged.js for margin boxes, counters, running strings and geometry.
+  Paged.js does not move running elements to the margin, so that one is
+  native-only.
 - **Named pages** (`page: name`) — needs the `page` property resolved through
   fragmentation to a page index (PageRuleCollector::pageName).
 - **`@page :blank` / `:nth(An+B)`** — **done** (parsed + matched; blankness
