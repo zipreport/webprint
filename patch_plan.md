@@ -143,10 +143,8 @@ Not done — each is a separate, larger piece of work:
 - **Landscape/N-up margin geometry** — needs a rotated-coordinate model.
 - **`WebPrintPagedMedia` runtime flag** and gating `string()` to page context —
   **done** (setting default on; `string()` only parses in Page/Margin rules).
-- **Named pages** — attempted via a `Style::String` computed property, but the
-  property codegen rejects a string `initial`; needs a dedicated
-  `Style::PageName` type (Variant of `auto` + name) like `string-set`. Reverted
-  to keep the fork green; to be implemented next.
+- **Named pages** — **done**: `Style::PageName` computed type + `consumePageName`,
+  per-page name mapping in `PrintContext`; `@page <name>` applies.
 
 ## Feature → test matrix
 
