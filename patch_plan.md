@@ -138,9 +138,14 @@ Not done — each is a separate, larger piece of work:
   computed once per print).
 - **Footnotes (`float: footnote`) and `target-counter` cross-references** —
   layout-level features; not in upstream WebKit.
-- **Full margin-box box model** — vertical-align, per-box alignment, sizing
-  precedence, clipping (only font-family/weight/size/color are honoured).
-- **Landscape/N-up margin geometry** — needs a rotated-coordinate model.
+- **Full margin-box box model** — `vertical-align` **done** (top/middle/bottom
+  of the margin band); `text-align`/per-region alignment, sizing precedence and
+  clipping remain (need a box-region paint model).
+- **Landscape/N-up margin geometry** — investigated: with a landscape page
+  setup the content renders landscape but margin boxes do not paint (the
+  margin-block coordinate origin is off after `prepareContextToDraw`); needs a
+  rotated-coordinate model. A speculative paper-dim swap did not fix it and was
+  reverted. Engine orientation wiring also reverted (half-feature).
 - **`WebPrintPagedMedia` runtime flag** and gating `string()` to page context —
   **done** (setting default on; `string()` only parses in Page/Margin rules).
 - **Named pages** — **done**: `Style::PageName` computed type + `consumePageName`,
