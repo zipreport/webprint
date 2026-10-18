@@ -2,7 +2,7 @@
 # Run INSIDE the build container: install the built helper processes and injected
 # bundle where the (uninstalled) 6.0 library looks for them, plus pdf tooling.
 set -euo pipefail
-B="${BUILD_DIR:-/build/build}"
+B="${BUILD_DIR:-/build/build254}"
 
 mkdir -p /usr/local/libexec/webkitgtk-6.0
 cp "$B"/bin/WebKitNetworkProcess "$B"/bin/WebKitWebProcess /usr/local/libexec/webkitgtk-6.0/ 2>/dev/null || true

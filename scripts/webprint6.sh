@@ -27,9 +27,9 @@ fi
 docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null 2>&1 || true
 
 exec docker exec -w /work \
-  -e GI_TYPELIB_PATH=/build/build:/usr/lib/x86_64-linux-gnu/girepository-1.0 \
-  -e LD_LIBRARY_PATH=/build/build/lib \
-  -e WEBKIT_EXEC_PATH=/build/build/bin \
+  -e GI_TYPELIB_PATH=/build/build254:/usr/lib/x86_64-linux-gnu/girepository-1.0 \
+  -e LD_LIBRARY_PATH=/build/build254/lib \
+  -e WEBKIT_EXEC_PATH=/build/build254/bin \
   -e WEBKIT_DISABLE_COMPOSITING_MODE=1 \
   -e WEBKIT_DISABLE_DMABUF_RENDERER=1 \
   -e WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \

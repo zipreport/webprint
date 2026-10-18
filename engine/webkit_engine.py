@@ -139,6 +139,29 @@ def parse_page_css(html_path):
         return size_name, margins
     return None, None
 
+def parse_page_orientation(html_path):
+    """Return 'landscape'/'portrait' from the base @page size, else None."""
+    import re
+    try:
+        css = open(html_path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return None
+    for block in _iter_page_blocks(css):
+        head = block[:block.find("{")][len("@page"):]
+        if head.strip() or ":" in head:
+            continue
+        body = _strip_nested_blocks(block[block.find("{") + 1:block.rfind("}")])
+        size = re.search(r"(?:^|;|\s)size\s*:\s*([^;]+)", body)
+        if size:
+            value = size.group(1).lower()
+            if "landscape" in value:
+                return "landscape"
+            if "portrait" in value:
+                return "portrait"
+        return None
+    return None
+
+
 SERVE_SCHEME = "webprint"
 VENDOR_PREFIX = "_webprint/"
 VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
@@ -402,12 +425,14 @@ class WebKitSession:
             uri = self._allowed_uri = f"{SERVE_SCHEME}://local/{os.path.basename(html_path)}"
 
         eff_size, eff_margins = page_size, margin_mm
+        eff_orientation = None
         if not base_uri:
             p_size, p_margins = parse_page_css(html_path)
             if eff_size is None:
                 eff_size = p_size
             if eff_margins is None:
                 eff_margins = p_margins
+            eff_orientation = parse_page_orientation(html_path)
 
         loop = GLib.MainLoop()
         st = {"t0": time.perf_counter(), "t_load": None, "error": None,
@@ -435,8 +460,8 @@ class WebKitSession:
                 settings.set_resolution(int(dpi))
                 settings.set_resolution_xy(int(dpi), int(dpi))
             op.set_print_settings(settings)
-            if eff_size or eff_margins is not None:
-                op.set_page_setup(self._page_setup(eff_size, eff_margins))
+            if eff_size or eff_margins is not None or eff_orientation:
+                op.set_page_setup(self._page_setup(eff_size, eff_margins, eff_orientation))
             op.connect("finished", lambda *a: stop())
             op.connect("failed", lambda o, e: (st.__setitem__("error", e.message), stop()))
             op.print_()
@@ -498,9 +523,13 @@ class WebKitSession:
                             blocked_assets=self.blocked_assets)
 
     @staticmethod
-    def _page_setup(page_size, margins):
+    def _page_setup(page_size, margins, orientation=None):
         """margins: None, a float (uniform mm), or a dict mm per side."""
         setup = Gtk.PageSetup()
+        if orientation == "landscape":
+            setup.set_orientation(Gtk.PageOrientation.LANDSCAPE)
+        elif orientation == "portrait":
+            setup.set_orientation(Gtk.PageOrientation.PORTRAIT)
         if isinstance(page_size, tuple):
             w_mm, h_mm = page_size
             setup.set_paper_size(Gtk.PaperSize.new_custom(

@@ -6,26 +6,22 @@ rebasable, and (where possible) upstreamable.
 
 ## Current pin
 
-- `PIN` = **2.52.6** (also the Ubuntu 26.04 host package).
+- `PIN` = **2.54.1** — the **only supported line**. 2.52.6 support was dropped.
 - Fork: `zipreport/zwebkitgtk` (private).
-- Change set = `patches/series/*.patch` (`git format-patch` of the two commits),
-  each 20–30 KB; the squashed `patches/webprint-paged-media.patch` is the
-  equivalent one-shot diff. Both touch ~31 files.
+- The in-tree build defaults to 2.54.1 (`/build/build254`); `scripts/webprint6.sh`,
+  `webprint-test.sh` and `webprint6-sandbox.sh` target it.
 
 ## Branches (fork = code review surface)
 
-The fork holds our changes on a **review branch**, not only as patches:
-
 | ref | contents |
 |---|---|
-| `webkitgtk-2.52.6` (tag) | pristine upstream base (our original pin) |
-| `webkitgtk-2.54.1` (tag) / `upstream` | pristine base for the next stable |
-| `webprint/paged-media` | **our delta on 2.52.6** — the 2 commits, for review/PR |
-| `webprint/paged-media-2.54` | **our delta on 2.54.1** — same features, rebased + ported |
-| `master` | integrated fork (base + delta) |
+| `webkitgtk-2.54.1` (tag) / `upstream` | pristine upstream base |
+| `webprint/paged-media-2.54` | **our delta on 2.54.1** — the supported feature branch |
+| `master` | integrated fork (2.54.1 base + delta) |
+| `webkitgtk-2.52.6`, `webprint/paged-media` | **archived / unsupported** (2.52.6) |
 
-Review: `git log webkitgtk-2.52.6..webprint/paged-media` and
-`git diff webkitgtk-2.52.6..webprint/paged-media --stat`.
+Review: `git log webkitgtk-2.54.1..webprint/paged-media-2.54` and
+`git diff webkitgtk-2.54.1..webprint/paged-media-2.54 --stat`.
 
 ## Rebase to 2.54.1 (performed)
 

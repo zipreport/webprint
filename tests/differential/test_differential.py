@@ -157,6 +157,33 @@ def main():
         '<body><div class="hdr">RUNHDR</div>' + _body(20) + '</body>')
     _run(work, c, "running_element", running_el_html, running_element)
 
+    # 5. landscape: both engines produce a landscape page with the top-center
+    #    box near the top edge and horizontally centred.
+    def landscape(c, name, nn, npages, tn, npg, ppages, tp):
+        from pypdf import PdfReader
+
+        def probe(pdf):
+            p = PdfReader(pdf).pages[0]
+            w, h = float(p.mediabox.width), float(p.mediabox.height)
+            xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
+                                 text=True, timeout=30).stdout.split("</page>", 1)[0]
+            m = re.search(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>TOPC</word>', xml)
+            if not m:
+                return w, h, None, None
+            return w, h, (float(m.group(1)) + float(m.group(3))) / 2, float(m.group(2))
+        for label, suffix in (("native", "_n.pdf"), ("paged", "_p.pdf")):
+            w, h, cx, cy = probe(os.path.join(work, name + suffix))
+            c.check(f"{name}: landscape page ({label})", w > h, f"{w:.0f}x{h:.0f}")
+            c.check(f"{name}: top-center near top and centred ({label})",
+                    cx is not None and abs(cx - w / 2) < 40 and cy < 120,
+                    f"cx={cx} cy={cy} center={w/2:.0f}")
+
+    landscape_html = (
+        '<style>@page{size:A4 landscape;margin:20mm;'
+        '@top-center{content:"TOPC";}}body{font-family:sans-serif}</style>'
+        '<body>' + _body(4) + '</body>')
+    _run(work, c, "landscape", landscape_html, landscape)
+
     return c.done()
 
 

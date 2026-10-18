@@ -9,7 +9,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${WEBPRINT_IMAGE:-zwebkitgtk:dev}"
 NAME="${WEBPRINT_CONTAINER:-webkit-dev}"
-BUILD="${WEBPRINT_BUILD_DIR:-/build/build}"
+BUILD="${WEBPRINT_BUILD_DIR:-/build/build254}"
 
 if ! docker inspect -f '{{.State.Running}}' "$NAME" >/dev/null 2>&1; then
   docker rm -f "$NAME" >/dev/null 2>&1 || true

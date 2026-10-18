@@ -50,7 +50,7 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
   (veraPDF), `overlay.py` (styled header/footer bands).
 
 ### 2.6 Native paged media — the WebKit fork (the core deliverable)
-Implemented **in WebKit** (WebCore/WebKitGTK 2.52.6), JS off, no polyfill:
+Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped), JS off, no polyfill:
 - **`@page` margin boxes** — all 16 (`@top-*`, `@bottom-*`, corners, rotated
   left/right), `counter(page)`/`counter(pages)`, per-box `font-size`/`color`,
   `:first`/`:left`/`:right`, and margin-box-only `@page` rules. Exposed in the
