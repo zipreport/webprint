@@ -194,10 +194,13 @@ class SecurityPolicy:
     """Resource policy for rendering untrusted documents."""
 
     def __init__(self, js=False, max_doc_bytes=64 * 1024 * 1024,
-                 max_asset_bytes=64 * 1024 * 1024):
+                 max_asset_bytes=64 * 1024 * 1024, max_pages=10000,
+                 max_total_bytes=256 * 1024 * 1024):
         self.js = js
         self.max_doc_bytes = max_doc_bytes
         self.max_asset_bytes = max_asset_bytes
+        self.max_pages = max_pages
+        self.max_total_bytes = max_total_bytes
 
     def __repr__(self):
         return (f"SecurityPolicy(js={self.js}, max_doc_mb={self.max_doc_bytes >> 20}, "
@@ -365,6 +368,12 @@ class WebKitSession:
             self.blocked_assets += 1                       # oversized asset
             self._empty(request)
             return
+        if self.served_bytes + size > self.policy.max_total_bytes:
+            self.blocked_assets += 1                       # aggregate budget
+            self._budget_exceeded = True
+            self._empty(request)
+            return
+        self.served_bytes += size
         with open(target, "rb") as f:
             data = f.read()
         if inject and target.lower().endswith((".html", ".htm")):
@@ -407,6 +416,8 @@ class WebKitSession:
         if os.path.exists(out_pdf):
             os.remove(out_pdf)
         self.blocked_assets = 0
+        self.served_bytes = 0
+        self._budget_exceeded = False
 
         if not base_uri:
             if not os.path.isfile(html_path):
@@ -484,6 +495,10 @@ class WebKitSession:
                 self._web.stop_loading()
             except Exception:  # noqa: BLE001
                 pass
+            try:
+                self._web.terminate_web_process()   # kill a hung JS loop
+            except Exception:  # noqa: BLE001
+                pass
             stop()
             return False
 
@@ -513,13 +528,27 @@ class WebKitSession:
                 except OSError:
                     pass
             raise RenderError(st["error"])
+        if self._budget_exceeded:
+            if os.path.exists(out_pdf):
+                try:
+                    os.remove(out_pdf)
+                except OSError:
+                    pass
+            raise RenderError(f"asset budget exceeded ({self.served_bytes} bytes)")
+        pages = _count_pages(out_pdf)
+        if self.policy.max_pages and pages > self.policy.max_pages:
+            try:
+                os.remove(out_pdf)
+            except OSError:
+                pass
+            raise RenderError(f"page limit exceeded ({pages} > {self.policy.max_pages})")
         if not os.path.exists(out_pdf):
             raise RenderError("no PDF produced")
         rss, hwm = process_rss_mb()
         load_s = (st["t_load"] - st["t0"]) if st["t_load"] else total
         print_s = (total - load_s) if st["t_load"] else 0.0
         return RenderResult(out_pdf, os.path.getsize(out_pdf), load_s, print_s,
-                            total, _count_pages(out_pdf), rss, hwm,
+                            total, pages, rss, hwm,
                             blocked_assets=self.blocked_assets)
 
     @staticmethod

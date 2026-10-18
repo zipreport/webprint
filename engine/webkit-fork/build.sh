@@ -28,6 +28,6 @@ if [ "${DEBUG:-0}" = "1" ]; then
   exit 0
 fi
 
-docker build -f "$HERE/Dockerfile" --build-arg GTK4="$GTK4" \
+docker build -f "$HERE/Dockerfile" --build-arg GTK4="$GTK4" --build-arg WEBKIT="$WEBKIT" \
   -t "zwebkitgtk:${WEBKIT}-gtk4-${GTK4}" "$HERE"
 echo "built image zwebkitgtk:${WEBKIT}-gtk4-${GTK4}"

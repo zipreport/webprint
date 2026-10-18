@@ -14,9 +14,11 @@ RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.s
  && apt-get build-dep -y webkit2gtk \
  && rm -rf /var/lib/apt/lists/*
 
-ARG WEBKIT=2.52.6
+ARG WEBKIT=2.54.1
 COPY cache/webkitgtk-${WEBKIT}.tar.xz /src/
-RUN cd /src && tar xf webkitgtk-${WEBKIT}.tar.xz
+COPY patches/webprint-paged-media-2.54.patch /src/
+RUN cd /src && tar xf webkitgtk-${WEBKIT}.tar.xz \
+ && cd webkitgtk-${WEBKIT} && patch -p1 < ../webprint-paged-media-2.54.patch
 
 # GTK4=ON  -> libwebkitgtk-6.0   (GTK4 ABI)
 # GTK4=OFF -> libwebkit2gtk-4.1  (GTK3 ABI, matches the current engine)

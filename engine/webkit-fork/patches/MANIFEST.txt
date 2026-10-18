@@ -1,15 +1,20 @@
-WebPrint WebKit fork — patch series
+WebPrint WebKit fork — patch
 
-Base : WebKitGTK 2.52.6 (cache/webkitgtk-2.52.6.tar.xz)
-SHA  : 179a2ea3f8f6edd4be7f31fdc55afc57bd0729f1fba648c61d4181539ac116fc
-Patch: webprint-paged-media.patch (31 files, 1402 lines)
+Base : WebKitGTK 2.54.1 (cache/webkitgtk-2.54.1.tar.xz)
+SHA  : ea0bbb02dbdbc596874a4e7ad35b66645b3e0a232bd0e4081de5ed92eb0a397d (upstream tarball, as committed in the fork as webkitgtk-2.54.1)
+Patch: webprint-paged-media-2.54.patch (38 files)
 
 Apply:
-  tar xJf cache/webkitgtk-2.52.6.tar.xz
-  cd webkitgtk-2.52.6 && patch -p1 < ../patches/webprint-paged-media.patch
+  tar xJf cache/webkitgtk-2.54.1.tar.xz
+  cd webkitgtk-2.54.1 && patch -p1 < ../patches/webprint-paged-media-2.54.patch
+
+The fork's git history (branch webprint/paged-media-2.54) is the source of
+truth; this squashed patch is generated from it for the Docker/CI build.
 
 Files touched:
   Source/WebCore/CMakeLists.txt
+  Source/WebCore/Headers.cmake
+  Source/WebCore/Sources.txt
   Source/WebCore/css/CSSMarginRule.cpp
   Source/WebCore/css/CSSMarginRule.h
   Source/WebCore/css/CSSMarginRule.idl
@@ -17,26 +22,31 @@ Files touched:
   Source/WebCore/css/CSSPageRule.h
   Source/WebCore/css/CSSPageRule.idl
   Source/WebCore/css/CSSProperties.json
+  Source/WebCore/css/CSSSelector.cpp
+  Source/WebCore/css/CSSSelector.h
   Source/WebCore/css/CSSValueKeywords.in
+  Source/WebCore/css/StyleRule.cpp
+  Source/WebCore/css/StyleRule.h
   Source/WebCore/css/parser/CSSAtRuleID.cpp
   Source/WebCore/css/parser/CSSAtRuleID.h
   Source/WebCore/css/parser/CSSParser.cpp
-  Source/WebCore/css/parser/CSSParserEnum.h
   Source/WebCore/css/parser/CSSParser.h
+  Source/WebCore/css/parser/CSSParserEnum.h
   Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
   Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h
-  Source/WebCore/css/StyleRule.cpp
-  Source/WebCore/css/StyleRule.h
-  Source/WebCore/Headers.cmake
+  Source/WebCore/css/parser/MutableCSSSelector.cpp
+  Source/WebCore/css/parser/MutableCSSSelector.h
   Source/WebCore/page/PrintContext.cpp
   Source/WebCore/page/PrintContext.h
-  Source/WebCore/Sources.txt
-  Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
-  Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
-  Source/WebCore/style/computed/StyleComputedStyleBase.h
+  Source/WebCore/page/Settings.yaml
   Source/WebCore/style/PageRuleCollector.cpp
   Source/WebCore/style/PageRuleCollector.h
   Source/WebCore/style/StyleBuilderCustom.h
+  Source/WebCore/style/computed/StyleComputedStyleBase.h
+  Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
+  Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
   Source/WebCore/style/values/content/StyleNamedStrings.cpp
   Source/WebCore/style/values/content/StyleNamedStrings.h
+  Source/WebCore/style/values/content/StylePageName.cpp
+  Source/WebCore/style/values/content/StylePageName.h
   Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp

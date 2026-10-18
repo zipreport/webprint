@@ -124,6 +124,34 @@ def main():
     c.check("timeout leaves no partial PDF", not os.path.exists(outp))
     s.close()
 
+    # 7. Page-count budget.
+    many = write(os.path.join(bundle, "many.html"),
+                 "<body>" + "".join(f"<p>paragraph {i}</p>" for i in range(400)) + "</body>")
+    s = WebKitSession(policy=SecurityPolicy(max_pages=1), bundle_root=bundle)
+    try:
+        s.render(many, os.path.join(work, "many.pdf"))
+        ok = False
+    except RenderError as e:
+        ok = "page limit" in str(e)
+    c.check("page-count budget enforced", ok)
+    s.close()
+
+    # 8. Aggregate asset budget (several render-blocking stylesheets).
+    for i in range(3):
+        write(os.path.join(bundle, f"a{i}.css"), "x" * 50000)
+    budget = write(os.path.join(bundle, "budget.html"),
+                   "<head>" + "".join(
+                       f"<link rel='stylesheet' href='webprint://local/a{i}.css'>"
+                       for i in range(3)) + "</head><body>B</body>")
+    s = WebKitSession(policy=SecurityPolicy(max_total_bytes=100 * 1024), bundle_root=bundle)
+    try:
+        s.render(budget, os.path.join(work, "budget.pdf"))
+        ok = False
+    except RenderError as e:
+        ok = "budget" in str(e)
+    c.check("aggregate asset budget enforced", ok)
+    s.close()
+
     srv.shutdown()
     return c.done()
 

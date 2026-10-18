@@ -222,6 +222,31 @@ def main():
     ok = "VTOP" in ys and "VBOT" in ys and ys["VTOP"] < ys["VBOT"]
     c.check("margin-box vertical-align positions text", ok, f"y={ys}")
 
+    # Margin-box text-align within the box region: right-aligned top-center text
+    # sits near the right edge of the center third, not centred.
+    ta = write(os.path.join(work, "talign.html"),
+               '<style>@page{size:A5;margin:18mm;'
+               '@top-center{content:"TARIGHT";text-align:right;}'
+               '@bottom-center{content:"TACENTER";}'
+               '}body{font-family:sans-serif}</style><body>' + _para(2) + '</body>')
+    o12 = os.path.join(work, "talign.pdf")
+    WebKitEngine().render(ta, o12)
+    xml2 = subprocess.run(["pdftotext", "-bbox", o12, "-"], capture_output=True,
+                          text=True, timeout=30).stdout.split("</page>", 1)[0]
+    pos = {}
+    for m in re.finditer(r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>(\w+)</word>', xml2):
+        pos[m.group(3)] = (float(m.group(1)), float(m.group(2)))
+    # A5 width 419.5pt, margins 18mm (~51pt); center third ends ~263pt.
+    from pypdf import PdfReader
+    page_w = float(PdfReader(o12).pages[0].mediabox.width)
+    ta_xmax = pos.get("TARIGHT", (0, 0))[1]
+    tc_center = sum(pos["TACENTER"]) / 2 if "TACENTER" in pos else None
+    c.check("text-align:right shifts within region",
+            ta_xmax > page_w * 0.6, f"xMax={ta_xmax} page={page_w:.0f}")
+    c.check("default text-align centred",
+            tc_center is not None and abs(tc_center - page_w / 2) < 25,
+            f"x={tc_center} center={page_w/2:.0f}")
+
     return c.done()
 
 

@@ -29,6 +29,9 @@ def main(argv=None):
     r.add_argument("--bundle-root", default=None,
                    help="directory the document may load assets from (default: its own dir)")
     r.add_argument("--max-doc-mb", type=float, default=64.0, help="per-document/asset size cap")
+    r.add_argument("--max-pages", type=int, default=10000, help="page-count cap (0 = unlimited)")
+    r.add_argument("--max-total-mb", type=float, default=256.0,
+                   help="aggregate bytes served across a document")
     r.add_argument("--dpi", type=int, default=None,
                    help="print resolution in dpi (default: GTK backend, ~300)")
     r.add_argument("--ready-message", default=None,
@@ -41,7 +44,9 @@ def main(argv=None):
     if args.cmd == "render":
         policy = SecurityPolicy(js=args.js or args.paged,
                                 max_doc_bytes=int(args.max_doc_mb * 1024 * 1024),
-                                max_asset_bytes=int(args.max_doc_mb * 1024 * 1024))
+                                max_asset_bytes=int(args.max_doc_mb * 1024 * 1024),
+                                max_pages=args.max_pages,
+                                max_total_bytes=int(args.max_total_mb * 1024 * 1024))
         engine = WebKitEngine(timeout=args.timeout, page_size=args.page_size,
                               margin_mm=args.margin, policy=policy,
                               bundle_root=args.bundle_root, dpi=args.dpi,
