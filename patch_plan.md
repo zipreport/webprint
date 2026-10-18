@@ -146,8 +146,8 @@ Not done — each is a separate, larger piece of work:
   fragmentation to a page index (PageRuleCollector::pageName).
 - **`@page :blank` / `:nth(An+B)`** — **done** (parsed + matched; blankness
   computed once per print).
-- **Footnotes (`float: footnote`) and `target-counter` cross-references** —
-  layout-level features; not in upstream WebKit.
+- **Footnotes (`float: footnote`)** — layout-level feature; not in upstream
+  WebKit.
 - **Full margin-box box model** — **done**: region-based thirds, `text-align`
   within a region, `vertical-align` within the band, and clipping. Sizing
   precedence (min/max width) remains.
