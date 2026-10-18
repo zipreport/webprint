@@ -129,6 +129,34 @@ def main():
         '<body>' + _body(2) + '</body>')
     _run(work, c, "geometry", geo_html, geometry)
 
+    # 4. running elements: position: running(hdr) + content: element(hdr) puts
+    #    the element content in the top margin on both engines.
+    def running_element(c, name, nn, npages, tn, npg, ppages, tp):
+        def in_top_margin(pdf, word):
+            xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
+                                 text=True, timeout=30).stdout.split("</page>", 1)[0]
+            for m in re.finditer(rf'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>{word}</word>', xml):
+                if float(m.group(1)) < 45:   # A5, 20mm top margin
+                    return True
+            return False
+        c.check(f"{name}: running element in top margin (native)",
+                in_top_margin(os.path.join(work, name + "_n.pdf"), "RUNHDR"))
+        if in_top_margin(os.path.join(work, name + "_p.pdf"), "RUNHDR"):
+            c.check(f"{name}: running element in top margin (paged)", True)
+        else:
+            # The vendored Paged.js leaves `position: running()` elements inline
+            # rather than moving them to the margin box, so it is not an oracle
+            # for this feature in this build.
+            c.skip(f"{name}: running element in top margin (paged)",
+                   "vendored Paged.js does not move running elements")
+
+    running_el_html = (
+        '<style>@page{size:A5;margin:20mm;'
+        '@top-left{content:element(hdr);}}'
+        '.hdr{position:running(hdr);}body{font-family:sans-serif}</style>'
+        '<body><div class="hdr">RUNHDR</div>' + _body(20) + '</body>')
+    _run(work, c, "running_element", running_el_html, running_element)
+
     return c.done()
 
 
