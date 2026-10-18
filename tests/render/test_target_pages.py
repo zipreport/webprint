@@ -3,6 +3,7 @@
 PrintContext after pagination (dumped for inspection when
 WEBPRINT_TARGET_PAGES_FILE is set)."""
 import os
+import re
 import sys
 import tempfile
 
@@ -60,6 +61,39 @@ def main():
                 "target-counter(" not in text2)
     except Exception as e:  # noqa: BLE001
         c.check("target-counter parses without breaking layout", False, str(e))
+
+    # Phase 3: engine two-pass resolves target-counter(attr(href), page).
+    from _common import pdf_text
+    target_body = ('<p>See <a href="#ch2">chapter</a>.</p>'
+                   + "".join(f"<p>{'lorem ipsum dolor sit amet ' * 30}</p>" for _ in range(30))
+                   + '<h1 id="ch2">Two</h1>')
+    # Expected page from a plain render (no target-counter) with the dump.
+    plain = write(os.path.join(work, "plain.html"),
+                  '<style>body{font-family:sans-serif}</style><body>' + target_body + '</body>')
+    dump2 = os.path.join(work, "plain_pages.txt")
+    os.environ["WEBPRINT_TARGET_PAGES_FILE"] = dump2
+    try:
+        WebKitEngine(timeout=120).render(plain, os.path.join(work, "plain.pdf"))
+    finally:
+        os.environ.pop("WEBPRINT_TARGET_PAGES_FILE", None)
+    expected = {}
+    if os.path.exists(dump2):
+        with open(dump2) as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) == 2:
+                    expected[parts[0]] = int(parts[1])
+
+    tc = write(os.path.join(work, "tc2.html"),
+               '<style>a::after{content:target-counter(attr(href), page);}'
+               'body{font-family:sans-serif}</style><body>' + target_body + '</body>')
+    out3 = os.path.join(work, "tc2.pdf")
+    WebKitEngine(timeout=180).render(tc, out3)
+    text3 = pdf_text(out3)
+    m = re.search(r"chapter\s*(\d+)", text3)
+    c.check("target-counter resolves to the target page",
+            m is not None and "ch2" in expected and int(m.group(1)) == expected["ch2"],
+            f"rendered={m.group(1) if m else None} expected={expected.get('ch2')}")
 
     return c.done()
 

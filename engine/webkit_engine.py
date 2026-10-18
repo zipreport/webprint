@@ -271,6 +271,7 @@ class WebKitSession:
         self._allowed_uri = None
         self._start_print = None
         self.blocked_assets = 0
+        self._extra_style = ""
 
     @staticmethod
     def _dispatch(request, *args):
@@ -337,12 +338,18 @@ class WebKitSession:
         request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(b"")), 0, mime)
 
     def _inject(self, data):
-        """Inject the vendored Paged.js polyfill + ready handshake into HTML."""
-        snippet = (
-            "<script>window.PagedConfig={auto:true,after:function(){"
-            "try{window.webkit.messageHandlers.%s.postMessage('ready')}catch(e){}}};</script>"
-            '<script src="%s://local/%spaged.polyfill.js"></script>' % (
-                self.ready_message, SERVE_SCHEME, VENDOR_PREFIX))
+        """Inject the Paged.js polyfill (when paged) and engine-generated CSS."""
+        snippet = ""
+        if self.paged and self.ready_message:
+            snippet = (
+                "<script>window.PagedConfig={auto:true,after:function(){"
+                "try{window.webkit.messageHandlers.%s.postMessage('ready')}catch(e){}}};</script>"
+                '<script src="%s://local/%spaged.polyfill.js"></script>' % (
+                    self.ready_message, SERVE_SCHEME, VENDOR_PREFIX))
+        if self._extra_style:
+            snippet += f"<style>{self._extra_style}</style>"
+        if not snippet:
+            return data
         import re
         s = data.decode("utf-8", "replace")
         s2, n = re.subn(r"(<head[^>]*>)", lambda m: m.group(1) + snippet, s,
@@ -391,7 +398,7 @@ class WebKitSession:
             self.blocked_assets += 1
             self._empty(request)
             return
-        return self._serve_file(request, self.bundle_root, rel, inject=self.paged)
+        return self._serve_file(request, self.bundle_root, rel, inject=self.paged or bool(self._extra_style))
 
     def _on_decide_policy(self, webview, decision, dtype):
         if dtype == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
@@ -410,6 +417,47 @@ class WebKitSession:
     # -- render ----------------------------------------------------------
     def render(self, html_path, out_pdf, base_uri=None, page_size=None,
                margin_mm=None, timeout=60, dpi=None):
+        """Render a document. When it uses target-counter(attr(href), page), do a
+        two-pass render: resolve the id -> page map, then inject per-anchor
+        content overrides (WebKit cannot resolve it in layout)."""
+        if not base_uri:
+            try:
+                import target_counter
+                with open(html_path, encoding="utf-8", errors="replace") as f:
+                    html_text = f.read()
+                pseudo = (target_counter.find_pseudo(html_text)
+                          if target_counter.uses_target_counter(html_text) else None)
+            except OSError:
+                pseudo = None
+                target_counter = None
+            if pseudo:
+                import tempfile
+                dump = os.path.join(tempfile.mkdtemp(prefix="wp_tc_"), "pages.txt")
+                first = os.path.join(tempfile.mkdtemp(prefix="wp_tc1_"), "out.pdf")
+                previous = os.environ.get("WEBPRINT_TARGET_PAGES_FILE")
+                os.environ["WEBPRINT_TARGET_PAGES_FILE"] = dump
+                try:
+                    self._render_once(html_path, first, base_uri, page_size,
+                                      margin_mm, timeout, dpi)
+                    page_map = target_counter.read_page_map(dump)
+                finally:
+                    if previous is None:
+                        os.environ.pop("WEBPRINT_TARGET_PAGES_FILE", None)
+                    else:
+                        os.environ["WEBPRINT_TARGET_PAGES_FILE"] = previous
+                overrides = target_counter.build_overrides(html_text, page_map, pseudo)
+                if overrides:
+                    self._extra_style = overrides
+                    try:
+                        return self._render_once(html_path, out_pdf, base_uri,
+                                                 page_size, margin_mm, timeout, dpi)
+                    finally:
+                        self._extra_style = ""
+        return self._render_once(html_path, out_pdf, base_uri, page_size,
+                                 margin_mm, timeout, dpi)
+
+    def _render_once(self, html_path, out_pdf, base_uri=None, page_size=None,
+                     margin_mm=None, timeout=60, dpi=None):
         self._ensure()
         WebKitSession._active = self
         out_pdf = os.path.abspath(out_pdf)
