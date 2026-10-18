@@ -151,7 +151,11 @@ Not done — each is a separate, larger piece of work:
 - **Full margin-box box model** — **done**: region-based thirds, `text-align`
   within a region, `vertical-align` within the band, and clipping. Sizing
   precedence (min/max width) remains.
-- **`target-counter`** — **blocked by architecture**: it is element content
+- **`target-counter`** — **Phase 1 done** (element id -> page map in
+  `PrintContext`, `PrintContext::targetPages()`, tested). Remaining: the typed
+  `TargetCounter` content item + parser + resolution in
+  `RenderTreeUpdaterGeneratedContent` + a second layout pass.
+  Blocked-by-architecture notes: it is element content
   (`a::after { content: target-counter(attr(href), page) }`) and page numbers
   are only known after layout/print; resolving it needs a post-layout
   cross-reference pass hooked into line layout. The native path only resolves
