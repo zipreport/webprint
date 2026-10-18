@@ -97,6 +97,9 @@ Each item names its area, the change, and the test that proves the fix.
   `test_postprocess.py::test_encrypted_input_rejected`.
 - **M9** `stamp.py` `str.format` raises on literal braces/unknown tokens — safe
   substitution; test `test_postprocess.py::test_stamp_literal_brace`.
+- **CI** — `.github/workflows/ci.yml` + `scripts/ci-build-test.sh` (lint +
+  WebKit-independent PDF tests on hosted runners; full build+suite on a
+  self-hosted runner).
 - **M10/M11** Paged fallback timer unreachable / leaked GLib source — **done**
   (fallback scheduled before the hard timeout; source removed in `finally`).
 - **M14** Margin text via serialized-string substitution (quote stripping) —
@@ -145,10 +148,18 @@ Not done — each is a separate, larger piece of work:
   computed once per print).
 - **Footnotes (`float: footnote`) and `target-counter` cross-references** —
   layout-level features; not in upstream WebKit.
-- **Full margin-box box model** — `vertical-align` **done** (top/middle/bottom
-  of the margin band); `text-align`/per-region alignment, sizing precedence and
-  clipping remain (need a box-region paint model).
-- **Landscape/N-up margin geometry** — investigated: with a landscape page
+- **Full margin-box box model** — **done**: region-based thirds, `text-align`
+  within a region, `vertical-align` within the band, and clipping. Sizing
+  precedence (min/max width) remains.
+- **`target-counter`** — **blocked by architecture**: it is element content
+  (`a::after { content: target-counter(attr(href), page) }`) and page numbers
+  are only known after layout/print; resolving it needs a post-layout
+  cross-reference pass hooked into line layout. The native path only resolves
+  `@page` margin content, so it cannot be done soundly here. Requires either a
+  two-pass engine rewrite or real WebKit layout integration.
+- **Landscape/N-up margin geometry** — **done for landscape** (engine orientation
+  + 2.54.1 paint; validated vs Paged.js). N-up (multiple pages per sheet) still
+  uses per-page geometry. with a landscape page
   setup the content renders landscape but margin boxes do not paint (the
   margin-block coordinate origin is off after `prepareContextToDraw`); needs a
   rotated-coordinate model. A speculative paper-dim swap did not fix it and was
