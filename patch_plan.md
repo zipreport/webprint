@@ -151,10 +151,13 @@ Not done — each is a separate, larger piece of work:
 - **Full margin-box box model** — **done**: region-based thirds, `text-align`
   within a region, `vertical-align` within the band, and clipping. Sizing
   precedence (min/max width) remains.
-- **`target-counter`** — **Phase 1 done** (element id -> page map in
-  `PrintContext`, `PrintContext::targetPages()`, tested). Remaining: the typed
-  `TargetCounter` content item + parser + resolution in
-  `RenderTreeUpdaterGeneratedContent` + a second layout pass.
+- **`target-counter`** — **Phase 1 done** (id -> page map, tested);
+  **Phase 2 done** (typed `TargetCounter` content item + parser + CSS/Style
+  conversion; renders a placeholder). **Phase 3 blocked**: resolution needs a
+  second layout pass with page-rect recomputation, which lives in the GTK
+  print orchestration outside `WebPrintOperationGtk` (the content renderer is
+  created during layout, before pagination). Sound fallback: an engine-level
+  two-pass (render once with the id->page dump, inject the numbers, re-render).
   Blocked-by-architecture notes: it is element content
   (`a::after { content: target-counter(attr(href), page) }`) and page numbers
   are only known after layout/print; resolving it needs a post-layout
