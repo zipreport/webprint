@@ -204,6 +204,24 @@ def main():
             len(npg) >= 3 and "REPORT" not in npg[0] and any("REPORT" in p for p in npg[1:]),
             f"{len(npg)} pages; first has REPORT={'REPORT' in npg[0]}")
 
+    # Margin-box vertical-align: top vs bottom within the top margin band.
+    import subprocess
+    va = write(os.path.join(work, "valign.html"),
+               '<style>@page{size:A5;margin:30mm;'
+               '@top-left{content:"VTOP";vertical-align:top;}'
+               '@top-right{content:"VBOT";vertical-align:bottom;}'
+               '}body{font-family:sans-serif}</style><body>' + _para(2) + '</body>')
+    o11 = os.path.join(work, "valign.pdf")
+    WebKitEngine().render(va, o11)
+    xml = subprocess.run(["pdftotext", "-bbox", o11, "-"], capture_output=True,
+                         text=True, timeout=30).stdout
+    first_page = xml.split("</page>", 1)[0]
+    ys = {}
+    for m in re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>([^<]+)</word>', first_page):
+        ys[m.group(2)] = float(m.group(1))
+    ok = "VTOP" in ys and "VBOT" in ys and ys["VTOP"] < ys["VBOT"]
+    c.check("margin-box vertical-align positions text", ok, f"y={ys}")
+
     return c.done()
 
 
