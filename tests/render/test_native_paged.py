@@ -190,6 +190,20 @@ def main():
     c.check("string() rejected outside page context",
             "A" in gt and "string(" not in gt, gt.strip()[:60])
 
+    # Named pages: `page: report` selects `@page report` for the pages the
+    # element covers.
+    named = write(os.path.join(work, "named.html"),
+                  '<style>@page{size:A5;margin:20mm}'
+                  '@page report{@top-center{content:"REPORT";}}'
+                  '.r{page:report}body{font-family:sans-serif}</style>'
+                  '<body>' + _para(40) + '<div class="r">' + _para(40) + '</div></body>')
+    o10 = os.path.join(work, "named.pdf")
+    WebKitEngine().render(named, o10)
+    npg = pdf_page_texts(o10)
+    c.check("named page selects @page report",
+            len(npg) >= 3 and "REPORT" not in npg[0] and any("REPORT" in p for p in npg[1:]),
+            f"{len(npg)} pages; first has REPORT={'REPORT' in npg[0]}")
+
     return c.done()
 
 
