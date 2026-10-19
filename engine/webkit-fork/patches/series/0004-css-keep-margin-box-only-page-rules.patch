@@ -1,7 +1,7 @@
 From 654f468e86b5ece5f3e48765141c93c6b4f79e2f Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 03:28:22 +0100
-Subject: [PATCH 04/23] css: keep margin-box-only @page rules
+Subject: [PATCH 04/24] css: keep margin-box-only @page rules
 
 PageRuleCollector dropped any @page whose declaration block was empty, which
 also discarded rules that carry only margin at-rules (they are child rules, not

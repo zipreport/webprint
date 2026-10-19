@@ -1,7 +1,7 @@
 From 1f8fc3febd5da4a24c72217fad4f3d1b196a46d2 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 04:07:39 +0100
-Subject: [PATCH 06/23] css,print: cache string-set per print; render margin
+Subject: [PATCH 06/24] css,print: cache string-set per print; render margin
  content by tokens
 
 - Collect string-set entries once per PrintContext instead of walking the

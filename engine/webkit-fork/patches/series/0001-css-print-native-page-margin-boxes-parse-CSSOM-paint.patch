@@ -1,7 +1,7 @@
 From 1bec47fb8164389bf7f989e6f7839ff6def751b2 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 00:25:44 +0100
-Subject: [PATCH 01/23] css,print: native @page margin boxes (parse -> CSSOM ->
+Subject: [PATCH 01/24] css,print: native @page margin boxes (parse -> CSSOM ->
  paint)
 
 Parse CSS Paged Media margin at-rules (@top-*, @bottom-*, corners, edges)

@@ -1,7 +1,7 @@
 From 191ce94046eb07c4200933383f3a94436a5a6961 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 14:37:46 +0100
-Subject: [PATCH 18/23] print: footnote area at page bottom (phase B)
+Subject: [PATCH 18/24] print: footnote area at page bottom (phase B)
 
 - float: footnote is marked via a string-set marker + visibility:hidden (inline
   copy hidden, layout position kept for the call).

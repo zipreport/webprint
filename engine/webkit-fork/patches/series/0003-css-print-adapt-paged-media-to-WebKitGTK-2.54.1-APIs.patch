@@ -1,7 +1,7 @@
 From 65d933f6479980a348559f3256f38c872e34038c Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 02:51:58 +0100
-Subject: [PATCH 03/23] css,print: adapt paged media to WebKitGTK 2.54.1 APIs
+Subject: [PATCH 03/24] css,print: adapt paged media to WebKitGTK 2.54.1 APIs
 
 - StyleNamedStrings: port conversion/creation to the typed CSS value model
   (CSSKeywordValue/CSS::CustomIdent/CSS::String via requiredDowncast + toStyle,

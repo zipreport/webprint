@@ -1,7 +1,7 @@
 From b42f4c14ae1df0fe05edc9b869d6a2bdb0e69c9c Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sun, 18 Oct 2026 22:06:26 +0100
-Subject: [PATCH 16/23] css,print: parse target-counter() into the typed
+Subject: [PATCH 16/24] css,print: parse target-counter() into the typed
  content model (phase 2)
 
 - Add a TargetCounter content item to the CSS and Style content variants,

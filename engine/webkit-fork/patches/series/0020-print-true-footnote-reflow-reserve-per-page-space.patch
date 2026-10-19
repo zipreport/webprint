@@ -1,7 +1,7 @@
 From 12104519e04d0b87bbe89ea76131957c12e2a450 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 15:13:45 +0100
-Subject: [PATCH 20/23] print: true footnote reflow (reserve per-page space)
+Subject: [PATCH 20/24] print: true footnote reflow (reserve per-page space)
 
 computePageRectsWithPageSizeInternal now shrinks each page height by the space
 its footnotes need and shifts subsequent pages, so body content is pushed onto

@@ -1,7 +1,7 @@
 From 7fac324e60839f3a46d71b3bec9ce74daac2ea7a Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 15:00:28 +0100
-Subject: [PATCH 09/23] css,print: support @page :nth(An+B) and :blank
+Subject: [PATCH 09/24] css,print: support @page :nth(An+B) and :blank
 
 - Parse page pseudos :nth(An+B) (odd/even/int/An/An+B/An-B) and :blank;
   serialise and specificity updated.

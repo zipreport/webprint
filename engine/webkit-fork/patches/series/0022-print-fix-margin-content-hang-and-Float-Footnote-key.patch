@@ -1,7 +1,7 @@
 From 2d9802fc33448312f307367602b5c968b5345790 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 18:12:01 +0100
-Subject: [PATCH 22/23] print: fix margin-content hang and Float::Footnote
+Subject: [PATCH 22/24] print: fix margin-content hang and Float::Footnote
  keyword mapping
 
 - marginContentText: advance past unmatched characters (e.g. the "/" between

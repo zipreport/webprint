@@ -1,7 +1,7 @@
 From 9ff350421644710f8c0b4356fad1cff137f1e71c Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 16:29:13 +0100
-Subject: [PATCH 10/23] css,print: WebPrintPagedMedia setting and gate string()
+Subject: [PATCH 10/24] css,print: WebPrintPagedMedia setting and gate string()
  to page context
 
 - Add a WebPrintPagedMedia WebCore setting (default on) and gate the native
