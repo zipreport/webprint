@@ -135,18 +135,23 @@ def merge(content_pdf, out_pdf, header_pdf=None, footer_pdf=None,
           header_mm=14.0, footer_mm=10.0):
     from pypdf import PdfReader, PdfWriter, Transformation
     content = PdfReader(content_pdf)
-    page_h_pt = float(content.pages[0].mediabox.height)
     header = PdfReader(header_pdf) if header_pdf else None
     footer = PdfReader(footer_pdf) if footer_pdf else None
     writer = PdfWriter()
     for i, page in enumerate(content.pages):
+        page_w = float(page.mediabox.width)
+        page_h = float(page.mediabox.height)
         if header and i < len(header.pages):
-            ty = page_h_pt - header_mm * MM2PT
-            page.merge_transformed_page(header.pages[i],
-                                        Transformation().translate(0, ty))
+            band = header.pages[i]
+            band_w = float(band.mediabox.width) or page_w
+            ty = page_h - header_mm * MM2PT
+            page.merge_transformed_page(
+                band, Transformation().scale(page_w / band_w, 1).translate(0, ty))
         if footer and i < len(footer.pages):
-            page.merge_transformed_page(footer.pages[i],
-                                        Transformation().translate(0, 0))
+            band = footer.pages[i]
+            band_w = float(band.mediabox.width) or page_w
+            page.merge_transformed_page(
+                band, Transformation().scale(page_w / band_w, 1).translate(0, 0))
         writer.add_page(page)
     # A fresh writer drops the content document's metadata/outline; carry them.
     try:

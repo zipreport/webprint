@@ -284,6 +284,28 @@ def main():
     except RuntimeError as e:
         c.check("content with alt text does not hang", False, str(e))
 
+    # P4: page declarations that follow a margin box must still apply.
+    decl = write(os.path.join(work, "declafter.html"),
+                 '<style>@page{@top-center{content:"DECLAFT";}'
+                 'size:A5;margin:10mm;}body{font-family:sans-serif}</style>'
+                 '<body>' + _para(2) + '</body>')
+    o15 = os.path.join(work, "declafter.pdf")
+    WebKitEngine().render(decl, o15)
+    dw, dh = mediabox_mm(o15)
+    c.check("declarations after a margin box apply (P4)",
+            abs(dw - 148) < 3 and abs(dh - 210) < 3 and "DECLAFT" in "\n".join(pdf_page_texts(o15)),
+            f"{dw:.0f}x{dh:.0f}mm")
+
+    # P8: a higher-priority margin rule overrides only the properties it sets.
+    casc = write(os.path.join(work, "cascade.html"),
+                 '<style>@page{size:A5;margin:18mm;@top-left{content:"KEEP";}}'
+                 '@page :first{@top-left{font-weight:bold;}}'
+                 'body{font-family:sans-serif}</style><body>' + _para(2) + '</body>')
+    o16 = os.path.join(work, "cascade.pdf")
+    WebKitEngine().render(casc, o16)
+    p1 = pdf_page_texts(o16)[0]
+    c.check("higher-priority box keeps unset properties (P8)", "KEEP" in p1)
+
     return c.done()
 
 

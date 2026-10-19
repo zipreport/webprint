@@ -29,7 +29,7 @@ elif [ "$(docker inspect -f '{{.State.Running}}' "$NAME")" != "true" ]; then
   docker start "$NAME" >/dev/null
 fi
 
-docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null 2>&1 || true
+docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null
 
 # The engine runs as an unprivileged user inside bwrap with no net namespace.
 exec docker exec -w /work \

@@ -1,7 +1,7 @@
 From fbe51d31e34e71d541378638c6fe7f4884ac93cb Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 14:47:45 +0100
-Subject: [PATCH 19/22] print: footnote call marker (phase C)
+Subject: [PATCH 19/23] print: footnote call marker (phase C)
 
 Record each footnote call position (page-local layout coords + layout page
 size) and draw a superscript number at the reference point.

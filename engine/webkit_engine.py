@@ -26,6 +26,7 @@ import mimetypes
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import time
 
@@ -60,11 +61,17 @@ def _iter_page_blocks(css):
 
 
 def _strip_nested_blocks(body):
-    """Drop nested `{...}` (e.g. margin at-rules) so page-level declarations are
-    not confused with ones inside `@top-center { margin: 0 }`."""
+    """Drop nested `{...}` blocks *and their prelude* (e.g. margin at-rules), so
+    page-level declarations are not confused with ones inside
+    `@top-center { margin: 0 }` and the at-rule name is not glued to the next
+    declaration."""
     out, depth = [], 0
     for ch in body:
         if ch == "{":
+            if depth == 0:
+                # Remove the at-rule/selector prelude before this block.
+                while out and out[-1] not in ";}":
+                    out.pop()
             depth += 1
         elif ch == "}":
             depth = max(0, depth - 1)
@@ -183,7 +190,7 @@ def _verify_vendor():
         with open(path, "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()
     except OSError:
-        return
+        raise RenderError(f"vendored Paged.js missing at {path}") from None
     if digest != PAGED_JS_SHA256:
         raise RenderError(
             "vendored paged.polyfill.js does not match the pinned hash "
@@ -219,14 +226,15 @@ class RenderError(RuntimeError):
 
 class RenderResult:
     __slots__ = ("path", "bytes", "load_s", "print_s", "total_s", "pages",
-                 "rss_mb", "hwm_mb", "blocked_assets")
+                 "rss_mb", "hwm_mb", "blocked_assets", "paged_ready")
 
     def __init__(self, path, nbytes, load_s, print_s, total_s, pages, rss_mb=None,
-                 hwm_mb=None, blocked_assets=0):
+                 hwm_mb=None, blocked_assets=0, paged_ready=False):
         self.path, self.bytes = path, nbytes
         self.load_s, self.print_s, self.total_s = load_s, print_s, total_s
         self.pages, self.rss_mb, self.hwm_mb = pages, rss_mb, hwm_mb
         self.blocked_assets = blocked_assets
+        self.paged_ready = paged_ready
 
     def as_dict(self):
         d = {"path": self.path, "bytes": self.bytes, "load_s": round(self.load_s, 4),
@@ -273,11 +281,13 @@ class WebKitSession:
         # Set it at session creation so a warm WebProcess (spawned on the first
         # render) also has it; the path is stable for the session.
         self._target_pages_file = os.environ.get("WEBPRINT_TARGET_PAGES_FILE")
+        self._owns_pages_dir = False
         if not self._target_pages_file:
             import tempfile
-            self._target_pages_file = os.path.join(
-                tempfile.mkdtemp(prefix="wp_pages_"), "pages.txt")
+            pages_dir = tempfile.mkdtemp(prefix="wp_pages_")
+            self._target_pages_file = os.path.join(pages_dir, "pages.txt")
             os.environ["WEBPRINT_TARGET_PAGES_FILE"] = self._target_pages_file
+            self._owns_pages_dir = True
         self.paged = paged
         self.ready_message = ready_message or (_WEBPRINT_READY if paged else None)
         self._win = None
@@ -287,6 +297,7 @@ class WebKitSession:
         self._start_print = None
         self.blocked_assets = 0
         self._extra_style = ""
+        self._ready_received = False
 
     @staticmethod
     def _dispatch(request, *args):
@@ -298,6 +309,7 @@ class WebKitSession:
         return session._serve(request, *args)
 
     def _on_ready(self, ucm, result):
+        self._ready_received = True
         if callable(self._start_print):
             self._start_print()
 
@@ -466,12 +478,15 @@ class WebKitSession:
                 target_counter = None
             if pseudo:
                 import tempfile
-                first = os.path.join(tempfile.mkdtemp(prefix="wp_tc1_"), "out.pdf")
-                # The dump path was fixed at session creation, so it works even
-                # when the WebProcess was spawned by an earlier render.
-                self._render_once(html_path, first, base_uri, page_size,
-                                  margin_mm, timeout, dpi)
-                page_map = target_counter.read_page_map(self._target_pages_file)
+                first_dir = tempfile.mkdtemp(prefix="wp_tc1_")
+                try:
+                    # The dump path was fixed at session creation, so it works
+                    # even when the WebProcess was spawned by an earlier render.
+                    self._render_once(html_path, os.path.join(first_dir, "out.pdf"),
+                                      base_uri, page_size, margin_mm, timeout, dpi)
+                    page_map = target_counter.read_page_map(self._target_pages_file)
+                finally:
+                    shutil.rmtree(first_dir, ignore_errors=True)
                 overrides = target_counter.build_overrides(html_text, page_map, pseudo)
                 if overrides:
                     self._extra_style = overrides
@@ -491,6 +506,7 @@ class WebKitSession:
         if os.path.exists(out_pdf):
             os.remove(out_pdf)
         self.blocked_assets = 0
+        self._ready_received = False
         self.served_bytes = 0
         self._budget_exceeded = False
 
@@ -626,7 +642,8 @@ class WebKitSession:
         print_s = (total - load_s) if st["t_load"] else 0.0
         return RenderResult(out_pdf, os.path.getsize(out_pdf), load_s, print_s,
                             total, pages, rss, hwm,
-                            blocked_assets=self.blocked_assets)
+                            blocked_assets=self.blocked_assets,
+                            paged_ready=self._ready_received)
 
     @staticmethod
     def _page_setup(page_size, margins, orientation=None):
@@ -636,7 +653,7 @@ class WebKitSession:
             setup.set_orientation(Gtk.PageOrientation.LANDSCAPE)
         elif orientation == "portrait":
             setup.set_orientation(Gtk.PageOrientation.PORTRAIT)
-        if isinstance(page_size, tuple):
+        if isinstance(page_size, (list, tuple)):
             w_mm, h_mm = page_size
             setup.set_paper_size(Gtk.PaperSize.new_custom(
                 "webprint", "webprint", w_mm, h_mm, Gtk.Unit.MM))
@@ -660,6 +677,10 @@ class WebKitSession:
                 pass
 
     def close(self):
+        if getattr(self, "_owns_pages_dir", False):
+            shutil.rmtree(os.path.dirname(self._target_pages_file), ignore_errors=True)
+            if os.environ.get("WEBPRINT_TARGET_PAGES_FILE") == self._target_pages_file:
+                os.environ.pop("WEBPRINT_TARGET_PAGES_FILE", None)
         if self._win is not None:
             try:
                 self._win.destroy()

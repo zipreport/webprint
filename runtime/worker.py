@@ -155,8 +155,11 @@ def main(argv=None):
         work = postproc or overlay
         render_out = job["output"] + ".raw.pdf" if work else job["output"]
         try:
+            page_size = job.get("page_size")
+            if isinstance(page_size, list):
+                page_size = tuple(page_size)  # JSON array -> custom (w, h)
             res = session.render(job["input"], render_out,
-                                 page_size=job.get("page_size"),
+                                 page_size=page_size,
                                  margin_mm=job.get("margin"))
             if overlay:
                 t_ov = time.perf_counter()
@@ -178,7 +181,7 @@ def main(argv=None):
                 os.remove(render_out)
             elif work:
                 os.replace(render_out, job["output"])
-        except (RenderError, subprocess.CalledProcessError, ValueError) as e:
+        except Exception as e:  # noqa: BLE001 - isolate any per-job failure
             # Isolate per job: one bad document must not lose the rest of a batch.
             failures += 1
             print(f"job {done + 1} error: {e}", file=sys.stderr)

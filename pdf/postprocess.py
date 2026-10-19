@@ -50,14 +50,40 @@ def _add_outline(writer, items):
         stack.append((it["level"], node))
 
 
+def _copy_outline(writer, reader):
+    try:
+        outline = reader.outline
+    except Exception:  # noqa: BLE001
+        return
+
+    def clone(items, parent):
+        last = None
+        for it in items:
+            if isinstance(it, list):
+                clone(it, last)
+                continue
+            try:
+                page = reader.get_destination_page_number(it)
+            except Exception:  # noqa: BLE001
+                continue
+            last = writer.add_outline_item(it.title, page, parent=parent)
+
+    clone(outline, None)
+
+
 def apply_metadata(infile, outfile, meta, outline_items=None):
     reader = PdfReader(infile)
     writer = PdfWriter()
     for page in reader.pages:
         writer.add_page(page)
-    writer.add_metadata({k: v for k, v in meta.items() if v})
+    existing = dict(reader.metadata or {})
+    existing.update({k: v for k, v in (meta or {}).items() if v})
+    if existing:
+        writer.add_metadata(existing)
     if outline_items:
         _add_outline(writer, outline_items)
+    else:
+        _copy_outline(writer, reader)
     with open(outfile, "wb") as f:
         writer.write(f)
 

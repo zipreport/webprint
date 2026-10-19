@@ -22,13 +22,10 @@ elif [ "$(docker inspect -f '{{.State.Running}}' "$NAME")" != "true" ]; then
   docker start "$NAME" >/dev/null
 fi
 
-docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null 2>&1 || true
-
-# ensure the Python PDF tooling is present inside the container
-docker exec "$NAME" bash -c 'python3 -c "import pypdf" 2>/dev/null || (pip install --quiet --break-system-packages pypdf >/dev/null 2>&1 || true)' || true
+docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null
 
 TARGET="${1:-/work/tests/run_all.py}"
-[ "${TARGET#/}" = "$TARGET" ] || TARGET="$TARGET"
+case "$TARGET" in /*) ;; *) TARGET="/work/$TARGET" ;; esac
 
 exec docker exec -w /work \
   -e GI_TYPELIB_PATH="$BUILD:/usr/lib/x86_64-linux-gnu/girepository-1.0" \

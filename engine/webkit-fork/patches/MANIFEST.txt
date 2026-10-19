@@ -3,14 +3,11 @@ WebPrint WebKit fork — patch
 Base : WebKitGTK 2.54.1 (cache/webkitgtk-2.54.1.tar.xz)
 SHA  : ea0bbb02dbdbc596874a4e7ad35b66645b3e0a232bd0e4081de5ed92eb0a397d (upstream tarball, tag webkitgtk-2.54.1)
 Patch: webprint-paged-media-2.54.patch (48 files)
-Series: patches/series/*.patch (git format-patch of the branch)
+Series: patches/series/*.patch
 
 Apply:
   tar xJf cache/webkitgtk-2.54.1.tar.xz
   cd webkitgtk-2.54.1 && patch -p1 < ../patches/webprint-paged-media-2.54.patch
-
-The fork's git history (branch webprint/paged-media-2.54) is the source of
-truth; the squashed patch is generated from it for the Docker/CI build.
 
 Files touched:
   Source/WebCore/CMakeLists.txt

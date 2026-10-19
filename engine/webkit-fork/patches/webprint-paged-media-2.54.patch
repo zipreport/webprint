@@ -732,7 +732,7 @@ index dba54dc1..1a686ae3 100644
  
  } // namespace WebCore
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
-index 9f009df3..118ad4cd 100644
+index 9f009df3..7ffaf84e 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
 +++ b/Source/WebCore/css/parser/CSSParser.cpp
 @@ -29,6 +29,9 @@
@@ -930,7 +930,19 @@ index 9f009df3..118ad4cd 100644
  }
  
  RefPtr<StyleRuleCounterStyle> CSSParser::consumeCounterStyleRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
-@@ -1825,6 +1964,42 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
+@@ -1607,6 +1746,11 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
+ 
+     std::unique_ptr<ParsedPropertyVector> initialDeclarationBlock;
+     auto storeDeclarations = [&] {
++        // Page declarations must accumulate across nested margin at-rules;
++        // wrapping them into StyleRuleNestedDeclarations would drop everything
++        // declared after the first margin box.
++        if (ruleType == StyleRuleType::Page)
++            return;
+         // We don't wrap the first declaration block, we store it until the end of the style rule.
+         // For @function we always use the declaration block.
+         if (!initialDeclarationBlock && ruleType != StyleRuleType::Function) {
+@@ -1825,6 +1969,42 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
          consumeCustomPropertyValue(range, variableName, important);
      }
  
@@ -1271,7 +1283,7 @@ index 1b328b46..db29ad6d 100644
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentText)
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentImage)
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12..4d2e7318 100644
+index bb751e12..934c9964 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -32,8 +32,22 @@
@@ -1359,7 +1371,7 @@ index bb751e12..4d2e7318 100644
      RELEASE_LOG(Printing, "Computed page rects with page size. Page rects count = %zu pageCount = %u", m_pageRects.size(), pageCount);
  }
  
-@@ -279,6 +348,458 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +348,491 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -1778,6 +1790,9 @@ index bb751e12..4d2e7318 100644
 +    // -> author and by ascending specificity (PageRuleCollector::matchPageRules),
 +    // so the last box seen for a name is the winner. Painting every match would
 +    // overprint e.g. `@page` and `@page :first` at the same position.
++    auto specifiedProperty = [](const StyleRuleMargin& margin, CSSPropertyID id) {
++        return !margin.properties().getPropertyValue(id).isEmpty();
++    };
 +    HashMap<AtomString, size_t> boxIndexByName;
 +    for (auto* pageRule : collector.matchedPageRules()) {
 +        for (auto& childRule : pageRule->childRules()) {
@@ -1803,9 +1818,39 @@ index bb751e12..4d2e7318 100644
 +                    box.fontWeight = 700;
 +                else if (!fontWeightValue.isEmpty())
 +                    box.fontWeight = fontWeightValue.toFloat();
-+                if (auto it = boxIndexByName.find(name); it != boxIndexByName.end())
-+                    boxes[it->value] = WTF::move(box);
-+                else {
++                if (auto it = boxIndexByName.find(name); it != boxIndexByName.end()) {
++                    // Cascade per property: a higher-priority rule only
++                    // overrides the properties it actually declares.
++                    auto& previous = boxes[it->value];
++                    if (specifiedProperty(*margin, CSSPropertyContent))
++                        previous.text = box.text;
++                    if (specifiedProperty(*margin, CSSPropertyFontSize))
++                        previous.fontSize = box.fontSize;
++                    if (specifiedProperty(*margin, CSSPropertyColor))
++                        previous.color = box.color;
++                    if (specifiedProperty(*margin, CSSPropertyFontFamily))
++                        previous.fontFamily = box.fontFamily;
++                    if (specifiedProperty(*margin, CSSPropertyFontStyle))
++                        previous.fontStyle = box.fontStyle;
++                    if (specifiedProperty(*margin, CSSPropertyFontWeight))
++                        previous.fontWeight = box.fontWeight;
++                    if (specifiedProperty(*margin, CSSPropertyVerticalAlign))
++                        previous.verticalAlign = box.verticalAlign;
++                    if (specifiedProperty(*margin, CSSPropertyTextAlign))
++                        previous.textAlign = box.textAlign;
++                    if (specifiedProperty(*margin, CSSPropertyWidth))
++                        previous.width = box.width;
++                    if (specifiedProperty(*margin, CSSPropertyHeight))
++                        previous.height = box.height;
++                    if (specifiedProperty(*margin, CSSPropertyMinWidth))
++                        previous.minWidth = box.minWidth;
++                    if (specifiedProperty(*margin, CSSPropertyMaxWidth))
++                        previous.maxWidth = box.maxWidth;
++                    if (specifiedProperty(*margin, CSSPropertyMinHeight))
++                        previous.minHeight = box.minHeight;
++                    if (specifiedProperty(*margin, CSSPropertyMaxHeight))
++                        previous.maxHeight = box.maxHeight;
++                } else {
 +                    boxIndexByName.set(name, boxes.size());
 +                    boxes.append(WTF::move(box));
 +                }
@@ -1960,7 +2005,7 @@ index bede3e41..848e6946 100644
  
  enum class UsedFloat : uint8_t {
 diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-index 9ff489ae..4610aae0 100644
+index 9ff489ae..1ebd384c 100644
 --- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 +++ b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 @@ -167,6 +167,15 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
@@ -1971,7 +2016,7 @@ index 9ff489ae..4610aae0 100644
 +{
 +    // Phase 2 placeholder: renders empty until the page number is resolved in a
 +    // later layout pass (Phase 3).
-+    auto contentRenderer = createRenderer<RenderTextFragment>(document, String { "0"_s });
++    auto contentRenderer = createRenderer<RenderTextFragment>(document, String { " "_s });
 +    contentRenderer->setAltText(altText);
 +    return contentRenderer;
 +}

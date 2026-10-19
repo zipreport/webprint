@@ -24,7 +24,7 @@ elif [ "$(docker inspect -f '{{.State.Running}}' "$NAME")" != "true" ]; then
 fi
 
 # one-time: make helpers/bundle discoverable
-docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null 2>&1 || true
+docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null
 
 exec docker exec -w /work \
   -e GI_TYPELIB_PATH=/build/build254:/usr/lib/x86_64-linux-gnu/girepository-1.0 \

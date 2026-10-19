@@ -34,13 +34,13 @@ def _write(work, name, html):
 
 def _signals(html_path, out_pdf, paged):
     from webkit_engine import WebKitEngine
-    WebKitEngine(paged=paged, timeout=180).render(html_path, out_pdf)
+    res = WebKitEngine(paged=paged, timeout=180).render(html_path, out_pdf)
     from pypdf import PdfReader
     n = len(PdfReader(out_pdf).pages)
     text = subprocess.run(["pdftotext", out_pdf, "-"], capture_output=True,
                           text=True, timeout=30).stdout
     pages = [re.sub(r"\s+", " ", p).strip() for p in text.split("\f")[:n]]
-    return n, pages, text
+    return n, pages, text, res.paged_ready
 
 
 def _header_names(pages, token):
@@ -54,8 +54,9 @@ def _header_names(pages, token):
 
 def _run(work, checker, name, html, checks):
     hp = _write(work, name + ".html", html)
-    nn, np_real, tn = _signals(hp, os.path.join(work, name + "_n.pdf"), False)
-    npg, ppages, tp = _signals(hp, os.path.join(work, name + "_p.pdf"), True)
+    nn, np_real, tn, _ = _signals(hp, os.path.join(work, name + "_n.pdf"), False)
+    npg, ppages, tp, paged_ready = _signals(hp, os.path.join(work, name + "_p.pdf"), True)
+    checker.check(f"{name}: Paged.js actually completed", paged_ready)
     checks(checker, name, nn, np_real, tn, npg, ppages, tp)
     return None
 

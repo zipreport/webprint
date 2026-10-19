@@ -22,12 +22,13 @@ echo "== installing test tooling =="
 docker exec "$CI_NAME" bash -c '
   apt-get update -qq >/dev/null 2>&1
   apt-get install -y -qq xvfb python3-pip ghostscript default-jre-headless \
-      poppler-utils dbus-x11 libgl1-mesa-dri >/dev/null 2>&1
+      poppler-utils dbus-x11 libgl1-mesa-dri bubblewrap unzip curl >/dev/null 2>&1
   pip install --quiet --break-system-packages pypdf reportlab >/dev/null 2>&1
 '
 
 # The image builds into /build (cmake -B /build).
 docker exec -e BUILD_DIR=/build "$CI_NAME" bash /work/engine/webkit-fork/setup-runtime.sh
+docker exec "$CI_NAME" bash /work/scripts/bootstrap-verapdf.sh >/dev/null 2>&1 || true
 
 echo "== running tests =="
 docker exec -w /work \
@@ -40,4 +41,5 @@ docker exec -w /work \
   -e WEBPRINT_PDF_PYTHON=/usr/bin/python3 \
   -e LIBGL_ALWAYS_SOFTWARE=1 \
   -e GSK_RENDERER=cairo \
+  -e WEBPRINT_STRICT_TESTS=1 \
   "$CI_NAME" xvfb-run -a python3 /work/tests/run_all.py
