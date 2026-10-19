@@ -38,6 +38,32 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnote pseudo-elements parse", False, str(e))
 
+    # Phase B: the footnote is drawn at the bottom of the page, numbered, and
+    # the inline copy is hidden.
+    import re
+    import subprocess
+    from pypdf import PdfReader
+    fb = write(os.path.join(work, "fb.html"),
+               '<style>@page{size:A4;margin:20mm}body{font-family:sans-serif}</style>'
+               '<body><p>Bodyword here<span style="float:footnote">Footnoteword text</span>.</p></body>')
+    out3 = os.path.join(work, "fb.pdf")
+    try:
+        WebKitEngine(timeout=120).render(fb, out3)
+        xml = subprocess.run(["pdftotext", "-bbox", out3, "-"], capture_output=True,
+                             text=True, timeout=30).stdout.split("</page>", 1)[0]
+        ys = {}
+        for m in re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>(\w+)</word>', xml):
+            ys.setdefault(m.group(2), float(m.group(1)))
+        page_h = float(PdfReader(out3).pages[0].mediabox.height)
+        c.check("footnote drawn near the page bottom",
+                "Footnoteword" in ys and "Bodyword" in ys and ys["Footnoteword"] > page_h * 0.85,
+                f"fn_y={ys.get('Footnoteword')} body_y={ys.get('Bodyword')} h={page_h:.0f}")
+        c.check("inline footnote copy hidden",
+                pdf_text(out3).count("Footnoteword") == 1,
+                f"count={pdf_text(out3).count('Footnoteword')}")
+    except Exception as e:  # noqa: BLE001
+        c.check("footnote drawn near the page bottom", False, str(e))
+
     return c.done()
 
 

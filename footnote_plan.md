@@ -34,7 +34,12 @@ running-string work. This document starts it with a concrete, phased design.
 3. `counter(footnote)`: a footnote counter incremented per footnote in document
    order (reuse `RenderCounter`).
 
-### Phase B — layout: footnote area
+### Phase B — layout: footnote area  **DONE (approximation)**
+
+`float: footnote` is marked via a string-set marker + `visibility:hidden`;
+`PrintContext::footnotesForPage()` collects them per page; the GTK paint draws a
+separator + `N. text` at the page bottom. Does NOT push body content, and the
+call marker is not drawn yet. (Original plan:)
 1. During print layout, collect elements with `float: footnote` per page.
 2. Reserve a bottom area on each page (a `FootnoteArea` child of the page's
    block), place the footnote content there in order, and draw a separator.
@@ -42,6 +47,9 @@ running-string work. This document starts it with a concrete, phased design.
    → relayout (bounded, e.g. 2–3 passes) until page membership stabilises.
 
 ### Phase C — markers + paint
+
+(Phase B draws the footnote block; the superscript call marker and true
+space-reserving reflow remain.)
 1. `::footnote-call` at the reference point (superscript `counter(footnote)`).
 2. `::footnote-marker` at the start of each footnote.
 3. Paint the footnote area within the page's bottom margin region.
