@@ -48,6 +48,12 @@ def main():
             size == "A5" and margins and margins["top"] == 8.0,
             f"size={size} margins={margins}")
 
+    # F15/F16: malformed and unknown-ident sizes are not misparsed.
+    for css, label in (("@page{size:.}", "malformed size"), ("@page{size:B5}", "unknown named size")):
+        doc = write(os.path.join(work, f"bad{abs(hash(css))}.html"), f"<style>{css}</style>")
+        size, _ = parse_page_css(doc)
+        c.check(f"{label} ignored", size is None, f"size={size}")
+
     # F1: linked stylesheet path traversal is confined to the document dir.
     bundle = os.path.join(work, "bundle")
     os.makedirs(bundle, exist_ok=True)

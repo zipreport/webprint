@@ -16,6 +16,20 @@ if [ ! -f "$HERE/$TARBALL" ]; then
   curl -fsSL -o "$HERE/$TARBALL" "https://webkitgtk.org/releases/webkitgtk-${WEBKIT}.tar.xz"
 fi
 
+# Verify the pinned tarball (supply-chain).
+if [ -f "$HERE/SHA256SUMS" ]; then
+  expected="$(grep "  $(basename "$TARBALL")\$" "$HERE/SHA256SUMS" | awk '{print $1}')"
+  if [ -z "$expected" ]; then
+    echo "no checksum pinned for $TARBALL in SHA256SUMS" >&2
+    exit 1
+  fi
+  actual="$(sha256sum "$HERE/$TARBALL" | awk '{print $1}')"
+  if [ "$actual" != "$expected" ]; then
+    echo "checksum mismatch for $TARBALL" >&2
+    exit 1
+  fi
+fi
+
 if [ "${DEBUG:-0}" = "1" ]; then
   # Persistent container so configure/build can be iterated and logged.
   docker rm -f webkit-build 2>/dev/null || true

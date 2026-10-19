@@ -62,9 +62,17 @@ def extract(source_html):
 
 
 def page_texts(pdf_path):
-    out = subprocess.run(["pdftotext", "-layout", pdf_path, "-"],
-                         capture_output=True, text=True, timeout=60).stdout
-    return out.split("\f")
+    proc = subprocess.run(["pdftotext", "-layout", pdf_path, "-"],
+                          capture_output=True, text=True, timeout=60)
+    if proc.returncode != 0:
+        raise RuntimeError(f"pdftotext failed: {proc.stderr.strip()[:200]}")
+    return proc.stdout.split("\f")
+
+
+def _contains(text, needle):
+    if not needle:
+        return False
+    return re.search(r"(?<!\w)" + re.escape(needle) + r"(?!\w)", text) is not None
 
 
 def assign_pages(pdf_path, headings):
@@ -83,7 +91,7 @@ def assign_pages(pdf_path, headings):
     toc = set()
     if len(needles) >= 2 and all(needles):
         for i, t in enumerate(pages):
-            if all(n in t for n in needles):
+            if all(_contains(t, n) for n in needles):
                 toc.add(i)
 
     items = []
@@ -94,7 +102,7 @@ def assign_pages(pdf_path, headings):
             for i in range(cursor - 1, len(pages)):
                 if i in toc:
                     continue
-                if needle in pages[i]:
+                if _contains(pages[i], needle):
                     page = i + 1
                     break
         cursor = page

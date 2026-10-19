@@ -17,6 +17,7 @@ Tokens in header/footer HTML: {page} {pages} {section} {title} {date}
 """
 import argparse
 import datetime
+import html
 import os
 import re
 import sys
@@ -61,7 +62,8 @@ def _per_page_data(content_pdf, count, source_html, title):
 
 
 def _fill(text, data):
-    return _TOKEN.sub(lambda m: str(data.get(m.group(1), "")), text)
+    # Token values can come from untrusted HTML (<title>, headings): escape them.
+    return _TOKEN.sub(lambda m: html.escape(str(data.get(m.group(1), "")), quote=False), text)
 
 
 def _band_html(fragment, w_mm, band_mm, data_list, first_fragment=None):

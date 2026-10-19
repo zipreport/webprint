@@ -183,7 +183,9 @@ def apply(infile, outfile, source_html=None, meta=None, outline_spec="auto", pdf
     if PdfReader(infile).is_encrypted:
         raise ValueError(f"encrypted input PDF is not supported: {infile}")
 
-    headings = build_outline_items(source_html, infile) if source_html else None
+    headings = None
+    if source_html and (outline_spec == "auto" or header or footer):
+        headings = build_outline_items(source_html, infile)
     items = None
     if outline_spec == "auto":
         items = headings

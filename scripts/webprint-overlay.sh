@@ -14,8 +14,8 @@ IN="$(realpath --relative-to="$ROOT" "$1")"
 OUT="$(realpath --relative-to="$ROOT" "$2")"
 HDR="${3:-}"; FTR="${4:-}"
 HMM="${HEADER_MM:-14}"; FMM="${FOOTER_MM:-10}"
-TMP=".webprint-overlay-tmp"
-rm -rf "$TMP"; mkdir -p "$TMP"
+TMP=".webprint-overlay-$$-$(date +%s)"
+mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
 "$ROOT/scripts/webprint6.sh" render "$IN" -o "$TMP/content.pdf" >/dev/null

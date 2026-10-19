@@ -144,6 +144,7 @@ def main(argv=None):
     t0 = time.perf_counter()
     done = 0
     failures = 0
+    failed_outputs = []
     recycled = False
     remaining = []
     for idx, job in enumerate(jobs):
@@ -184,7 +185,16 @@ def main(argv=None):
         except Exception as e:  # noqa: BLE001 - isolate any per-job failure
             # Isolate per job: one bad document must not lose the rest of a batch.
             failures += 1
+            failed_outputs.append(job.get("output"))
             print(f"job {done + 1} error: {e}", file=sys.stderr)
+            for scratch in (render_out, render_out + ".bands"):
+                try:
+                    if os.path.isdir(scratch):
+                        shutil.rmtree(scratch, ignore_errors=True)
+                    elif os.path.exists(scratch):
+                        os.remove(scratch)
+                except OSError:
+                    pass
             continue
         done += 1
         tree = tree_rss_mb(mypid)
@@ -198,9 +208,9 @@ def main(argv=None):
             extra = f" post={post_s*1000:.0f}ms" if postproc else ""
             print(f"[{done}] {res.pages}p load={res.load_s*1000:.0f}ms "
                   f"print={res.print_s*1000:.0f}ms{extra} treeRSS={tree:.0f}MB", flush=True)
-        if args.max_rss_mb and tree > args.max_rss_mb:
+        if args.max_rss_mb and tree > args.max_rss_mb and idx + 1 < len(jobs):
             recycled = True
-            remaining = [j.get("output") for j in jobs[idx + 1:]]
+            remaining = [j.get("output") for j in jobs[idx + 1:]] + failed_outputs
             break
 
     wall = time.perf_counter() - t0
@@ -213,7 +223,8 @@ def main(argv=None):
                "mean_doc_s": round(wall / done, 4) if done else None,
                "peak_tree_rss_mb": round(peak_tree, 1),
                "worker_rss_mb": round(rss, 1), "worker_hwm_mb": round(hwm, 1),
-               "recycled": recycled, "remaining": remaining}
+               "recycled": recycled, "remaining": remaining,
+               "failed": failed_outputs}
     print("SUMMARY " + json.dumps(summary), file=sys.stderr)
     if recycled:
         return 3

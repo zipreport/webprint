@@ -110,7 +110,7 @@ def _load_page_css(html_path):
                 css += "\n" + f.read()
         except OSError:
             pass
-    return css
+    return __import__("re").sub(r"/\*.*?\*/", "", css, flags=__import__("re").S)
 
 
 def _body_page_name(css):
@@ -140,10 +140,10 @@ def _parse_page_box(body):
             orientation = "landscape"
         elif "portrait" in lowered:
             orientation = "portrait"
-        if size_name is None:
-            # Arbitrary size: `<length>{1,2}` (e.g. "210mm 14mm").
-            lengths = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
-                       for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", value)
+        if size_name is None and re.search(r"\d+(?:\.\d+)?\s*(?:mm|cm|in|pt|px)", value, re.I):
+            # Arbitrary size: `<length>{1,2}` (units required; "B5" is not a length).
+            lengths = [float(n) * _UNIT_MM.get((u or "mm").lower(), 1.0)
+                       for n, u in re.findall(r"(\d+(?:\.\d+)?)\s*(mm|cm|in|pt|px)?", value, re.I)
                        if n]
             if len(lengths) >= 2:
                 size_name = (lengths[0], lengths[1])
@@ -151,8 +151,8 @@ def _parse_page_box(body):
                 size_name = (lengths[0], lengths[0])
     margins = None
     if margin:
-        vals = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
-                for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", margin.group(1))]
+        vals = [float(n) * _UNIT_MM.get((u or "mm").lower(), 1.0)
+                for n, u in re.findall(r"(\d+(?:\.\d+)?)\s*(mm|cm|in|pt|px)?", margin.group(1), re.I)]
         if len(vals) == 1:
             margins = {s: vals[0] for s in ("top", "bottom", "left", "right")}
         elif len(vals) == 2:
@@ -320,6 +320,9 @@ class WebKitSession:
         self.blocked_assets = 0
         self._extra_style = ""
         self._ready_received = False
+        self.served_bytes = 0
+        self._budget_exceeded = False
+        self._main_rel = None
 
     @staticmethod
     def _dispatch(request, *args):
@@ -432,8 +435,8 @@ class WebKitSession:
             self._empty(request)
             return
         size = os.path.getsize(target)
-        limit = self.policy.max_doc_bytes if target.lower().endswith((".html", ".htm")) \
-            else self.policy.max_asset_bytes
+        is_main = bool(self._main_rel) and rel == self._main_rel
+        limit = self.policy.max_doc_bytes if is_main else self.policy.max_asset_bytes
         if size > limit:
             self.blocked_assets += 1                       # oversized asset
             self._empty(request)
@@ -483,9 +486,13 @@ class WebKitSession:
         """Render a document. When it uses target-counter(attr(href), page), do a
         two-pass render: resolve the id -> page map, then inject per-anchor
         content overrides (WebKit cannot resolve it in layout)."""
+        deadline = time.monotonic() + timeout
         if not base_uri:
             try:
-                import target_counter
+                try:
+                    from . import target_counter
+                except ImportError:
+                    import target_counter
                 # Do not read the whole document before the size cap is applied
                 # (the canonical error is raised by _render_once).
                 if os.path.getsize(html_path) <= self.policy.max_doc_bytes:
@@ -505,20 +512,25 @@ class WebKitSession:
                     # The dump path was fixed at session creation, so it works
                     # even when the WebProcess was spawned by an earlier render.
                     self._render_once(html_path, os.path.join(first_dir, "out.pdf"),
-                                      base_uri, page_size, margin_mm, timeout, dpi)
+                                      base_uri, page_size, margin_mm,
+                                      max(1, int(deadline - time.monotonic())), dpi)
                     page_map = target_counter.read_page_map(self._target_pages_file)
                 finally:
                     shutil.rmtree(first_dir, ignore_errors=True)
+                # F9: don't silently emit placeholders if the page map is missing.
+                if target_counter.href_targets(html_text) and not page_map:
+                    raise RenderError("could not resolve target-counter (page map unavailable)")
                 overrides = target_counter.build_overrides(html_text, page_map, pseudo)
                 if overrides:
                     self._extra_style = overrides
                     try:
                         return self._render_once(html_path, out_pdf, base_uri,
-                                                 page_size, margin_mm, timeout, dpi)
+                                                 page_size, margin_mm,
+                                                 max(1, int(deadline - time.monotonic())), dpi)
                     finally:
                         self._extra_style = ""
         return self._render_once(html_path, out_pdf, base_uri, page_size,
-                                 margin_mm, timeout, dpi)
+                                 margin_mm, max(1, int(deadline - time.monotonic())), dpi)
 
     def _render_once(self, html_path, out_pdf, base_uri=None, page_size=None,
                      margin_mm=None, timeout=60, dpi=None):
@@ -548,6 +560,7 @@ class WebKitSession:
                 self.bundle_root = self._bundle_root_fixed
             else:
                 self.bundle_root = os.path.realpath(os.path.dirname(os.path.abspath(html_path)))
+            self._main_rel = os.path.basename(html_path)
             uri = self._allowed_uri = f"{SERVE_SCHEME}://local/{os.path.basename(html_path)}"
 
         eff_size, eff_margins = page_size, margin_mm
@@ -590,6 +603,7 @@ class WebKitSession:
                 op.set_page_setup(self._page_setup(eff_size, eff_margins, eff_orientation))
             op.connect("finished", lambda *a: stop())
             op.connect("failed", lambda o, e: (st.__setitem__("error", e.message), stop()))
+            st["op"] = op
             op.print_()
 
         def on_load(wv, event):
@@ -610,6 +624,11 @@ class WebKitSession:
                 self._web.stop_loading()
             except Exception:  # noqa: BLE001
                 pass
+            if st.get("op"):
+                try:
+                    st["op"].cancel()
+                except Exception:  # noqa: BLE001
+                    pass
             try:
                 self._web.terminate_web_process()   # kill a hung JS loop
             except Exception:  # noqa: BLE001
@@ -651,6 +670,8 @@ class WebKitSession:
                     pass
             raise RenderError(f"asset budget exceeded ({self.served_bytes} bytes)")
         pages = _count_pages(out_pdf)
+        if self.policy.max_pages and pages < 0:
+            raise RenderError("could not determine page count")
         if self.policy.max_pages and pages > self.policy.max_pages:
             try:
                 os.remove(out_pdf)
@@ -680,7 +701,10 @@ class WebKitSession:
             setup.set_paper_size(Gtk.PaperSize.new_custom(
                 "webprint", "webprint", w_mm, h_mm, Gtk.Unit.MM))
         elif page_size:
-            setup.set_paper_size(Gtk.PaperSize.new(PAGE_SIZES.get(page_size.upper(), page_size)))
+            paper = Gtk.PaperSize.new(PAGE_SIZES.get(page_size.upper(), page_size))
+            if paper is None:
+                raise RenderError(f"unknown page size: {page_size}")
+            setup.set_paper_size(paper)
         if margins is not None:
             if isinstance(margins, (int, float)):
                 margins = {"top": margins, "bottom": margins,
