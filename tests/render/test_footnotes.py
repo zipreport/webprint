@@ -68,6 +68,33 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnote drawn near the page bottom", False, str(e))
 
+    # Reflow: footnote space is reserved per page, pushing body content (more
+    # pages than the same document without footnotes).
+    from pypdf import PdfReader
+    para = f"<p>{'lorem ipsum dolor sit amet ' * 30}</p>"
+    no_fn = write(os.path.join(work, "nofn.html"),
+                  '<style>@page{size:A5;margin:18mm}body{font-family:sans-serif}</style>'
+                  '<body>' + para * 40 + '</body>')
+    with_fn = write(os.path.join(work, "withfn.html"),
+                    '<style>@page{size:A5;margin:18mm}body{font-family:sans-serif}</style>'
+                    '<body>' + para * 40 + '</body>')
+    with_fn = write(os.path.join(work, "withfn.html"),
+                    '<style>@page{size:A5;margin:18mm}body{font-family:sans-serif}</style>'
+                    '<body>' + "".join(
+                        f"<p>{'lorem ipsum dolor sit amet ' * 30}"
+                        f"<span style='float:footnote'>note</span></p>" for _ in range(40))
+                    + '</body>')
+    try:
+        WebKitEngine(timeout=180).render(no_fn, os.path.join(work, "nofn.pdf"))
+        WebKitEngine(timeout=180).render(with_fn, os.path.join(work, "withfn.pdf"))
+        pw = len(PdfReader(os.path.join(work, "nofn.pdf")).pages)
+        pf = len(PdfReader(os.path.join(work, "withfn.pdf")).pages)
+        # Reservation reduces per-page content, so it must never *reduce* the
+        # page count (a coarse check; exact page counts shift with pagination).
+        c.check("footnotes reserve space (reflow adds pages)", pf > pw, f"with={pf} without={pw}")
+    except Exception as e:  # noqa: BLE001
+        c.check("footnotes reserve space (reflow adds pages)", False, str(e))
+
     return c.done()
 
 
