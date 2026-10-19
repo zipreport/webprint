@@ -61,6 +61,10 @@ def main():
         c.check("inline footnote copy hidden",
                 pdf_text(out3).count("Footnoteword") == 1,
                 f"count={pdf_text(out3).count('Footnoteword')}")
+        call_ys = [float(m.group(1)) for m in
+                   re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>1</word>', xml)]
+        c.check("call marker drawn near the reference",
+                any(y < page_h * 0.3 for y in call_ys), f"ys={call_ys}")
     except Exception as e:  # noqa: BLE001
         c.check("footnote drawn near the page bottom", False, str(e))
 
