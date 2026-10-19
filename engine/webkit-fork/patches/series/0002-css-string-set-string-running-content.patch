@@ -1,7 +1,7 @@
 From 2534670b2831378d18cb0565aa1a9cc79f7b53c0 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 00:25:52 +0100
-Subject: [PATCH 02/24] css: string-set / string() running content
+Subject: [PATCH 02/25] css: string-set / string() running content
 
 Add the string-set property (new computed type Style::NamedStrings) and the
 string() function in margin-box content. Resolve running values per page from

@@ -80,16 +80,13 @@ def _strip_nested_blocks(body):
     return "".join(out)
 
 
-def parse_page_css(html_path):
-    """Read base @page size/margins. WebKitGTK ignores CSS @page margins, so we
-    emulate them through GtkPageSetup."""
+def _load_page_css(html_path):
+    """HTML text plus local linked stylesheets (for @page discovery)."""
     import re
     try:
         css = open(html_path, encoding="utf-8", errors="replace").read()
     except OSError:
-        return None, None
-    # Include local linked stylesheets so `@page` in an external CSS is honoured
-    # (remote/data URLs are ignored: they are not part of the bundle).
+        return ""
     base = os.path.dirname(os.path.abspath(html_path))
     root = os.path.realpath(base)
     for m in re.finditer(r"<link\b[^>]*>", css, re.I):
@@ -113,66 +110,91 @@ def parse_page_css(html_path):
                 css += "\n" + f.read()
         except OSError:
             pass
+    return css
+
+
+def _body_page_name(css):
+    """The `page: <name>` value on html/body, if any (named page applies to the
+    whole document)."""
+    import re
+    m = re.search(r"(?:^|[},])\s*(?:html|body)\b[^{}]*\{[^{}]*\bpage\s*:\s*([-\w]+)",
+                  css, re.I)
+    return m.group(1) if m else None
+
+
+def _parse_page_box(body):
+    """(size, margins, orientation) from an @page declaration body."""
+    import re
+    size = re.search(r"(?:^|;|\s)size\s*:\s*([^;]+)", body)
+    margin = re.search(r"(?:^|;|\s)margin\s*:\s*([^;]+)", body)
+    size_name = None
+    orientation = None
+    if size:
+        value = size.group(1)
+        for tok in value.split():
+            if tok.upper() in PAGE_SIZES:
+                size_name = tok.upper()
+                break
+        lowered = value.lower()
+        if "landscape" in lowered:
+            orientation = "landscape"
+        elif "portrait" in lowered:
+            orientation = "portrait"
+        if size_name is None:
+            # Arbitrary size: `<length>{1,2}` (e.g. "210mm 14mm").
+            lengths = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
+                       for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", value)
+                       if n]
+            if len(lengths) >= 2:
+                size_name = (lengths[0], lengths[1])
+            elif len(lengths) == 1:
+                size_name = (lengths[0], lengths[0])
+    margins = None
+    if margin:
+        vals = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
+                for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", margin.group(1))]
+        if len(vals) == 1:
+            margins = {s: vals[0] for s in ("top", "bottom", "left", "right")}
+        elif len(vals) == 2:
+            margins = {"top": vals[0], "bottom": vals[0],
+                       "left": vals[1], "right": vals[1]}
+        elif len(vals) >= 4:
+            margins = {"top": vals[0], "right": vals[1],
+                       "bottom": vals[2], "left": vals[3]}
+    return size_name, margins, orientation
+
+
+def _select_page_box(html_path):
+    """Pick the effective @page box: the named page for html/body, else base."""
+    css = _load_page_css(html_path)
+    base = None
+    named = {}
     for block in _iter_page_blocks(css):
-        head = block[:block.find("{")][len("@page"):]
-        # Skip named (`@page report`) and pseudo (`@page :first`) pages: only the
-        # bare `@page { ... }` base rule governs the emulated page box.
-        if head.strip() or ":" in head:
+        head = block[:block.find("{")][len("@page"):].strip()
+        if ":" in head:          # pseudo page (:first/:left/...)
             continue
         body = _strip_nested_blocks(block[block.find("{") + 1:block.rfind("}")])
-        size = re.search(r"(?:^|;|\s)size\s*:\s*([^;]+)", body)
-        margin = re.search(r"(?:^|;|\s)margin\s*:\s*([^;]+)", body)
-        size_name = None
-        if size:
-            for tok in size.group(1).split():
-                if tok.upper() in PAGE_SIZES:
-                    size_name = tok.upper()
-                    break
-            if size_name is None:
-                # Arbitrary size: `<length>{1,2}` (e.g. "210mm 14mm").
-                lengths = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
-                           for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", size.group(1))
-                           if n]
-                if len(lengths) >= 2:
-                    size_name = (lengths[0], lengths[1])
-                elif len(lengths) == 1:
-                    size_name = (lengths[0], lengths[0])
-        margins = None
-        if margin:
-            vals = [float(n) * _UNIT_MM.get(u or "mm", 1.0)
-                    for n, u in re.findall(r"([\d.]+)\s*(mm|cm|in|pt|px)?", margin.group(1))]
-            if len(vals) == 1:
-                margins = {s: vals[0] for s in ("top", "bottom", "left", "right")}
-            elif len(vals) == 2:
-                margins = {"top": vals[0], "bottom": vals[0],
-                           "left": vals[1], "right": vals[1]}
-            elif len(vals) >= 4:
-                margins = {"top": vals[0], "right": vals[1],
-                           "bottom": vals[2], "left": vals[3]}
-        return size_name, margins
-    return None, None
+        parsed = _parse_page_box(body)
+        if head:
+            named[head] = parsed
+        else:
+            base = parsed
+    page_name = _body_page_name(css)
+    if page_name and page_name in named:
+        return named[page_name]
+    return base or (None, None, None)
+
+
+def parse_page_css(html_path):
+    """Effective @page size/margins (named page when html/body sets `page`)."""
+    size, margins, _ = _select_page_box(html_path)
+    return size, margins
+
 
 def parse_page_orientation(html_path):
-    """Return 'landscape'/'portrait' from the base @page size, else None."""
-    import re
-    try:
-        css = open(html_path, encoding="utf-8", errors="replace").read()
-    except OSError:
-        return None
-    for block in _iter_page_blocks(css):
-        head = block[:block.find("{")][len("@page"):]
-        if head.strip() or ":" in head:
-            continue
-        body = _strip_nested_blocks(block[block.find("{") + 1:block.rfind("}")])
-        size = re.search(r"(?:^|;|\s)size\s*:\s*([^;]+)", body)
-        if size:
-            value = size.group(1).lower()
-            if "landscape" in value:
-                return "landscape"
-            if "portrait" in value:
-                return "portrait"
-        return None
-    return None
+    """Return 'landscape'/'portrait' from the effective @page size, else None."""
+    _, _, orientation = _select_page_box(html_path)
+    return orientation
 
 
 SERVE_SCHEME = "webprint"

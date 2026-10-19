@@ -1,7 +1,7 @@
 From f958b39331c63eb3bda32761b617b39c115d8ddf Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sun, 18 Oct 2026 17:51:15 +0100
-Subject: [PATCH 12/24] css,print: margin-box vertical-align within the margin
+Subject: [PATCH 12/25] css,print: margin-box vertical-align within the margin
  band
 
 Read vertical-align from the margin rule and place top/bottom margin-box text at

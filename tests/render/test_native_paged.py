@@ -306,6 +306,21 @@ def main():
     p1 = pdf_page_texts(o16)[0]
     c.check("higher-priority box keeps unset properties (P8)", "KEEP" in p1)
 
+    # P7: a body-level named page (`body { page: report }`) selects @page report
+    # for the whole document (size/margins in the engine, boxes in the fork).
+    namedbody = write(os.path.join(work, "namedbody.html"),
+                      '<style>@page report{size:A5;margin:10mm;'
+                      '@top-center{content:"REPORT7";}}'
+                      'body{page:report;font-family:sans-serif}</style>'
+                      '<body>' + _para(2) + '</body>')
+    o17 = os.path.join(work, "namedbody.pdf")
+    WebKitEngine().render(namedbody, o17)
+    nw, nh = mediabox_mm(o17)
+    c.check("body named page applies size + boxes (P7)",
+            abs(nw - 148) < 3 and abs(nh - 210) < 3
+            and "REPORT7" in pdf_page_texts(o17)[0],
+            f"{nw:.0f}x{nh:.0f}mm")
+
     return c.done()
 
 

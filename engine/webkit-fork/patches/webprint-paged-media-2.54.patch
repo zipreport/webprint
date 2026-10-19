@@ -1283,7 +1283,7 @@ index 1b328b46..db29ad6d 100644
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentText)
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentImage)
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12..6e1bd612 100644
+index bb751e12..6de61767 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -32,8 +32,22 @@
@@ -1371,7 +1371,7 @@ index bb751e12..6e1bd612 100644
      RELEASE_LOG(Printing, "Computed page rects with page size. Page rects count = %zu pageCount = %u", m_pageRects.size(), pageCount);
  }
  
-@@ -279,6 +348,497 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +348,502 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -1756,10 +1756,14 @@ index bb751e12..6e1bd612 100644
 +            std::function<void(RenderObject&)> markPages = [&](RenderObject& object) {
 +                if (auto* renderElement = dynamicDowncast<RenderElement>(object)) {
 +                    auto* element = renderElement->element();
-+                    // Ignore the html/body containers, whose boxes span every page.
-+                    if (element && element != documentElement.get() && element->localName() != AtomString("body"_s) && element->localName() != AtomString("html"_s)) {
++                    if (element) {
 +                        auto rect = renderElement->absoluteBoundingBoxRect();
 +                        if (!rect.isEmpty()) {
++                            // html/body span every page: they must not mark pages
++                            // non-blank, but they do carry a page name.
++                            bool isContainer = element == documentElement.get()
++                                || element->localName() == AtomString("body"_s)
++                                || element->localName() == AtomString("html"_s);
 +                            auto pageProperty = renderElement->style().page();
 +                            bool hasName = !pageProperty.isAuto();
 +                            String name = hasName ? String(pageProperty.name()) : String { };
@@ -1774,7 +1778,8 @@ index bb751e12..6e1bd612 100644
 +                                int top = rects[p].y();
 +                                if (top >= rect.maxY())
 +                                    break;
-+                                m_pageBlank[p] = false;
++                                if (!isContainer)
++                                    m_pageBlank[p] = false;
 +                                if (hasName && m_pageNames[p].isEmpty())
 +                                    m_pageNames[p] = name;
 +                            }

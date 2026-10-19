@@ -1,7 +1,7 @@
 From e8f0b5ab75a67c0b03a124d0232fe39034252f96 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sun, 18 Oct 2026 18:50:30 +0100
-Subject: [PATCH 13/24] css,print: running elements + string() resolution on
+Subject: [PATCH 13/25] css,print: running elements + string() resolution on
  2.54.1
 
 - content: element(NAME) in margin boxes; position: running(NAME) becomes

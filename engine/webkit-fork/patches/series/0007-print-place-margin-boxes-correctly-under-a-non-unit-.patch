@@ -1,7 +1,7 @@
 From 4bea183c9814efa1545f7c3e4e068f5cf1391df2 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 04:07:40 +0100
-Subject: [PATCH 07/24] print: place margin boxes correctly under a non-unit
+Subject: [PATCH 07/25] print: place margin boxes correctly under a non-unit
  print scale
 
 ---

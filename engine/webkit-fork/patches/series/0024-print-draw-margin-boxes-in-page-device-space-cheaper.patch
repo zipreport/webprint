@@ -1,7 +1,7 @@
 From a3fba809cf29d2d0ff913407a53663496acbfa91 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 18:42:54 +0100
-Subject: [PATCH 24/24] print: draw margin boxes in page-device space; cheaper
+Subject: [PATCH 24/25] print: draw margin boxes in page-device space; cheaper
  blank scan
 
 - Margin boxes/footnotes are drawn with an identity canvas matrix (page-device
