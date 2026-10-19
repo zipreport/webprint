@@ -424,7 +424,7 @@ class WebKitSession:
             return data
         return s.encode("utf-8")
 
-    def _serve_file(self, request, root, rel, inject=False):
+    def _serve_file(self, request, root, rel, inject=False, exempt_budget=False):
         target = os.path.realpath(os.path.join(root, rel))
         if target != root and not target.startswith(root + os.sep):
             self.blocked_assets += 1                       # path traversal
@@ -441,7 +441,7 @@ class WebKitSession:
             self.blocked_assets += 1                       # oversized asset
             self._empty(request)
             return
-        if self.served_bytes + size > self.policy.max_total_bytes:
+        if not exempt_budget and self.served_bytes + size > self.policy.max_total_bytes:
             self.blocked_assets += 1                       # aggregate budget
             self._budget_exceeded = True
             self._empty(request)
@@ -459,7 +459,7 @@ class WebKitSession:
         rel = (request.get_path() or "").lstrip("/")
         if rel.startswith(VENDOR_PREFIX):
             return self._serve_file(request, os.path.realpath(VENDOR_DIR),
-                                    rel[len(VENDOR_PREFIX):])
+                                    rel[len(VENDOR_PREFIX):], exempt_budget=True)
         if self.bundle_root is None:
             self.blocked_assets += 1
             self._empty(request)

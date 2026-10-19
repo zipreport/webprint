@@ -132,11 +132,16 @@ def main(argv=None):
 
     # uncounted warmup to reach steady state
     if jobs:
+        first = jobs[0]
+        warm_size = first.get("page_size")
+        if isinstance(warm_size, list):
+            warm_size = tuple(warm_size)
         for _ in range(args.warmup):
             try:
-                session.render(jobs[0]["input"], jobs[0]["output"] + ".warmup")
-                os.remove(jobs[0]["output"] + ".warmup")
-            except RenderError:
+                session.render(first["input"], first["output"] + ".warmup",
+                               page_size=warm_size, margin_mm=first.get("margin"))
+                os.remove(first["output"] + ".warmup")
+            except Exception:  # noqa: BLE001
                 break
 
     rows = []
