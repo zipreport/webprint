@@ -8,7 +8,7 @@
 1. **Project license: LGPL-2.1-or-later.** Chosen to match WebKitGTK (WebCore and
    JavaScriptCore are LGPL-2.1; the WebKit/GTK API layer is BSD-2-Clause) and to
    stay compatible with it. The engine/worker/app code is licensed the same.
-2. **MediaWebPrint-webkit fork is LGPL-2.1-or-later**, with upstream BSD-2-Clause
+2. **The zwebkitgtk fork is LGPL-2.1-or-later**, with upstream BSD-2-Clause
    notices preserved. The fork is published (source available) and the LGPL
    library is linked **dynamically** (`libwebkitgtk-6.0.so`), satisfying the
    LGPL relinkability requirement.
