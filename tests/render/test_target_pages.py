@@ -95,6 +95,21 @@ def main():
             m is not None and "ch2" in expected and int(m.group(1)) == expected["ch2"],
             f"rendered={m.group(1) if m else None} expected={expected.get('ch2')}")
 
+    # F3: the override must win over an author rule with equal specificity
+    # (`.toc a::after`), not leave the native placeholder "0".
+    tc_author = write(os.path.join(work, "tc_author.html"),
+                      '<style>.toc a::after{content:target-counter(attr(href), page);}'
+                      'body{font-family:sans-serif}</style>'
+                      '<body><p class="toc">See <a href="#ch2">chapter</a>.</p>'
+                      + "".join(f"<p>{'lorem ipsum dolor sit amet ' * 30}</p>" for _ in range(30))
+                      + '<h1 id="ch2">Two</h1></body>')
+    outa = os.path.join(work, "tc_author.pdf")
+    WebKitEngine(timeout=180).render(tc_author, outa)
+    ma = re.search(r"chapter\s*(\d+)", pdf_text(outa))
+    c.check("target-counter override wins over author rule",
+            ma is not None and "ch2" in expected and int(ma.group(1)) == expected["ch2"],
+            f"rendered={ma.group(1) if ma else None} expected={expected.get('ch2')}")
+
     # Warm session: render a plain doc first (spawns the WebProcess), then a
     # target-counter doc on the same reused session.
     warm = WebKitEngine(timeout=180)

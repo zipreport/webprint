@@ -48,6 +48,18 @@ def main():
             size == "A5" and margins and margins["top"] == 8.0,
             f"size={size} margins={margins}")
 
+    # F1: linked stylesheet path traversal is confined to the document dir.
+    bundle = os.path.join(work, "bundle")
+    os.makedirs(bundle, exist_ok=True)
+    write(os.path.join(work, "secret.css"), "@page{size:LEGAL;margin:1mm}")
+    trav = write(os.path.join(bundle, "trav.html"),
+                 "<style>@page{size:A4;margin:10mm}</style>"
+                 "<link rel='stylesheet' href='../secret.css'><body>x</body>")
+    size, margins = parse_page_css(trav)
+    c.check("linked stylesheet traversal ignored (F1)",
+            size == "A4" and margins and margins["top"] == 10.0,
+            f"size={size} margins={margins}")
+
     # --- rendered geometry ---------------------------------------------
     gtk_init()
     from webkit_engine import WebKitEngine
