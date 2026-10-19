@@ -84,6 +84,7 @@ def parse_page_css(html_path):
     # Include local linked stylesheets so `@page` in an external CSS is honoured
     # (remote/data URLs are ignored: they are not part of the bundle).
     base = os.path.dirname(os.path.abspath(html_path))
+    root = os.path.realpath(base)
     for m in re.finditer(r"<link\b[^>]*>", css, re.I):
         tag = m.group(0)
         if "stylesheet" not in tag.lower():
@@ -94,8 +95,13 @@ def parse_page_css(html_path):
         ref = href.group(1).split("?")[0].split("#")[0]
         if ref.startswith(("http:", "https:", "//", "data:")) or os.path.isabs(ref):
             continue
-        path = os.path.normpath(os.path.join(base, ref))
+        path = os.path.realpath(os.path.join(base, ref))
+        # Confine to the document's directory and cap the size (untrusted HTML).
+        if path != root and not path.startswith(root + os.sep):
+            continue
         try:
+            if os.path.getsize(path) > 64 * 1024 * 1024:
+                continue
             with open(path, encoding="utf-8", errors="replace") as f:
                 css += "\n" + f.read()
         except OSError:
@@ -347,25 +353,39 @@ class WebKitSession:
         request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(b"")), 0, mime)
 
     def _inject(self, data):
-        """Inject the Paged.js polyfill (when paged) and engine-generated CSS."""
-        snippet = ""
+        """Inject the Paged.js polyfill (when paged) and engine-generated CSS.
+
+        The engine CSS (target-counter overrides) is appended *after* author
+        rules so equal-specificity overrides win, and never before the doctype.
+        """
+        import re
+        s = data.decode("utf-8", "replace")
+        changed = False
         if self.paged and self.ready_message:
             snippet = (
                 "<script>window.PagedConfig={auto:true,after:function(){"
                 "try{window.webkit.messageHandlers.%s.postMessage('ready')}catch(e){}}};</script>"
                 '<script src="%s://local/%spaged.polyfill.js"></script>' % (
                     self.ready_message, SERVE_SCHEME, VENDOR_PREFIX))
+            s, n = re.subn(r"(<head[^>]*>)", lambda m: m.group(1) + snippet, s,
+                           count=1, flags=re.I)
+            if not n:
+                doctype = re.match(r"(?is)\s*<!doctype[^>]*>", s)
+                s = (s[:doctype.end()] + snippet + s[doctype.end():]
+                     if doctype else snippet + s)
+            changed = True
         if self._extra_style:
-            snippet += f"<style>{self._extra_style}</style>"
-        if not snippet:
+            style = f"<style>{self._extra_style}</style>"
+            for tag in (r"</head\s*>", r"</body\s*>"):
+                if re.search(tag, s, re.I):
+                    s = re.sub(tag, lambda m: style + m.group(0), s, count=1, flags=re.I)
+                    break
+            else:
+                s += style
+            changed = True
+        if not changed:
             return data
-        import re
-        s = data.decode("utf-8", "replace")
-        s2, n = re.subn(r"(<head[^>]*>)", lambda m: m.group(1) + snippet, s,
-                        count=1, flags=re.I)
-        if not n:
-            s2 = snippet + s
-        return s2.encode("utf-8")
+        return s.encode("utf-8")
 
     def _serve_file(self, request, root, rel, inject=False):
         target = os.path.realpath(os.path.join(root, rel))
@@ -432,10 +452,15 @@ class WebKitSession:
         if not base_uri:
             try:
                 import target_counter
-                with open(html_path, encoding="utf-8", errors="replace") as f:
-                    html_text = f.read()
-                pseudo = (target_counter.find_pseudo(html_text)
-                          if target_counter.uses_target_counter(html_text) else None)
+                # Do not read the whole document before the size cap is applied
+                # (the canonical error is raised by _render_once).
+                if os.path.getsize(html_path) <= self.policy.max_doc_bytes:
+                    with open(html_path, encoding="utf-8", errors="replace") as f:
+                        html_text = f.read()
+                    pseudo = (target_counter.find_pseudo(html_text)
+                              if target_counter.uses_target_counter(html_text) else None)
+                else:
+                    pseudo = None
             except OSError:
                 pseudo = None
                 target_counter = None
@@ -478,6 +503,8 @@ class WebKitSession:
 
         if base_uri:
             uri = self._allowed_uri = base_uri
+            # Never serve stale webprint:// content from a previous local job.
+            self.bundle_root = self._bundle_root_fixed
         else:
             if self._bundle_root_fixed is not None:
                 self.bundle_root = self._bundle_root_fixed

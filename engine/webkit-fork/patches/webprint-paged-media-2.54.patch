@@ -269,10 +269,21 @@ index ef52f117..3839389c 100644
      [SameObject, PutForwards=cssText] readonly attribute CSSPageDescriptors style;
  };
 diff --git a/Source/WebCore/css/CSSProperties.json b/Source/WebCore/css/CSSProperties.json
-index 2c56d867..f7546865 100644
+index 2c56d867..1451a8af 100644
 --- a/Source/WebCore/css/CSSProperties.json
 +++ b/Source/WebCore/css/CSSProperties.json
-@@ -7826,17 +7826,21 @@
+@@ -4983,6 +4983,10 @@
+                 {
+                     "value": "inline-end",
+                     "url": "https://www.w3.org/TR/css-logical/#float-clear"
++                },
++                {
++                    "value": "footnote",
++                    "url": "https://www.w3.org/TR/css-page-3/#valdef-float-footnote"
+                 }
+             ],
+             "codegen-properties": {
+@@ -7826,17 +7830,21 @@
              }
          },
          "page": {
@@ -301,7 +312,7 @@ index 2c56d867..f7546865 100644
              },
              "specification": {
                  "category": "css-page",
-@@ -7985,13 +7989,35 @@
+@@ -7985,13 +7993,35 @@
                  "parser-grammar-unused": "auto | none | [ <string> <string> ]+",
                  "parser-grammar-unused-reason": "Needs support for flattening order group into parent list."
              },
@@ -344,8 +355,21 @@ index 2c56d867..f7546865 100644
          "r": {
              "animation-type": "by computed value",
              "initial": "0px",
+diff --git a/Source/WebCore/css/CSSPseudoSelectors.json b/Source/WebCore/css/CSSPseudoSelectors.json
+index 83285620..6d74afae 100644
+--- a/Source/WebCore/css/CSSPseudoSelectors.json
++++ b/Source/WebCore/css/CSSPseudoSelectors.json
+@@ -565,6 +565,8 @@
+         "first-line": {
+             "supports-single-colon-for-compatibility": true
+         },
++        "footnote-call": {},
++        "footnote-marker": {},
+         "grammar-error": {},
+         "highlight": {
+             "argument": "required"
 diff --git a/Source/WebCore/css/CSSSelector.cpp b/Source/WebCore/css/CSSSelector.cpp
-index 767d6ab4..075b8507 100644
+index 767d6ab4..d5bb1346 100644
 --- a/Source/WebCore/css/CSSSelector.cpp
 +++ b/Source/WebCore/css/CSSSelector.cpp
 @@ -267,6 +267,8 @@ unsigned CSSSelector::specificityForPage() const
@@ -357,7 +381,18 @@ index 767d6ab4..075b8507 100644
                  s += 1;
                  break;
              }
-@@ -690,6 +692,12 @@ String CSSSelector::selectorText(StringView separator, StringView rightSide) con
+@@ -285,6 +287,10 @@ std::optional<PseudoElementType> CSSSelector::stylePseudoElementTypeFor(PseudoEl
+         return PseudoElementType::FirstLine;
+     case PseudoElement::FirstLetter:
+         return PseudoElementType::FirstLetter;
++    case PseudoElement::FootnoteCall:
++        return PseudoElementType::FootnoteCall;
++    case PseudoElement::FootnoteMarker:
++        return PseudoElementType::FootnoteMarker;
+     case PseudoElement::GrammarError:
+         return PseudoElementType::GrammarError;
+     case PseudoElement::SpellingError:
+@@ -690,6 +696,12 @@ String CSSSelector::selectorText(StringView separator, StringView rightSide) con
              case PagePseudoClass::Right:
                  builder.append(":right"_s);
                  break;
@@ -384,10 +419,26 @@ index c66cf7d7..82b0f1e0 100644
  
      enum class AttributeMatchType : uint8_t { Default, CaseInsensitive, CaseSensitive };
 diff --git a/Source/WebCore/css/CSSValueKeywords.in b/Source/WebCore/css/CSSValueKeywords.in
-index cf2cefe2..16dd79ed 100644
+index cf2cefe2..cef39a6d 100644
 --- a/Source/WebCore/css/CSSValueKeywords.in
 +++ b/Source/WebCore/css/CSSValueKeywords.in
-@@ -1987,3 +1987,5 @@ no-ellipsis
+@@ -775,6 +775,7 @@ block-end
+ // inline
+ inline-start
+ inline-end
++footnote
+ 
+ // CSS_PROP_MARQUEE_DIRECTION
+ forwards
+@@ -1389,6 +1390,7 @@ radial
+ attr
+ counter
+ counters
++target-counter
+ 
+ // clip
+ rect
+@@ -1987,3 +1989,5 @@ no-ellipsis
  
  // CSS Spatial Layout (spatial: portal)
  portal enable-if=ENABLE_SPATIAL_PORTAL
@@ -681,7 +732,7 @@ index dba54dc1..1a686ae3 100644
  
  } // namespace WebCore
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
-index 9f009df3..6cd6cf35 100644
+index 9f009df3..118ad4cd 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
 +++ b/Source/WebCore/css/parser/CSSParser.cpp
 @@ -29,6 +29,9 @@
@@ -841,7 +892,8 @@ index 9f009df3..6cd6cf35 100644
 +        marginRules = WTF::move(topContext().m_parsedRules);
 +    });
 +    m_ancestorRuleTypeStack.removeLast();
-+
+ 
+-    return StyleRulePage::create(createStyleProperties(declarations, m_context.mode), WTF::move(selectorList));
 +    return StyleRulePage::create(createStyleProperties(declarations, m_context.mode), WTF::move(selectorList), WTF::move(marginRules));
 +}
 +
@@ -867,8 +919,7 @@ index 9f009df3..6cd6cf35 100644
 +    default: return nullAtom();
 +    }
 +}
- 
--    return StyleRulePage::create(createStyleProperties(declarations, m_context.mode), WTF::move(selectorList));
++
 +RefPtr<StyleRuleMargin> CSSParser::consumePageMarginRule(CSSAtRuleID id, CSSParserTokenRange block)
 +{
 +    auto name = pageMarginAtRuleName(id);
@@ -879,7 +930,7 @@ index 9f009df3..6cd6cf35 100644
  }
  
  RefPtr<StyleRuleCounterStyle> CSSParser::consumeCounterStyleRule(CSSParserTokenRange prelude, CSSParserTokenRange block)
-@@ -1825,6 +1964,30 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
+@@ -1825,6 +1964,42 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
          consumeCustomPropertyValue(range, variableName, important);
      }
  
@@ -905,6 +956,18 @@ index 9f009df3..6cd6cf35 100644
 +                return didParseNewProperties();
 +            }
 +        }
++    }
++
++    // `float: footnote` — mark the element as a footnote (string-set marker),
++    // hide its inline copy, but keep the declaration so it keeps its layout
++    // position (used to place the footnote call).
++    if (propertyID == CSSPropertyFloat && ruleType == StyleRuleType::Style
++        && range.peek().type() == IdentToken && range.peek().id() == CSSValueFootnote) {
++        auto temporary = MutableStyleProperties::create();
++        CSSParser::parseValue(temporary.get(), CSSPropertyStringSet, "wpfootnote content()"_s, important, m_context);
++        CSSParser::parseValue(temporary.get(), CSSPropertyVisibility, "hidden"_s, important, m_context);
++        for (auto reference : temporary.get())
++            topContext().m_parsedProperties.append(reference.toCSSProperty());
 +    }
 +
      if (propertyID != CSSPropertyInvalid)
@@ -955,7 +1018,7 @@ index 579c8573..8a163d9f 100644
  
  using NestedContext = std::optional<NestedContextType>;
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
-index d890aefb..433503ef 100644
+index d890aefb..05051ef3 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 +++ b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 @@ -25,10 +25,13 @@
@@ -1052,10 +1115,31 @@ index d890aefb..433503ef 100644
          if (auto string = consumeUnresolvedString(range))
              return CSS::Content::Text { WTF::move(*string) };
  
-@@ -238,6 +300,30 @@ static std::optional<CSS::Content> consumeUnresolvedContent(CSSParserTokenRange&
+@@ -238,6 +300,51 @@ static std::optional<CSS::Content> consumeUnresolvedContent(CSSParserTokenRange&
              return consumeUnresolvedContentCounterFunction(consumeFunction(range), state);
          case CSSValueCounters:
              return consumeUnresolvedContentCountersFunction(consumeFunction(range), state);
++        case CSSValueTargetCounter: {
++            // target-counter( attr( <ident> ) , <custom-ident> )
++            auto args = consumeFunction(range);
++            if (args.peek().functionId() != CSSValueAttr)
++                return std::nullopt;
++            auto attrArgs = consumeFunction(args);
++            auto attrToken = attrArgs.consumeIncludingWhitespace();
++            if (attrToken.type() != IdentToken || !attrArgs.atEnd())
++                return std::nullopt;
++            if (!consumeCommaIncludingWhitespace(args))
++                return std::nullopt;
++            auto counterToken = args.consumeIncludingWhitespace();
++            if (counterToken.type() != IdentToken || !args.atEnd())
++                return std::nullopt;
++            return CSS::Content::TargetCounter {
++                .parameters = {
++                    CSS::CustomIdent { AtomString { attrToken.value().toString() } },
++                    CSS::CustomIdent { AtomString { counterToken.value().toString() } },
++                }
++            };
++        }
 +        case CSSValueString: {
 +            // `string()` is only valid in a page margin box (CSS GCPM).
 +            if (state.currentRule != StyleRuleType::Page && state.currentRule != StyleRuleType::Margin)
@@ -1121,11 +1205,76 @@ index aa8b53a9..cc089a24 100644
  
      void adoptSelectorVector(MutableCSSSelectorList&&);
      void setIntegerList(FixedVector<int>);
+diff --git a/Source/WebCore/css/values/content/CSSContent.cpp b/Source/WebCore/css/values/content/CSSContent.cpp
+index cdcb842d..10a4047a 100644
+--- a/Source/WebCore/css/values/content/CSSContent.cpp
++++ b/Source/WebCore/css/values/content/CSSContent.cpp
+@@ -53,6 +53,14 @@ void Serialize<ContentCounterFunctionParameters>::operator()(StringBuilder& buil
+     });
+ }
+ 
++void Serialize<ContentTargetCounterParameters>::operator()(StringBuilder& builder, const SerializationContext& context, const ContentTargetCounterParameters& value)
++{
++    builder.append("attr("_s);
++    serializationForCSS(builder, context, value.attribute);
++    builder.append("), "_s);
++    serializationForCSS(builder, context, value.counterName);
++}
++
+ void Serialize<ContentCountersFunctionParameters>::operator()(StringBuilder& builder, const SerializationContext& context, const ContentCountersFunctionParameters& value)
+ {
+     serializationForCSS(builder, context, CommaSeparatedTuple<CustomIdent, String, std::optional<CounterStyle>> {
+diff --git a/Source/WebCore/css/values/content/CSSContent.h b/Source/WebCore/css/values/content/CSSContent.h
+index 1b328b46..db29ad6d 100644
+--- a/Source/WebCore/css/values/content/CSSContent.h
++++ b/Source/WebCore/css/values/content/CSSContent.h
+@@ -124,6 +124,15 @@ struct ContentLegacyAttrFunctionWrapper {
+     bool operator==(const ContentLegacyAttrFunctionWrapper&) const = default;
+ };
+ 
++// <target-counter()> = target-counter( attr( <ident> ) , <custom-ident> )
++struct ContentTargetCounterParameters {
++    CustomIdent attribute;
++    CustomIdent counterName;
++
++    bool operator==(const ContentTargetCounterParameters&) const = default;
++};
++using ContentTargetCounter = FunctionNotation<CSSValueTargetCounter, ContentTargetCounterParameters>;
++
+ struct Content {
+     using Text = ContentText;
+     using Image = ContentImage;
+@@ -131,7 +140,8 @@ struct Content {
+     using CountersFunction = ContentCountersFunction;
+     using Quote = ContentQuote;
+     using LegacyAttrFunction = ContentLegacyAttrFunction;
+-    using VisibleContentListItem = Variant<Text, LegacyAttrFunction, Image, CounterFunction, CountersFunction, Quote>;
++    using TargetCounter = ContentTargetCounter;
++    using VisibleContentListItem = Variant<Text, LegacyAttrFunction, Image, CounterFunction, CountersFunction, Quote, TargetCounter>;
+     using VisibleContentList = SpaceSeparatedVector<VisibleContentListItem>;
+     using AltContentListItem = Variant<Text, LegacyAttrFunction>;
+     using AltContentList = SpaceSeparatedVector<AltContentListItem>;
+@@ -199,6 +209,7 @@ template<size_t I> const auto& get(const Content::Data& value)
+ 
+ template<> struct Serialize<ContentCounterFunctionParameters> { void operator()(StringBuilder&, const SerializationContext&, const ContentCounterFunctionParameters&); };
+ template<> struct Serialize<ContentCountersFunctionParameters> { void operator()(StringBuilder&, const SerializationContext&, const ContentCountersFunctionParameters&); };
++template<> struct Serialize<ContentTargetCounterParameters> { void operator()(StringBuilder&, const SerializationContext&, const ContentTargetCounterParameters&); };
+ 
+ // MARK: - DeprecatedCSSOMValue Creation
+ 
+@@ -216,6 +227,7 @@ template<> struct DeprecatedCSSOMValueCreation<Content::Data> { Ref<DeprecatedCS
+ DEFINE_COMMA_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::CSS::ContentCounterFunctionParameters, 2)
+ DEFINE_COMMA_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::CSS::ContentCountersFunctionParameters, 3)
+ DEFINE_COMMA_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::CSS::ContentLegacyAttrFunctionParameters, 2)
++DEFINE_COMMA_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::CSS::ContentTargetCounterParameters, 2)
+ DEFINE_SLASH_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::CSS::Content::Data, 2)
+ DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentText)
+ DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentImage)
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12..91f56b07 100644
+index bb751e12..4d2e7318 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -32,8 +32,20 @@
+@@ -32,8 +32,22 @@
  #include "LocalFrame.h"
  #include "LocalFrameInlines.h"
  #include "LocalFrameView.h"
@@ -1138,6 +1287,8 @@ index bb751e12..91f56b07 100644
 +#include "RenderObject.h"
 +#include "StyleProperties.h"
 +#include "StyleRule.h"
++#include <cstdio>
++#include <cstdlib>
 +#include <functional>
 +#include <limits>
 +#include <wtf/ASCIICType.h>
@@ -1146,7 +1297,69 @@ index bb751e12..91f56b07 100644
  #include "RenderView.h"
  #include "Settings.h"
  #include "StyleComputedStyle+GettersInlines.h"
-@@ -279,6 +291,311 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -212,6 +226,61 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
+         }
+     }
+ 
++    // WebPrint: reserve space at the bottom of each page for footnotes by
++    // shrinking that page's content height (variable-height pagination). Gated
++    // to horizontal, non-tiled, footnote-bearing documents.
++    if (isHorizontal) {
++        if (!m_footnoteCallsComputed)
++            collectFootnoteCalls();
++        int docTop = blockDirectionStart;
++        int docBottom = blockDirectionEnd;
++        // Single-column only (skip when horizontal tiling produced >1 column).
++        if (!m_footnoteCallYs.isEmpty() && docBottom > docTop && m_pageRects.size() == pageCount) {
++            const int footnoteLineHeight = 16; // layout px per footnote line
++            Vector<int> ys;
++            Vector<int> hs;
++            for (unsigned p = 0; p < pageCount; ++p) {
++                ys.append(docTop + static_cast<int>(p) * pageLogicalHeight);
++                hs.append(pageLogicalHeight);
++            }
++            auto reserved = [&](const Vector<int>& pageYs, const Vector<int>& pageHs) {
++                Vector<int> r(pageYs.size());
++                for (int callY : m_footnoteCallYs) {
++                    for (size_t p = 0; p < pageYs.size(); ++p) {
++                        if (callY >= pageYs[p] && callY < pageYs[p] + pageHs[p]) {
++                            r[p] += footnoteLineHeight;
++                            break;
++                        }
++                    }
++                }
++                return r;
++            };
++            for (int iter = 0; iter < 3; ++iter) {
++                auto r = reserved(ys, hs);
++                Vector<int> nextYs;
++                Vector<int> nextHs;
++                int cursor = docTop;
++                size_t p = 0;
++                int minH = pageLogicalHeight / 4;
++                while (cursor < docBottom) {
++                    int h = pageLogicalHeight - (p < r.size() ? r[p] : 0);
++                    if (h < minH)
++                        h = minH;
++                    nextYs.append(cursor);
++                    nextHs.append(h);
++                    cursor += h;
++                    ++p;
++                }
++                ys = WTF::move(nextYs);
++                hs = WTF::move(nextHs);
++            }
++            m_pageRects.clear();
++            int pageLogicalLeft = inlineDirectionEnd > inlineDirectionStart ? inlineDirectionStart : inlineDirectionStart - pageLogicalWidth;
++            for (size_t p = 0; p < ys.size(); ++p)
++                m_pageRects.append(IntRect(pageLogicalLeft, ys[p], pageLogicalWidth, hs[p]));
++        }
++    }
++
+     RELEASE_LOG(Printing, "Computed page rects with page size. Page rects count = %zu pageCount = %u", m_pageRects.size(), pageCount);
+ }
+ 
+@@ -279,6 +348,458 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -1241,12 +1454,15 @@ index bb751e12..91f56b07 100644
 +            auto args = value.substring(i + 1, close - (i + 1));
 +            if (ident == "counter"_s)
 +                out.append(args == "pages"_s ? String::number(totalPages) : String::number(pageIndex + 1));
-+            else if (ident == "string"_s)
++            else if (ident == "string"_s || ident == "element"_s)
 +                appendResolvedString(out, args, firstValues, startValues, lastValues);
 +            i = close + 1;
 +            continue;
 +        }
-+        // A bare keyword (open-quote, …) contributes no text.
++        // A bare keyword (open-quote, …) contributes no text; an unmatched
++        // character (e.g. the `/` separating alt text) must still advance.
++        if (i == identStart)
++            ++i;
 +    }
 +    return out.toString();
 +}
@@ -1289,6 +1505,144 @@ index bb751e12..91f56b07 100644
 +        static_cast<uint8_t>(parts[0].toDouble()),
 +        static_cast<uint8_t>(parts[1].toDouble()),
 +        static_cast<uint8_t>(parts[2].toDouble()) });
++}
++
++const HashMap<String, unsigned>& PrintContext::targetPages() const
++{
++    if (!m_targetPagesComputed)
++        computeTargetPages();
++    return m_targetPages;
++}
++
++void PrintContext::computeTargetPages() const
++{
++    m_targetPagesComputed = true;
++    RefPtr frame = this->frame();
++    if (!frame)
++        return;
++    RefPtr document = frame->document();
++    if (!document)
++        return;
++    auto* renderView = document->renderView();
++    if (!renderView)
++        return;
++
++    std::function<void(RenderObject&)> walk = [&](RenderObject& object) {
++        if (auto* renderElement = dynamicDowncast<RenderElement>(object)) {
++            if (auto* element = renderElement->element()) {
++                auto id = element->getIdAttribute();
++                if (!id.isEmpty() && !m_targetPages.contains(String(id))) {
++                    int top = renderElement->absoluteBoundingBoxRect().y();
++                    unsigned page = 1;
++                    for (size_t p = 0; p < pageRects().size(); ++p) {
++                        if (pageRects()[p].y() <= top)
++                            page = p + 1;
++                        else
++                            break;
++                    }
++                    m_targetPages.set(String(id), page);
++                }
++            }
++        }
++        for (auto* child = object.firstChildSlow(); child; child = child->nextSibling())
++            walk(*child);
++    };
++    walk(*renderView);
++}
++
++static bool isFootnoteStyle(const Style::ComputedStyle& style)
++{
++    auto& stringSet = style.stringSet();
++    if (stringSet.isNone())
++        return false;
++    for (auto& entry : stringSet.values()) {
++        if (entry.name == AtomString("wpfootnote"_s))
++            return true;
++    }
++    return false;
++}
++
++void PrintContext::collectFootnoteCalls() const
++{
++    m_footnoteCallsComputed = true;
++    RefPtr frame = this->frame();
++    if (!frame)
++        return;
++    RefPtr document = frame->document();
++    if (!document)
++        return;
++    auto* renderView = document->renderView();
++    if (!renderView)
++        return;
++
++    std::function<void(RenderObject&)> walk = [&](RenderObject& object) {
++        if (auto* renderElement = dynamicDowncast<RenderElement>(object)) {
++            if (isFootnoteStyle(renderElement->style()))
++                m_footnoteCallYs.append(renderElement->absoluteBoundingBoxRect().y());
++        }
++        for (auto* child = object.firstChildSlow(); child; child = child->nextSibling())
++            walk(*child);
++    };
++    walk(*renderView);
++}
++
++Vector<PrintContext::Footnote> PrintContext::footnotesForPage(int pageIndex) const
++{
++    if (!m_footnotesComputed)
++        computeFootnotes();
++    Vector<Footnote> result;
++    for (auto& entry : m_footnotes) {
++        if (static_cast<int>(entry.first) == pageIndex + 1)
++            result.append(entry.second);
++    }
++    return result;
++}
++
++void PrintContext::computeFootnotes() const
++{
++    m_footnotesComputed = true;
++    RefPtr frame = this->frame();
++    if (!frame)
++        return;
++    RefPtr document = frame->document();
++    if (!document)
++        return;
++    auto* renderView = document->renderView();
++    if (!renderView)
++        return;
++
++    unsigned number = 0;
++    std::function<void(RenderObject&)> walk = [&](RenderObject& object) {
++        if (auto* renderElement = dynamicDowncast<RenderElement>(object)) {
++            if (isFootnoteStyle(renderElement->style())) {
++                ++number;
++                auto rect = renderElement->absoluteBoundingBoxRect();
++                int top = rect.y();
++                unsigned page = 1;
++                for (size_t p = 0; p < pageRects().size(); ++p) {
++                    if (pageRects()[p].y() <= top)
++                        page = p + 1;
++                    else
++                        break;
++                }
++                String text;
++                if (auto* element = renderElement->element())
++                    text = element->textContent();
++                const auto& pageRect = pageRects()[page - 1];
++                Footnote footnote;
++                footnote.text = text;
++                footnote.number = number;
++                footnote.callX = rect.x() - pageRect.x();
++                footnote.callY = rect.y() - pageRect.y();
++                footnote.layoutPageWidth = pageRect.width();
++                footnote.layoutPageHeight = pageRect.height();
++                m_footnotes.append({ page, WTF::move(footnote) });
++            }
++        }
++        for (auto* child = object.firstChildSlow(); child; child = child->nextSibling())
++            walk(*child);
++    };
++    walk(*renderView);
 +}
 +
 +Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex, size_t totalPages) const
@@ -1437,6 +1791,12 @@ index bb751e12..91f56b07 100644
 +                box.fontFamily = margin->properties().getPropertyValue(CSSPropertyFontFamily);
 +                box.verticalAlign = margin->properties().getPropertyValue(CSSPropertyVerticalAlign);
 +                box.textAlign = margin->properties().getPropertyValue(CSSPropertyTextAlign);
++                box.width = cssLengthToPx(margin->properties().getPropertyValue(CSSPropertyWidth));
++                box.height = cssLengthToPx(margin->properties().getPropertyValue(CSSPropertyHeight));
++                box.minWidth = cssLengthToPx(margin->properties().getPropertyValue(CSSPropertyMinWidth));
++                box.maxWidth = cssLengthToPx(margin->properties().getPropertyValue(CSSPropertyMaxWidth));
++                box.minHeight = cssLengthToPx(margin->properties().getPropertyValue(CSSPropertyMinHeight));
++                box.maxHeight = cssLengthToPx(margin->properties().getPropertyValue(CSSPropertyMaxHeight));
 +                box.fontStyle = margin->properties().getPropertyValue(CSSPropertyFontStyle);
 +                auto fontWeightValue = margin->properties().getPropertyValue(CSSPropertyFontWeight);
 +                if (fontWeightValue.startsWithIgnoringASCIICase("bold"_s))
@@ -1459,7 +1819,7 @@ index bb751e12..91f56b07 100644
  {
      if (!frame())
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509e..b87032bb 100644
+index b51c509e..a3b95bdf 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,14 @@
@@ -1477,7 +1837,7 @@ index b51c509e..b87032bb 100644
  #include <wtf/text/WTFString.h>
  
  namespace WebCore {
-@@ -76,6 +79,21 @@ public:
+@@ -76,6 +79,46 @@ public:
  
      WEBCORE_EXPORT void spoolRect(GraphicsContext& ctx, const IntRect&);
  
@@ -1493,13 +1853,38 @@ index b51c509e..b87032bb 100644
 +        String fontFamily;
 +        String fontStyle;    // "", normal, italic, oblique
 +        float fontWeight { 0 }; // 0 = default
++        // Box sizing (CSS px; 0 = auto/unset). Used width = clamp(width, min, max).
++        float width { 0 };
++        float height { 0 };
++        float minWidth { 0 };
++        float maxWidth { 0 };
++        float minHeight { 0 };
++        float maxHeight { 0 };
 +    };
 +    WEBCORE_EXPORT Vector<MarginBox> marginBoxesForPage(int pageIndex, size_t totalPages) const;
++
++    // WebPrint: footnotes (`float: footnote`) belonging to a page, in document
++    // order, with their 1-based footnote number.
++    struct Footnote {
++        String text;
++        unsigned number { 0 };
++        // Call position, page-local layout coordinates + the layout page size,
++        // so the caller can place the superscript marker.
++        float callX { 0 };
++        float callY { 0 };
++        float layoutPageWidth { 0 };
++        float layoutPageHeight { 0 };
++    };
++    WEBCORE_EXPORT Vector<Footnote> footnotesForPage(int pageIndex) const;
++
++    // WebPrint: element id -> 1-based page, the basis for target-counter
++    // (cross-references). Computed from the laid-out page rects.
++    WEBCORE_EXPORT const HashMap<String, unsigned>& targetPages() const;
 +
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +133,15 @@ private:
+@@ -115,6 +158,24 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -1511,7 +1896,16 @@ index b51c509e..b87032bb 100644
 +    // WebPrint: per-page blankness (for `@page :blank`), computed once.
 +    mutable bool m_pageBlankComputed { false };
 +    mutable Vector<bool> m_pageBlank;
++    mutable bool m_targetPagesComputed { false };
++    mutable HashMap<String, unsigned> m_targetPages;
++    void computeTargetPages() const;
 +    mutable Vector<String> m_pageNames;
++    mutable bool m_footnotesComputed { false };
++    mutable Vector<std::pair<unsigned, Footnote>> m_footnotes; // (page, footnote)
++    mutable bool m_footnoteCallsComputed { false };
++    mutable Vector<int> m_footnoteCallYs; // document-layout y of each call
++    void computeFootnotes() const;
++    void collectFootnoteCalls() const;
  };
  
  } // namespace WebCore
@@ -1532,6 +1926,59 @@ index 84160bcc..c6417c32 100644
  WebRTCEncryptionEnabled:
    type: bool
    defaultValue:
+diff --git a/Source/WebCore/rendering/style/RenderStyleConstants.cpp b/Source/WebCore/rendering/style/RenderStyleConstants.cpp
+index 07c9e7f5..6d524b5d 100644
+--- a/Source/WebCore/rendering/style/RenderStyleConstants.cpp
++++ b/Source/WebCore/rendering/style/RenderStyleConstants.cpp
+@@ -618,6 +618,7 @@ TextStream& operator<<(TextStream& ts, Float floating)
+     case Float::Right: ts << "right"_s; break;
+     case Float::InlineStart: ts << "inline-start"_s; break;
+     case Float::InlineEnd: ts << "inline-end"_s; break;
++    case Float::Footnote: ts << "footnote"_s; break;
+     }
+     return ts;
+ }
+diff --git a/Source/WebCore/rendering/style/RenderStyleConstants.h b/Source/WebCore/rendering/style/RenderStyleConstants.h
+index bede3e41..848e6946 100644
+--- a/Source/WebCore/rendering/style/RenderStyleConstants.h
++++ b/Source/WebCore/rendering/style/RenderStyleConstants.h
+@@ -54,6 +54,8 @@ enum class PseudoElementType : uint8_t {
+     // Public:
+     FirstLine,
+     FirstLetter,
++    FootnoteCall,
++    FootnoteMarker,
+     GrammarError,
+     Highlight,
+     Marker,
+@@ -217,6 +219,7 @@ enum class Float : uint8_t {
+     Right,
+     InlineStart,
+     InlineEnd,
++    Footnote,
+ };
+ 
+ enum class UsedFloat : uint8_t {
+diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
+index 9ff489ae..4610aae0 100644
+--- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
++++ b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
+@@ -167,6 +167,15 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
+     return createRenderer<RenderCounter>(document, value);
+ }
+ 
++static RenderPtr<RenderObject> createContentRenderer(const Style::Content::TargetCounter&, const String& altText, Document& document, const Style::ComputedStyle&)
++{
++    // Phase 2 placeholder: renders empty until the page number is resolved in a
++    // later layout pass (Phase 3).
++    auto contentRenderer = createRenderer<RenderTextFragment>(document, String { "0"_s });
++    contentRenderer->setAltText(altText);
++    return contentRenderer;
++}
++
+ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Quote& value, const String&, Document& document, const Style::ComputedStyle& pseudoStyle)
+ {
+     auto contentRenderer = createRenderer<RenderQuote>(document, Style::ComputedStyle::createStyleInheritingFromPseudoStyle(pseudoStyle), value.quote);
 diff --git a/Source/WebCore/style/PageRuleCollector.cpp b/Source/WebCore/style/PageRuleCollector.cpp
 index 1aae1496..396837fc 100644
 --- a/Source/WebCore/style/PageRuleCollector.cpp
@@ -1663,6 +2110,19 @@ index fce975b6..b6af63c1 100644
  class BuilderCustom {
  public:
      static void applyInheritFontFamily(BuilderState&);
+diff --git a/Source/WebCore/style/computed/StyleComputedStyle.cpp b/Source/WebCore/style/computed/StyleComputedStyle.cpp
+index 4eff5bbd..a564ed2f 100644
+--- a/Source/WebCore/style/computed/StyleComputedStyle.cpp
++++ b/Source/WebCore/style/computed/StyleComputedStyle.cpp
+@@ -518,6 +518,8 @@ UsedFloat ComputedStyle::usedFloat(const RenderElement& renderer)
+         return writingMode.isLogicalLeftInlineStart() ? UsedFloat::Left : UsedFloat::Right;
+     case Float::InlineEnd:
+         return writingMode.isLogicalLeftInlineStart() ? UsedFloat::Right : UsedFloat::Left;
++    case Float::Footnote:
++        return UsedFloat::None; // Phase A: not laid out as a footnote yet.
+     }
+ 
+     RELEASE_ASSERT_NOT_REACHED();
 diff --git a/Source/WebCore/style/computed/StyleComputedStyleBase.h b/Source/WebCore/style/computed/StyleComputedStyleBase.h
 index 5d6a136c..a640a07f 100644
 --- a/Source/WebCore/style/computed/StyleComputedStyleBase.h
@@ -1739,6 +2199,77 @@ index b8b42602..9f556664 100644
      PREFERRED_TYPE(BlockStepAlign) unsigned blockStepAlign : 2;
      PREFERRED_TYPE(BlockStepInsert) unsigned blockStepInsert : 2;
      PREFERRED_TYPE(BlockStepRound) unsigned blockStepRound : 2;
+diff --git a/Source/WebCore/style/values/content/StyleContent.cpp b/Source/WebCore/style/values/content/StyleContent.cpp
+index 00372aba..b96dbce1 100644
+--- a/Source/WebCore/style/values/content/StyleContent.cpp
++++ b/Source/WebCore/style/values/content/StyleContent.cpp
+@@ -37,6 +37,11 @@
+ namespace WebCore {
+ namespace Style {
+ 
++void Serialize<ContentTargetCounter>::operator()(StringBuilder& builder, const CSS::SerializationContext&, const ComputedStyle&, const ContentTargetCounter& value)
++{
++    builder.append("target-counter(attr("_s, value.attribute, "), "_s, value.counterName, ")"_s);
++}
++
+ WTF::String Content::altText() const
+ {
+     if (auto* contentData = tryData())
+@@ -90,6 +95,14 @@ auto ToCSS<Content::Data>::operator()(const Content::Data& value, const Style::C
+                         return CSS::Content::Quote { CSS::Keyword::NoCloseQuote { } };
+                     }
+                     RELEASE_ASSERT_NOT_REACHED();
++                },
++                [&](const Content::TargetCounter& counter) -> CSS::Content::VisibleContentListItem {
++                    return CSS::Content::TargetCounter {
++                        .parameters = {
++                            CSS::CustomIdent { AtomString { counter.attribute } },
++                            CSS::CustomIdent { AtomString { counter.counterName } },
++                        }
++                    };
+                 }
+             );
+         });
+@@ -167,6 +180,12 @@ auto ToStyle<CSS::Content::Data>::operator()(const CSS::Content::Data& value, co
+                         [](CSS::Keyword::NoOpenQuote) -> Content::Quote { return { QuoteType::NoOpenQuote }; },
+                         [](CSS::Keyword::NoCloseQuote) -> Content::Quote { return { QuoteType::NoCloseQuote }; }
+                     );
++                },
++                [&](const CSS::Content::TargetCounter& counter) -> Content::VisibleContentListItem {
++                    return Content::TargetCounter {
++                        WTF::String { toStyle(counter->attribute, state).value },
++                        WTF::String { toStyle(counter->counterName, state).value },
++                    };
+                 }
+             );
+         });
+diff --git a/Source/WebCore/style/values/content/StyleContent.h b/Source/WebCore/style/values/content/StyleContent.h
+index 072c7edc..2298952d 100644
+--- a/Source/WebCore/style/values/content/StyleContent.h
++++ b/Source/WebCore/style/values/content/StyleContent.h
+@@ -92,12 +92,21 @@ struct ContentQuote {
+ };
+ DEFINE_TYPE_WRAPPER_GET(ContentQuote, quote);
+ 
++struct ContentTargetCounter {
++    WTF::String attribute;
++    WTF::String counterName;
++
++    bool operator==(const ContentTargetCounter&) const = default;
++};
++template<> struct Serialize<ContentTargetCounter> { void operator()(StringBuilder&, const CSS::SerializationContext&, const ComputedStyle&, const ContentTargetCounter&); };
++
+ struct Content {
+     using Text = ContentText;
+     using Image = ContentImage;
+     using Counter = ContentCounter;
+     using Quote = ContentQuote;
+-    using VisibleContentListItem = Variant<Text, Image, Counter, Quote>;
++    using TargetCounter = ContentTargetCounter;
++    using VisibleContentListItem = Variant<Text, Image, Counter, Quote, TargetCounter>;
+     using VisibleContentList = SpaceSeparatedFixedVector<VisibleContentListItem>;
+ 
+     // FIXME: This struct could be optimized down to a pointer when unused by using TrailingArray.
 diff --git a/Source/WebCore/style/values/content/StyleNamedStrings.cpp b/Source/WebCore/style/values/content/StyleNamedStrings.cpp
 new file mode 100644
 index 00000000..0e3c9290
@@ -2062,11 +2593,24 @@ index 00000000..efa3d0eb
 +} // namespace WebCore
 +
 +DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::PageName)
+diff --git a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
+index c4f56263..9ee12cb7 100644
+--- a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
++++ b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
+@@ -741,7 +741,7 @@ template<> constexpr FlexWrap fromCSSValueID(CSSValueID valueID)
+ }
+ 
+ #define TYPE Float
+-#define FOR_EACH(CASE) CASE(None) CASE(Left) CASE(Right) CASE(InlineStart) CASE(InlineEnd)
++#define FOR_EACH(CASE) CASE(None) CASE(Left) CASE(Right) CASE(InlineStart) CASE(InlineEnd) CASE(Footnote)
+ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
+ #undef TYPE
+ #undef FOR_EACH
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf8..8aaf4c51 100644
+index abf5caf8..b79005e5 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -30,12 +30,19 @@
+@@ -30,12 +30,22 @@
  #include "WebPage.h"
  #include "WebPageProxyMessages.h"
  #include "WebProcess.h"
@@ -2075,7 +2619,10 @@ index abf5caf8..8aaf4c51 100644
  #include <WebCore/DocumentLoader.h>
 +#include <WebCore/FontCascade.h>
 +#include <WebCore/FontSelector.h>
++#include <cstdio>
++#include <cstdlib>
 +#include <wtf/ASCIICType.h>
++#include <wtf/text/MakeString.h>
  #include <WebCore/FrameDestructionObserverInlines.h>
  #include <WebCore/FrameLoader.h>
  #include <WebCore/GraphicsContextSkia.h>
@@ -2086,7 +2633,23 @@ index abf5caf8..8aaf4c51 100644
  #include <WebCore/LocalFrameInlines.h>
  #include <WebCore/NotImplemented.h>
  #include <WebCore/PrintContext.h>
-@@ -541,6 +548,142 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+@@ -538,9 +548,213 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+ 
+     prepareContextToDraw();
+ 
++    // WebPrint Phase 1: optionally dump the element id -> page map (the basis
++    // for target-counter) for testing/inspection.
++    if (pageNumber == 0) {
++        if (const char* dumpPath = getenv("WEBPRINT_TARGET_PAGES_FILE")) {
++            const auto& pages = m_printContext->targetPages();
++            if (FILE* file = fopen(dumpPath, "w")) {
++                for (const auto& [id, page] : pages)
++                    fprintf(file, "%s %u\n", id.utf8().data(), page);
++                fclose(file);
++            }
++        }
++    }
++
      double pageWidth = gtk_page_setup_get_page_width(m_pageSetup.get(), GTK_UNIT_INCH) * m_xDPI;
      WebCore::GraphicsContextSkia graphicsContext(*m_pageCanvas, WebCore::RenderingMode::Unaccelerated, WebCore::RenderingPurpose::Unspecified);
      m_printContext->spoolPage(graphicsContext, pageNumber, pageWidth / m_scale);
@@ -2117,7 +2680,8 @@ index abf5caf8..8aaf4c51 100644
 +        // `counter(pages)` is the total number of pages in the document, not the
 +        // size of the selected print range.
 +        auto boxes = m_printContext->marginBoxesForPage(pageNumber, m_printContext->pageCount());
-+        if (!boxes.isEmpty()) {
++        auto footnotes = m_printContext->footnotesForPage(pageNumber);
++        if (!boxes.isEmpty() || !footnotes.isEmpty()) {
 +            GraphicsContextStateSaver stateSaver(graphicsContext);
 +            graphicsContext.translate(-static_cast<float>(marginLeftPx), -static_cast<float>(marginTopPx));
 +
@@ -2161,6 +2725,28 @@ index abf5caf8..8aaf4c51 100644
 +                if (box.text.isEmpty())
 +                    return;
 +                Anchor anchor = resolveAnchor(box, fallback);
++                // Resolve the used box width (CSS px -> device px; min-width wins
++                // over max-width per CSS 2.1 10.4).
++                float cssToDeviceX = static_cast<float>(m_xDPI) / 96.0f;
++                if ((box.width > 0 || box.minWidth > 0 || box.maxWidth > 0) && (right - left) > 0) {
++                    float usedW = box.width > 0 ? box.width * cssToDeviceX : (right - left);
++                    if (box.maxWidth > 0 && usedW > box.maxWidth * cssToDeviceX)
++                        usedW = box.maxWidth * cssToDeviceX;
++                    if (box.minWidth > 0 && usedW < box.minWidth * cssToDeviceX)
++                        usedW = box.minWidth * cssToDeviceX;
++                    // Place the (sized) box using the box type's alignment, then
++                    // let text-align position the text within it.
++                    if (usedW > 0 && usedW < (right - left)) {
++                        if (fallback == Anchor::Right)
++                            left = right - usedW;
++                        else if (fallback == Anchor::Center) {
++                            float center = (left + right) / 2.0f;
++                            left = center - usedW / 2.0f;
++                            right = center + usedW / 2.0f;
++                        } else
++                            right = left + usedW;
++                    }
++                }
 +                float x = anchor == Anchor::Left ? left : (anchor == Anchor::Right ? right : (left + right) / 2.0f);
 +                float fpx = box.fontSize > 0 ? box.fontSize : 12.0f; // CSS px (~9pt)
 +                double fontSize = fpx * m_yDPI / 96.0;
@@ -2222,6 +2808,38 @@ index abf5caf8..8aaf4c51 100644
 +                    drawBox(box, midRight, midRight, contentTop + contentHeight / 2.0f, Anchor::Center, 1.5707963f, false);
 +                else if (name == "right-bottom"_s)
 +                    drawBox(box, midRight, midRight, contentTop + contentHeight * 5.0f / 6.0f, Anchor::Center, 1.5707963f, false);
++            }
++
++            // WebPrint: footnotes (`float: footnote`) at the bottom of the page.
++            if (!footnotes.isEmpty()) {
++                float lineH = 14.0f * m_yDPI / 96.0f;
++                float fy = static_cast<float>(paperHeightPx - marginBottomPx) - lineH * footnotes.size();
++                graphicsContext.setStrokeColor(Color::black);
++                graphicsContext.setStrokeThickness(0.5f);
++                graphicsContext.drawLine(FloatPoint(contentLeft, fy - 4.0f), FloatPoint(contentRight, fy - 4.0f));
++                for (auto& fn : footnotes) {
++                    PrintContext::MarginBox footnoteBox;
++                    footnoteBox.text = makeString(String::number(fn.number), ". "_s, fn.text);
++                    footnoteBox.fontSize = 0;
++                    footnoteBox.color = Color::black;
++                    drawBox(footnoteBox, contentLeft, contentRight, fy, Anchor::Left, 0, true);
++                    fy += lineH;
++                }
++
++                // Superscript call marker at each footnote's reference point.
++                for (auto& fn : footnotes) {
++                    if (fn.layoutPageWidth <= 0 || fn.layoutPageHeight <= 0)
++                        continue;
++                    float sx = (contentRight - contentLeft) / fn.layoutPageWidth;
++                    float sy = (static_cast<float>(paperHeightPx - marginBottomPx) - contentTop) / fn.layoutPageHeight;
++                    float mx = contentLeft + fn.callX * sx;
++                    float my = contentTop + fn.callY * sy;
++                    PrintContext::MarginBox marker;
++                    marker.text = String::number(fn.number);
++                    marker.fontSize = 9;
++                    marker.color = Color::black;
++                    drawBox(marker, mx, mx, my - 3.0f, Anchor::Left, 0, false);
++                }
 +            }
 +        }
 +    }

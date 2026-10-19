@@ -67,5 +67,5 @@ def build_overrides(html_text, page_map, pseudo):
         if page is None:
             continue
         rules.append(
-            f'a[href="#{tid}"]{pseudo}{{content:"{page}";}}')
+            f'a[href="#{tid}"]{pseudo}{{content:"{page}" !important;}}')
     return "".join(rules)

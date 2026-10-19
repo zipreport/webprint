@@ -270,6 +270,20 @@ def main():
             "SZMIN" in xmax and abs(xmax["SZMIN"] - (left + 30 * pt_per_mm)) < 12,
             f"xMax={xmax.get('SZMIN')} expected~{left + 30 * pt_per_mm:.0f}")
 
+    # Regression: content with alt text (`"X" / "alt"`) must not hang the
+    # margin-content renderer (an unmatched `/` previously did not advance).
+    alt = write(os.path.join(work, "altcontent.html"),
+                '<style>@page{size:A5;margin:18mm;'
+                '@top-left{content:"ALTX" / "alt";}}body{font-family:sans-serif}</style>'
+                '<body>' + _para(2) + '</body>')
+    o14 = os.path.join(work, "altcontent.pdf")
+    try:
+        WebKitEngine(timeout=30).render(alt, o14)
+        c.check("content with alt text does not hang",
+                "ALTX" in "\n".join(pdf_page_texts(o14)))
+    except RuntimeError as e:
+        c.check("content with alt text does not hang", False, str(e))
+
     return c.done()
 
 

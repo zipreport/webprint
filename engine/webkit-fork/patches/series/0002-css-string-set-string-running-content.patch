@@ -1,7 +1,7 @@
-From 06d163d08b1cc6c5c53cc77fc0b8fb42c6bd0af5 Mon Sep 17 00:00:00 2001
+From 2534670b2831378d18cb0565aa1a9cc79f7b53c0 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 00:25:52 +0100
-Subject: [PATCH 2/2] css: string-set / string() running content
+Subject: [PATCH 02/22] css: string-set / string() running content
 
 Add the string-set property (new computed type Style::NamedStrings) and the
 string() function in margin-box content. Resolve running values per page from
@@ -13,7 +13,7 @@ content-list parser.
  Source/WebCore/Sources.txt                    |   1 +
  Source/WebCore/css/CSSProperties.json         |  36 ++++--
  Source/WebCore/css/CSSValueKeywords.in        |   2 +
- .../CSSPropertyParserConsumer+Content.cpp     |  63 ++++++++++-
+ .../CSSPropertyParserConsumer+Content.cpp     |  55 +++++++++
  .../CSSPropertyParserConsumer+Content.h       |   2 +
  Source/WebCore/page/PrintContext.cpp          |  65 ++++++++++-
  Source/WebCore/style/StyleBuilderCustom.h     |   1 +
@@ -22,16 +22,16 @@ content-list parser.
  .../computed/data/StyleNonInheritedRareData.h |   2 +
  .../values/content/StyleNamedStrings.cpp      | 104 ++++++++++++++++++
  .../style/values/content/StyleNamedStrings.h  |  72 ++++++++++++
- 13 files changed, 340 insertions(+), 15 deletions(-)
+ 13 files changed, 338 insertions(+), 9 deletions(-)
  create mode 100644 Source/WebCore/style/values/content/StyleNamedStrings.cpp
  create mode 100644 Source/WebCore/style/values/content/StyleNamedStrings.h
 
 diff --git a/Source/WebCore/Headers.cmake b/Source/WebCore/Headers.cmake
-index fc2596aa..71bc9006 100644
+index 481eb62d..3b714c42 100644
 --- a/Source/WebCore/Headers.cmake
 +++ b/Source/WebCore/Headers.cmake
-@@ -3363,6 +3363,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
-     style/values/contain/StyleContainerName.h
+@@ -3272,6 +3272,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
+     style/values/contain/StyleContainerType.h
  
      style/values/content/StyleContent.h
 +    style/values/content/StyleNamedStrings.h
@@ -39,22 +39,22 @@ index fc2596aa..71bc9006 100644
  
      style/values/counter-styles/StyleCounterStyle.h
 diff --git a/Source/WebCore/Sources.txt b/Source/WebCore/Sources.txt
-index e3e47070..9657935e 100644
+index fb1d6a95..fa20de1a 100644
 --- a/Source/WebCore/Sources.txt
 +++ b/Source/WebCore/Sources.txt
-@@ -3247,6 +3247,7 @@ style/values/color/StyleOpacity.cpp
- style/values/color/StyleResolvedColor.cpp
+@@ -3351,6 +3351,7 @@ style/values/color/StyleResolvedColor.cpp
  style/values/contain/StyleContain.cpp
- style/values/content/StyleContent.cpp
+ style/values/contain/StyleContainerType.cpp
+ style/values/content/StyleContent.cpp @header:RenderStyleGetters @cost:6
 +style/values/content/StyleNamedStrings.cpp
  style/values/content/StyleQuotes.cpp
  style/values/counter-styles/StyleCounterStyle.cpp
  style/values/css2/StyleZIndex.cpp
 diff --git a/Source/WebCore/css/CSSProperties.json b/Source/WebCore/css/CSSProperties.json
-index 9086db3b..17e1f63d 100644
+index 2c56d867..b4a68027 100644
 --- a/Source/WebCore/css/CSSProperties.json
 +++ b/Source/WebCore/css/CSSProperties.json
-@@ -7805,13 +7805,35 @@
+@@ -7985,13 +7985,35 @@
                  "parser-grammar-unused": "auto | none | [ <string> <string> ]+",
                  "parser-grammar-unused-reason": "Needs support for flattening order group into parent list."
              },
@@ -98,31 +98,40 @@ index 9086db3b..17e1f63d 100644
              "animation-type": "by computed value",
              "initial": "0px",
 diff --git a/Source/WebCore/css/CSSValueKeywords.in b/Source/WebCore/css/CSSValueKeywords.in
-index d2d83eaf..c9ae2385 100644
+index cf2cefe2..16dd79ed 100644
 --- a/Source/WebCore/css/CSSValueKeywords.in
 +++ b/Source/WebCore/css/CSSValueKeywords.in
-@@ -1937,3 +1937,5 @@ strict-origin
- origin-when-cross-origin
- strict-origin-when-cross-origin
- unsafe-url
+@@ -1987,3 +1987,5 @@ no-ellipsis
+ 
+ // CSS Spatial Layout (spatial: portal)
+ portal enable-if=ENABLE_SPATIAL_PORTAL
 +// CSS Paged Media running content: string(NAME) in @page margin boxes.
 +string
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
-index a47fcafa..5f3b7941 100644
+index d890aefb..61357c78 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 +++ b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
-@@ -27,6 +27,7 @@
+@@ -27,6 +27,8 @@
  #include "CSSPropertyParserConsumer+Content.h"
  
- #include "CSSCounterValue.h"
+ #include "CSSContentValue.h"
++#include "CSSCounterValue.h"
 +#include "CSSFunctionValue.h"
  #include "CSSParserContext.h"
  #include "CSSParserTokenRange.h"
- #include "CSSPrimitiveValue.h"
-@@ -121,6 +122,50 @@ static RefPtr<CSSValue> consumeCountersContent(CSSParserTokenRange args, CSS::Pr
-     return CSSCounterValue::create(WTF::move(identifier), WTF::move(separator), counterStyle.releaseNonNull());
+ #include "CSSParserTokenRangeGuard.h"
+@@ -39,6 +41,7 @@
+ #include "CSSPropertyParserConsumer+String.h"
+ #include "CSSPropertyParserState.h"
+ #include "CSSPropertyParsing.h"
++#include <wtf/text/MakeString.h>
+ #include "CSSQuotesValue.h"
+ #include "CSSValueKeywords.h"
+ #include "CSSValueList.h"
+@@ -200,6 +203,51 @@ static std::optional<CSS::Content::LegacyAttrFunction> consumeUnresolvedContentL
  }
  
+ static std::optional<CSS::Content> consumeUnresolvedContent(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 +RefPtr<CSSValue> consumeStringSet(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 +{
 +    // <'string-set'> = none | [ <custom-ident> <content-list> ]#
@@ -167,34 +176,24 @@ index a47fcafa..5f3b7941 100644
 +    return CSSValueList::createCommaSeparated(WTF::move(groups));
 +}
 +
- RefPtr<CSSValue> consumeContent(CSSParserTokenRange& range, CSS::PropertyParserState& state)
++RefPtr<CSSValue> consumeContent(CSSParserTokenRange& range, CSS::PropertyParserState& state)
  {
      // Standard says this should be:
-@@ -146,12 +191,18 @@ RefPtr<CSSValue> consumeContent(CSSParserTokenRange& range, CSS::PropertyParserS
-                 if (range.peek().functionId() == CSSValueAttr)
-                     parsedValue = consumeAttr(consumeFunction(range), state);
-                 // FIXME: Alt-text should support counters.
--                else if (type == ContentListType::VisibleContent) {
--                    if (range.peek().functionId() == CSSValueCounter)
--                        parsedValue = consumeCounterContent(consumeFunction(range), state);
--                    else if (range.peek().functionId() == CSSValueCounters)
--                        parsedValue = consumeCountersContent(consumeFunction(range), state);
--                }
-+                    else if (type == ContentListType::VisibleContent) {
-+                        if (range.peek().functionId() == CSSValueCounter)
-+                            parsedValue = consumeCounterContent(consumeFunction(range), state);
-+                        else if (range.peek().functionId() == CSSValueCounters)
-+                            parsedValue = consumeCountersContent(consumeFunction(range), state);
-+                        else if (range.peek().functionId() == CSSValueString) {
-+                            auto args = consumeFunction(range);
-+                            auto name = consumeCustomIdent(args);
-+                            if (name && args.atEnd())
-+                                parsedValue = CSSFunctionValue::create(CSSValueString, name.releaseNonNull());
-+                        }
-+                    }
-                 if (!parsedValue)
-                     return false;
-             }
+     //
+@@ -238,6 +286,13 @@ static std::optional<CSS::Content> consumeUnresolvedContent(CSSParserTokenRange&
+             return consumeUnresolvedContentCounterFunction(consumeFunction(range), state);
+         case CSSValueCounters:
+             return consumeUnresolvedContentCountersFunction(consumeFunction(range), state);
++        case CSSValueString: {
++            auto args = consumeFunction(range);
++            auto name = consumeCustomIdent(args);
++            if (name && args.atEnd())
++                return CSS::Content::Text { makeString("string("_s, name->customIdent(), ")"_s) };
++            return std::nullopt;
++        }
+         default:
+             break;
+         }
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h
 index 8e7760bd..c4dd6c43 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h
@@ -208,7 +207,7 @@ index 8e7760bd..c4dd6c43 100644
  } // namespace CSSPropertyParserHelpers
  } // namespace WebCore
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index ceff3182..b89544b5 100644
+index d03d994e..8c1996f9 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -34,10 +34,16 @@
@@ -225,10 +224,10 @@ index ceff3182..b89544b5 100644
 +#include <functional>
 +#include <limits>
 +#include <wtf/HashMap.h>
- #include "RenderStyle+GettersInlines.h"
  #include "RenderView.h"
  #include "Settings.h"
-@@ -284,7 +290,7 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+ #include "StyleComputedStyle+GettersInlines.h"
+@@ -283,7 +289,7 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -237,7 +236,7 @@ index ceff3182..b89544b5 100644
  {
      auto value = margin.properties().getPropertyValue(CSSPropertyContent);
      if (value.isEmpty())
-@@ -294,6 +300,21 @@ static String marginContentText(const StyleRuleMargin& margin, int pageIndex, si
+@@ -293,6 +299,21 @@ static String marginContentText(const StyleRuleMargin& margin, int pageIndex, si
      text = makeStringByReplacingAll(text, "counter(pages)"_s, String::number(totalPages));
      text = makeStringByReplacingAll(text, "counter(page)"_s, String::number(pageIndex + 1));
  
@@ -259,7 +258,7 @@ index ceff3182..b89544b5 100644
      text = makeStringByReplacingAll(text, "\""_s, emptyString());
      text = makeStringByReplacingAll(text, "'"_s, emptyString());
      return text;
-@@ -352,6 +373,46 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
+@@ -351,6 +372,46 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
      if (!documentElement || !documentElement->renderStyle())
          return boxes;
  
@@ -306,7 +305,7 @@ index ceff3182..b89544b5 100644
      Style::PageRuleCollector collector(document->styleScope().resolver().ruleSets(), documentElement->renderStyle()->writingMode());
      collector.matchAllPageRules(pageIndex);
  
-@@ -360,7 +421,7 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
+@@ -359,7 +420,7 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
              if (auto* margin = dynamicDowncast<StyleRuleMargin>(childRule.get())) {
                  MarginBox box;
                  box.name = margin->name();
@@ -316,19 +315,19 @@ index ceff3182..b89544b5 100644
                  box.color = cssColorValue(margin->properties().getPropertyValue(CSSPropertyColor));
                  boxes.append(WTF::move(box));
 diff --git a/Source/WebCore/style/StyleBuilderCustom.h b/Source/WebCore/style/StyleBuilderCustom.h
-index 6112dda4..5dc52821 100644
+index fce975b6..b6af63c1 100644
 --- a/Source/WebCore/style/StyleBuilderCustom.h
 +++ b/Source/WebCore/style/StyleBuilderCustom.h
-@@ -81,6 +81,7 @@ inline AspectRatio forwardInheritedValue(const AspectRatio& value) { auto copy =
- inline BackgroundSize forwardInheritedValue(const BackgroundSize& value) { auto copy = value; return copy; }
- inline BlockEllipsis forwardInheritedValue(const BlockEllipsis& value) { auto copy = value; return copy; }
- inline BlockStepSize forwardInheritedValue(const BlockStepSize& value) { auto copy = value; return copy; }
-+inline NamedStrings forwardInheritedValue(const NamedStrings& value) { auto copy = value; return copy; }
- inline BorderImageSource forwardInheritedValue(const BorderImageSource& value) { auto copy = value; return copy; }
- inline BorderImageSlice forwardInheritedValue(const BorderImageSlice& value) { auto copy = value; return copy; }
- inline BorderImageWidth forwardInheritedValue(const BorderImageWidth& value) { auto copy = value; return copy; }
+@@ -77,6 +77,7 @@ decltype(auto) forwardInheritedValue(T&& value)
+         return std::forward<T>(value);
+ }
+ 
++
+ class BuilderCustom {
+ public:
+     static void applyInheritFontFamily(BuilderState&);
 diff --git a/Source/WebCore/style/computed/StyleComputedStyleBase.h b/Source/WebCore/style/computed/StyleComputedStyleBase.h
-index d563536d..a366f645 100644
+index 5d6a136c..ebbb9e23 100644
 --- a/Source/WebCore/style/computed/StyleComputedStyleBase.h
 +++ b/Source/WebCore/style/computed/StyleComputedStyleBase.h
 @@ -302,6 +302,7 @@ struct MaximumLines;
@@ -340,34 +339,34 @@ index d563536d..a366f645 100644
  struct OffsetDistance;
  struct OffsetPath;
 diff --git a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
-index eee366a4..8448cd8d 100644
+index b358a579..82c9ba76 100644
 --- a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
 +++ b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
-@@ -100,6 +100,7 @@ NonInheritedRareData::NonInheritedRareData()
-     , positionTryFallbacks(ComputedStyle::initialPositionTryFallbacks())
+@@ -99,6 +99,7 @@ NonInheritedRareData::NonInheritedRareData()
      , usedPositionOptionIndex()
+     , overflowClipMargin(ComputedStyle::initialOverflowClipMargin())
      , blockStepSize(ComputedStyle::initialBlockStepSize())
 +    , stringSet(ComputedStyle::initialStringSet())
      , blockStepAlign(static_cast<unsigned>(ComputedStyle::initialBlockStepAlign()))
      , blockStepInsert(static_cast<unsigned>(ComputedStyle::initialBlockStepInsert()))
      , blockStepRound(static_cast<unsigned>(ComputedStyle::initialBlockStepRound()))
 @@ -211,6 +212,7 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
-     , positionTryFallbacks(o.positionTryFallbacks)
      , usedPositionOptionIndex(o.usedPositionOptionIndex)
+     , overflowClipMargin(o.overflowClipMargin)
      , blockStepSize(o.blockStepSize)
 +    , stringSet(o.stringSet)
      , blockStepAlign(o.blockStepAlign)
      , blockStepInsert(o.blockStepInsert)
      , blockStepRound(o.blockStepRound)
-@@ -327,6 +329,7 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
-         && positionTryFallbacks == o.positionTryFallbacks
+@@ -328,6 +330,7 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
          && usedPositionOptionIndex == o.usedPositionOptionIndex
+         && overflowClipMargin == o.overflowClipMargin
          && blockStepSize == o.blockStepSize
 +        && stringSet == o.stringSet
          && blockStepAlign == o.blockStepAlign
          && blockStepInsert == o.blockStepInsert
          && blockStepRound == o.blockStepRound
-@@ -408,6 +411,8 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
+@@ -405,6 +408,8 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
  
      LOG_IF_DIFFERENT(maxLines);
  
@@ -377,7 +376,7 @@ index eee366a4..8448cd8d 100644
  
      LOG_IF_DIFFERENT(initialLetter);
 diff --git a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
-index 7b00b65c..5a01c8c6 100644
+index b8b42602..829531d3 100644
 --- a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
 +++ b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
 @@ -44,6 +44,7 @@
@@ -389,7 +388,7 @@ index 7b00b65c..5a01c8c6 100644
  #include <WebCore/StyleOffsetDistance.h>
  #include <WebCore/StyleOffsetPath.h>
 @@ -213,6 +214,7 @@ public:
-     std::optional<size_t> usedPositionOptionIndex;
+     OverflowClipMargin overflowClipMargin;
  
      BlockStepSize blockStepSize;
 +    NamedStrings stringSet;

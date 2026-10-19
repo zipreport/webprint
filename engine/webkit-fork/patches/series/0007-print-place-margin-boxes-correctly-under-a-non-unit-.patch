@@ -1,0 +1,36 @@
+From 4bea183c9814efa1545f7c3e4e068f5cf1391df2 Mon Sep 17 00:00:00 2001
+From: JPinheiro <jpinheiro@blackshield.pt>
+Date: Sat, 17 Oct 2026 04:07:40 +0100
+Subject: [PATCH 07/22] print: place margin boxes correctly under a non-unit
+ print scale
+
+---
+ .../WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp  | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 84d047cf..e6ce328a 100644
+--- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
++++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+@@ -557,6 +557,18 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+         double marginBottomPx = gtk_page_setup_get_bottom_margin(m_pageSetup.get(), GTK_UNIT_INCH) * m_yDPI;
+         double paperWidthPx = gtk_page_setup_get_paper_width(m_pageSetup.get(), GTK_UNIT_INCH) * m_xDPI;
+         double paperHeightPx = gtk_page_setup_get_paper_height(m_pageSetup.get(), GTK_UNIT_INCH) * m_yDPI;
++        // prepareContextToDraw already scaled the canvas by m_scale; the margin
++        // geometry is in device px, so undo the scale for fixed placement
++        // (no-op at the default scale of 1).
++        if (m_scale != 0.0 && m_scale != 1.0) {
++            double inv = 1.0 / m_scale;
++            marginLeftPx *= inv;
++            marginTopPx *= inv;
++            marginRightPx *= inv;
++            marginBottomPx *= inv;
++            paperWidthPx *= inv;
++            paperHeightPx *= inv;
++        }
+ 
+         auto boxes = m_printContext->marginBoxesForPage(pageNumber, m_numberOfPagesToPrint);
+         if (!boxes.isEmpty()) {
+-- 
+2.53.0
+
