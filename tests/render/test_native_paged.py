@@ -247,6 +247,29 @@ def main():
             tc_center is not None and abs(tc_center - page_w / 2) < 25,
             f"x={tc_center} center={page_w/2:.0f}")
 
+    # Margin-box sizing precedence: width is clamped by max-width (and min-width
+    # wins over max-width). A5, margin 18mm -> content-left ~51pt.
+    pt_per_mm = 72.0 / 25.4
+    sz = write(os.path.join(work, "size.html"),
+               '<style>@page{size:A5;margin:18mm;'
+               '@top-left{content:"SZMAX";width:100mm;max-width:20mm;text-align:right;}'
+               '@bottom-left{content:"SZMIN";width:5mm;min-width:30mm;max-width:60mm;text-align:right;}'
+               '}body{font-family:sans-serif}</style><body>' + _para(2) + '</body>')
+    o13 = os.path.join(work, "size.pdf")
+    WebKitEngine().render(sz, o13)
+    xml3 = subprocess.run(["pdftotext", "-bbox", o13, "-"], capture_output=True,
+                          text=True, timeout=30).stdout.split("</page>", 1)[0]
+    xmax = {}
+    for m in re.finditer(r'<word xMin="[\d.]+" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>(\w+)</word>', xml3):
+        xmax[m.group(2)] = float(m.group(1))
+    left = 18 * pt_per_mm
+    c.check("max-width clamps box width",
+            "SZMAX" in xmax and abs(xmax["SZMAX"] - (left + 20 * pt_per_mm)) < 12,
+            f"xMax={xmax.get('SZMAX')} expected~{left + 20 * pt_per_mm:.0f}")
+    c.check("min-width wins over max-width",
+            "SZMIN" in xmax and abs(xmax["SZMIN"] - (left + 30 * pt_per_mm)) < 12,
+            f"xMax={xmax.get('SZMIN')} expected~{left + 30 * pt_per_mm:.0f}")
+
     return c.done()
 
 
