@@ -154,6 +154,17 @@ releases with bounded effort, and upstream what is generally useful.
   process; fix at the engine level so warm workers can vary custom sizes.
 - **CI + rebase automation**, WPT/upstream proposals, licensing sign-off.
 
+### Known limitations (deferred)
+
+- **Vertical writing and tiled columns (P9).** Documents paginate, but page
+  margin boxes are positioned/oriented for horizontal writing, and
+  `column-fill: auto` tiling is delegated to WebKit's print pagination. Making
+  these layout-correct needs work in `PrintContext`/the GTK print operation
+  (see the vertical-text FIXME in `spoolRect`).
+- **Full-suite CI on forks (F-03).** The self-hosted `build-test` job runs on
+  pushes, manual runs, same-repository PRs, and fork PRs labelled
+  `run-full-suite` (untrusted code is not run automatically on the runner).
+
 ## 6. How to run (quick reference)
 
 ```

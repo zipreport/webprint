@@ -38,6 +38,22 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnote pseudo-elements parse", False, str(e))
 
+    # P21: ::footnote-call / ::footnote-marker content and style must apply.
+    p21 = write(os.path.join(work, "p21.html"),
+                '<style>@page{size:A4;margin:20mm}'
+                '::footnote-call{content:"*";}'
+                '::footnote-marker{content:"[" counter(footnote) "] ";font-weight:bold;}'
+                'body{font-family:sans-serif}</style>'
+                '<body><p>Bodyword<span style="float:footnote">Footnoteword</span>.</p></body>')
+    out4 = os.path.join(work, "p21.pdf")
+    try:
+        WebKitEngine().render(p21, out4)
+        t4 = pdf_text(out4)
+        c.check("footnote pseudo content applies (P21)", "[1]" in t4 and "*" in t4,
+                t4.replace("\n", " ")[:80])
+    except Exception as e:  # noqa: BLE001
+        c.check("footnote pseudo content applies (P21)", False, str(e))
+
     # Phase B: the footnote is drawn at the bottom of the page, numbered, and
     # the inline copy is hidden.
     import re

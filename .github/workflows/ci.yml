@@ -31,7 +31,13 @@ jobs:
   # large for GitHub-hosted runners).
   build-test:
     runs-on: [self-hosted, webkit]
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    # Run the full build+suite for pushes, manual runs, and PRs from this
+    # repository. Fork PRs execute untrusted code on a self-hosted runner, so
+    # they need an explicit `run-full-suite` label from a maintainer.
+    if: >-
+      github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository
+      || contains(github.event.pull_request.labels.*.name, 'run-full-suite')
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4

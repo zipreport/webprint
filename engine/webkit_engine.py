@@ -208,6 +208,12 @@ _RENDER_LOCK = threading.Lock()
 PAGED_JS_SHA256 = "f59f361802416c770d549a647958649af2cf6601999924bc00e4f507dad5269f"
 
 
+def _paged_source():
+    _verify_vendor()
+    with open(os.path.join(VENDOR_DIR, "paged.polyfill.js"), "r", encoding="utf-8") as f:
+        return f.read()
+
+
 def _verify_vendor():
     import hashlib
     path = os.path.join(VENDOR_DIR, "paged.polyfill.js")
@@ -361,10 +367,23 @@ class WebKitSession:
         session = WebKit2.NetworkSession.new_ephemeral()
         self._web = WebKit2.WebView(settings=self._settings(), network_session=session)
         self._web.connect("decide-policy", self._on_decide_policy)
-        if self.ready_message and self.policy.js:
+        if (self.ready_message and self.policy.js) or self.paged:
             ucm = self._web.get_user_content_manager()
-            ucm.register_script_message_handler(self.ready_message)
-            ucm.connect(f"script-message-received::{self.ready_message}", self._on_ready)
+            if self.ready_message and self.policy.js:
+                ucm.register_script_message_handler(self.ready_message)
+                ucm.connect(f"script-message-received::{self.ready_message}", self._on_ready)
+            if self.paged and self.ready_message:
+                # Inject via the user content manager so a page CSP cannot
+                # block the polyfill (unlike an inline <script>).
+                config = (
+                    "window.PagedConfig={auto:true,after:function(){try{"
+                    f"window.webkit.messageHandlers.{self.ready_message}.postMessage('ready')"
+                    "}catch(e){}}};")
+                for source in (config, _paged_source()):
+                    ucm.add_script(WebKit2.UserScript.new(
+                        source,
+                        WebKit2.UserContentInjectedFrames.TOP_FRAME,
+                        WebKit2.UserScriptInjectionTime.END, None, None))
         self._win = Gtk.Window()
         self._win.set_child(self._web)
         self._win.set_default_size(1024, 768)
@@ -410,19 +429,6 @@ class WebKitSession:
             charset = "utf-8"
             s = data.decode("utf-8", "replace")
         changed = False
-        if self.paged and self.ready_message:
-            snippet = (
-                "<script>window.PagedConfig={auto:true,after:function(){"
-                "try{window.webkit.messageHandlers.%s.postMessage('ready')}catch(e){}}};</script>"
-                '<script src="%s://local/%spaged.polyfill.js"></script>' % (
-                    self.ready_message, SERVE_SCHEME, VENDOR_PREFIX))
-            s, n = re.subn(r"(<head[^>]*>)", lambda m: m.group(1) + snippet, s,
-                           count=1, flags=re.I)
-            if not n:
-                doctype = re.match(r"(?is)\s*<!doctype[^>]*>", s)
-                s = (s[:doctype.end()] + snippet + s[doctype.end():]
-                     if doctype else snippet + s)
-            changed = True
         if self._extra_style:
             style = f"<style>{self._extra_style}</style>"
             for tag in (r"</head\s*>", r"</body\s*>"):

@@ -7,6 +7,8 @@ WebKitGTK 6.0 build that carries the fork patches (scripts/webprint6.sh sets the
 env; scripts/webprint-test.sh runs this in the container).
 """
 import os
+import re
+import subprocess
 import sys
 import tempfile
 
@@ -55,7 +57,6 @@ def main():
         c.check("native render succeeds", False, str(e))
         return c.done()
 
-    import re
     pages = pdf_page_texts(out)
     norm = re.sub(r"\s+", " ", "\n".join(pages))
     c.check("multiple pages", len(pages) >= 3, f"{len(pages)} pages")
@@ -131,6 +132,17 @@ def main():
     c.check("string() default is first", "D:One" in p1, p1[:60])
     c.check("string(...,start) carries to next page", "S:Two" in later, later[:60])
 
+    # P23: a quoted string that merely looks like a named-string function must
+    # stay literal now that string()/element() are genuine content items.
+    litstr = write(os.path.join(work, "litstr.html"),
+                   '<style>@page{size:A4;margin:20mm;'
+                   '@top-left{content:"string(foo)";}}'
+                   'body{font-family:sans-serif}</style><body><p>x</p></body>')
+    o5b = os.path.join(work, "litstr.pdf")
+    WebKitEngine().render(litstr, o5b)
+    ls = re.sub(r"\s+", " ", pdf_page_texts(o5b)[0])
+    c.check("literal 'string(foo)' text preserved (P23)", "string(foo)" in ls, ls[:60])
+
     # Margin-box font styling: the requested font-family must reach the paint.
     hdr = write(os.path.join(work, "font.html"),
                 '<style>@page{size:A4;margin:20mm;'
@@ -151,6 +163,29 @@ def main():
     c.check("margin box honoured font-family", any("Mono" in f for f in fonts),
             str(sorted(fonts))[:140])
 
+    # P15/P17: var() (with fallback) and the `font` shorthand in margins.
+    vars = write(os.path.join(work, "vars.html"),
+                 '<style>@page{size:A4;margin:20mm;--hdr:"VARHDR";'
+                 '@top-left{content:var(--hdr);}'
+                 '@top-center{content:var(--missing,"FALLBACK");}'
+                 '@top-right{font:italic 700 18pt "DejaVu Sans Mono";content:"SHORTHAND";}'
+                 '}body{font-family:sans-serif}</style><body><p>x</p></body>')
+    o6b = os.path.join(work, "vars.pdf")
+    WebKitEngine().render(vars, o6b)
+    vt = " ".join(re.sub(r"\s+", " ", p) for p in pdf_page_texts(o6b))
+    vfonts = set()
+    for pg in PdfReader(o6b).pages:
+        res = pg.get("/Resources")
+        if res and "/Font" in res:
+            for f in res["/Font"].values():
+                base = f.get_object().get("/BaseFont")
+                if base:
+                    vfonts.add(str(base))
+    c.check("margin box var() + fallback + font shorthand (P15/P17)",
+            "VARHDR" in vt and "FALLBACK" in vt and "SHORTHAND" in vt
+            and any("Mono" in f for f in vfonts),
+            vt.strip()[:80])
+
     # @page :nth(2) — margin box only on the matching page.
     nth = write(os.path.join(work, "nth.html"),
                 '<style>@page{size:A5;margin:20mm}'
@@ -163,6 +198,26 @@ def main():
     c.check("@page :nth(2) matches only page 2",
             len(npages) >= 2 and "NTH2" in npages[1] and "NTH2" not in npages[0],
             f"{len(npages)} pages")
+
+    # P19: An+B parser must accept the full grammar and reject junk.
+    nth2 = write(os.path.join(work, "nth2.html"),
+                 '<style>@page{size:A5;margin:20mm}'
+                 '@page :nth(2px){@top-right{content:"BADPX";}}'
+                 '@page :nth(-n+2){@bottom-left{content:"FIRST2";}}'
+                 '@page :nth(3n){@bottom-right{content:"M3";}}'
+                 'body{font-family:sans-serif}</style>'
+                 '<body>' + _para(90) + '</body>')
+    o7b = os.path.join(work, "nth2.pdf")
+    WebKitEngine().render(nth2, o7b)
+    n2 = pdf_page_texts(o7b)
+    c.check(":nth(2px) rejected, :nth(-n+2)/:nth(3n) parsed (P19)",
+            len(n2) >= 3
+            and not any("BADPX" in p for p in n2)
+            and "FIRST2" in n2[0] and "FIRST2" in n2[1] and "FIRST2" not in n2[2]
+            and "M3" in n2[2],
+            f"{len(n2)}p badpx={[i for i,p in enumerate(n2) if 'BADPX' in p]} "
+            f"first2={[i for i,p in enumerate(n2) if 'FIRST2' in p][:5]} "
+            f"m3={[i for i,p in enumerate(n2) if 'M3' in p][:5]}")
 
     # @page :blank — margin box on a blank page (forced empty page).
     blank = write(os.path.join(work, "blank.html"),
@@ -204,8 +259,23 @@ def main():
             len(npg) >= 3 and "REPORT" not in npg[0] and any("REPORT" in p for p in npg[1:]),
             f"{len(npg)} pages; first has REPORT={'REPORT' in npg[0]}")
 
+    # P18: the `page` property must serialise in CSSOM as a <custom-ident>,
+    # not a quoted string.
+    cssom = write(os.path.join(work, "cssom.html"),
+                  '<style>.p{page:chapter}</style><body><p class="p">x</p>'
+                  '<script>var rs=document.styleSheets[0].cssRules;'
+                  'document.body.insertAdjacentHTML("beforeend","<p id=o></p>");'
+                  'document.getElementById("o").textContent="PAGEVAL="+'
+                  'rs[0].style.getPropertyValue("page");'
+                  '</script></body>')
+    o10b = os.path.join(work, "cssom.pdf")
+    WebKitEngine(js=True, timeout=40).render(cssom, o10b)
+    ct = "\n".join(pdf_page_texts(o10b))
+    c.check("page property CSSOM serialises as ident (P18)",
+            "PAGEVAL=chapter" in ct and 'PAGEVAL="chapter"' not in ct,
+            ct.replace("\n", " ").strip()[:80])
+
     # Margin-box vertical-align: top vs bottom within the top margin band.
-    import subprocess
     va = write(os.path.join(work, "valign.html"),
                '<style>@page{size:A5;margin:30mm;'
                '@top-left{content:"VTOP";vertical-align:top;}'
@@ -320,6 +390,31 @@ def main():
             abs(nw - 148) < 3 and abs(nh - 210) < 3
             and "REPORT7" in pdf_page_texts(o17)[0],
             f"{nw:.0f}x{nh:.0f}mm")
+
+    # P10: running/footnote elements must not occupy flow space.
+    def word_y(pdf, word):
+        xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
+                             text=True, timeout=30).stdout.split("</page>", 1)[0]
+        for m in re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>([^<]+)</word>', xml):
+            if m.group(2) == word:
+                return float(m.group(1))
+        return None
+
+    tpl = ('<style>@page{size:A5;margin:15mm}body{font-family:sans-serif}</style>'
+           '<body>%s<p>Line%s</p><p>AFTERWORD</p></body>')
+    d0 = write(os.path.join(work, "flow0.html"), tpl % ("", ""))
+    dr = write(os.path.join(work, "flowr.html"), tpl % ('<div style="position:running(hdr)">RUNBLOCK</div>', ""))
+    df = write(os.path.join(work, "flowf.html"), tpl % ("", '<span style="float:footnote">FNSPACE</span>'))
+    ys = {}
+    for key, src in (("base", d0), ("run", dr), ("fn", df)):
+        out = os.path.join(work, key + ".pdf")
+        WebKitEngine().render(src, out)
+        ys[key] = word_y(out, "AFTERWORD")
+    c.check("running/footnote elements occupy no flow space (P10)",
+            None not in ys.values()
+            and abs(ys["run"] - ys["base"]) < 1.0
+            and abs(ys["fn"] - ys["base"]) < 1.0,
+            str(ys))
 
     return c.done()
 

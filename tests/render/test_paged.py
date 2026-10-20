@@ -47,6 +47,16 @@ def main():
                           text=True).stdout
     pages = [p for p in text.split("\f") if p.strip()]
 
+    csp_html = os.path.join(work, "csp.html")
+    with open(csp_html, "w") as f:
+        f.write(DOC.replace("__BODY__", para).replace(
+            "<head>",
+            '<head><meta http-equiv="Content-Security-Policy" content="script-src \'none\'">',
+            1))
+    csp_out = os.path.join(work, "csp.pdf")
+    csp_res = WebKitEngine(paged=True).render(csp_html, csp_out)
+    csp_ready = bool(getattr(csp_res, "paged_ready", False))
+
     def w(o):
         n = 0
         for it in o:
@@ -60,6 +70,7 @@ def main():
         "total page count resolved": f"of {len(pages)}" in text,
         "running section": "Beta" in text.split("Alpha", 1)[-1] or "Alpha" in text,
         "pdf valid": len(PdfReader(out).pages) == len(pages),
+        "paged.js runs under a restrictive CSP (F25)": csp_ready,
     }
     for name, ok in checks.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
