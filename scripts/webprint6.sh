@@ -8,7 +8,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${WEBPRINT_IMAGE:-zwebkitgtk:dev}"
-NAME="${WEBPRINT_CONTAINER:-webkit-dev}"
+DEFAULT_NAME="webkit-dev-$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)"
+NAME="${WEBPRINT_CONTAINER:-$DEFAULT_NAME}"
 ENTRY="${WEBPRINT_ENTRY:-/work/api/webprint_render.py}"
 
 # ensure the container exists and is running

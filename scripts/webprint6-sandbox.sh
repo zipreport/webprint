@@ -14,7 +14,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${WEBPRINT_IMAGE:-zwebkitgtk:dev}"
-NAME="${WEBPRINT_CONTAINER:-webkit-dev}"
+DEFAULT_NAME="webkit-dev-$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)"
+NAME="${WEBPRINT_CONTAINER:-$DEFAULT_NAME}"
 BUILD="${WEBPRINT_BUILD_DIR:-/build/build254}"
 ENTRY="${WEBPRINT_ENTRY:-/work/api/webprint_render.py}"
 
@@ -44,7 +45,7 @@ exec docker exec -w /work \
   -e GSK_RENDERER=cairo \
   -e G_MESSAGES_DEBUG= \
   "$NAME" bwrap \
-    --unshare-net --unshare-pid --die-with-parent \
+    --unshare-net --unshare-pid --unshare-user --cap-drop ALL --die-with-parent \
     --ro-bind / / --dev-bind /dev /dev --proc /proc \
     --tmpfs /dev/shm --bind /tmp /tmp \
     --bind /work /work \

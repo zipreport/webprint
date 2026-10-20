@@ -1,7 +1,7 @@
 From 45b8bf05275758fd145c941f86038bd13ff909cd Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sun, 18 Oct 2026 19:16:35 +0100
-Subject: [PATCH 15/25] print: element id -> page map (target-counter
+Subject: [PATCH 15/26] print: element id -> page map (target-counter
  foundation)
 
 PrintContext::targetPages() builds id -> 1-based page from the laid-out page

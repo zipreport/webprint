@@ -7,6 +7,7 @@ valid) and merged with pypdf. Supported tokens in any segment:
 `{section}` uses a per-page section map derived from the document headings.
 """
 import datetime
+import hashlib
 import io
 import re
 
@@ -31,7 +32,7 @@ def _fill(text, vars_):
 
 
 def _font(name_hint, path):
-    name = f"stampfont-{abs(hash(path)) % 100000}"
+    name = f"stampfont-{hashlib.sha1(path.encode()).hexdigest()[:10]}"
     if name not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont(name, path))
     return name
@@ -69,7 +70,8 @@ def stamp_pdf(infile, outfile, header=None, footer=None, sections=None, meta=Non
         buf = io.BytesIO()
         c = canvas.Canvas(buf, pagesize=(w, h))
         c._stamp_font = fname
-        margin_pt = margin_mm * MM
+        # Keep the footer baseline on-page even for very small margins.
+        margin_pt = max(margin_mm * MM, 2.0 * size * 0.35 + 1.0)
         top_y = h - margin_pt / 2.0 - size * 0.35
         bot_y = margin_pt / 2.0 - size * 0.35
         if header:

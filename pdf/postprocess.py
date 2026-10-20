@@ -28,7 +28,8 @@ from pypdf import PdfReader, PdfWriter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import outline as outline_mod  # noqa: E402
-import stamp as stamp_mod  # noqa: E402
+
+DEFAULT_STAMP_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 GS = os.environ.get("WEBPRINT_GS", "gs")
@@ -174,7 +175,7 @@ def to_pdfa(infile, outfile, part="2b"):
 
 
 def apply(infile, outfile, source_html=None, meta=None, outline_spec="auto", pdfa="none",
-          header=None, footer=None, stamp_font=stamp_mod.DEFAULT_FONT, stamp_size=8,
+          header=None, footer=None, stamp_font=None, stamp_size=8,
           stamp_margin=15):
     meta = dict(meta or {})
     meta.setdefault("/Creator", "WebPrint")
@@ -203,13 +204,14 @@ def apply(infile, outfile, source_html=None, meta=None, outline_spec="auto", pdf
     try:
         cur = infile
         if header or footer:
+            import stamp as stamp_mod  # lazy: reportlab only when stamping
             nxt = tmpname()
             sec_src = headings if headings is not None else items
             npages = len(PdfReader(infile).pages)
             sections = stamp_mod.section_map(sec_src, npages) if sec_src else None
             stamp_mod.stamp_pdf(cur, nxt, header=header, footer=footer, sections=sections,
-                                meta=meta, font_path=stamp_font, size=stamp_size,
-                                margin_mm=stamp_margin)
+                                meta=meta, font_path=stamp_font or stamp_mod.DEFAULT_FONT,
+                                size=stamp_size, margin_mm=stamp_margin)
             cur = nxt
         nxt = tmpname()
         apply_metadata(cur, nxt, meta, items)              # Info + outline (after stamp)
@@ -248,15 +250,18 @@ def main(argv=None):
         a.add_argument(f"--{side}-left", default=None)
         a.add_argument(f"--{side}-center", default=None)
         a.add_argument(f"--{side}-right", default=None)
-    a.add_argument("--stamp-font", default=stamp_mod.DEFAULT_FONT)
+    a.add_argument("--stamp-font", default=DEFAULT_STAMP_FONT)
     a.add_argument("--stamp-size", type=float, default=8)
     a.add_argument("--stamp-margin-mm", type=float, default=15)
     args = ap.parse_args(argv)
 
     def segments(side):
         left, center, right = getattr(args, f"{side}_left"), getattr(args, f"{side}_center"), getattr(args, f"{side}_right")
+        side_val = getattr(args, side)
         if left is None and center is None and right is None:
-            center = getattr(args, side)
+            center = side_val
+        elif center is None and side_val is not None:
+            center = side_val
         if left is None and center is None and right is None:
             return None
         return (left, center, right)

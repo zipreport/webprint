@@ -7,12 +7,21 @@
 # repo mounted at /work, so paths passed to it must be repo-relative).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PY="$ROOT/.venv/bin/python"
+PY="${WEBPRINT_PDF_PYTHON:-$ROOT/.venv/bin/python}"
+# Resolve paths relative to the invocation directory (not $ROOT).
+IN_ABS="$(realpath "$1")"
+OUT_ABS="$(realpath -m "$2")"
+HDR_ABS=""; [ -n "${3:-}" ] && HDR_ABS="$(realpath "$3")"
+FTR_ABS=""; [ -n "${4:-}" ] && FTR_ABS="$(realpath "$4")"
+FIRST_HDR_ABS=""; [ -n "${FIRST_HEADER:-}" ] && FIRST_HDR_ABS="$(realpath "$FIRST_HEADER")"
+FIRST_FTR_ABS=""; [ -n "${FIRST_FOOTER:-}" ] && FIRST_FTR_ABS="$(realpath "$FIRST_FOOTER")"
 cd "$ROOT"
-
-IN="$(realpath --relative-to="$ROOT" "$1")"
-OUT="$(realpath --relative-to="$ROOT" "$2")"
-HDR="${3:-}"; FTR="${4:-}"
+rel() { realpath --relative-to="$ROOT" "$1"; }
+IN="$(rel "$IN_ABS")"; OUT="$(rel "$OUT_ABS")"
+HDR=""; [ -n "$HDR_ABS" ] && HDR="$(rel "$HDR_ABS")"
+FTR=""; [ -n "$FTR_ABS" ] && FTR="$(rel "$FTR_ABS")"
+[ -n "$FIRST_HDR_ABS" ] && FIRST_HEADER="$(rel "$FIRST_HDR_ABS")"
+[ -n "$FIRST_FTR_ABS" ] && FIRST_FOOTER="$(rel "$FIRST_FTR_ABS")"
 HMM="${HEADER_MM:-14}"; FMM="${FOOTER_MM:-10}"
 TMP=".webprint-overlay-$$-$(date +%s)"
 mkdir -p "$TMP"

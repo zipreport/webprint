@@ -1,7 +1,7 @@
 From c78b7bb73ce1c986f1c3e862c58a7531f32456e4 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 19:43:22 +0100
-Subject: [PATCH 25/25] print: let html/body page names select named pages
+Subject: [PATCH 25/26] print: let html/body page names select named pages
 
 html/body are still excluded from blankness marking (they span every page) but
 their `page: <name>` now names the pages they cover, so `body { page: report }`

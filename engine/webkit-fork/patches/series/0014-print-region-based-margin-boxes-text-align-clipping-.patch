@@ -1,7 +1,7 @@
 From 5a6c1ba2a29959eba325182b075f7f1d9cbecade Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sun, 18 Oct 2026 18:59:09 +0100
-Subject: [PATCH 14/25] print: region-based margin boxes (text-align,
+Subject: [PATCH 14/26] print: region-based margin boxes (text-align,
  clipping); hide running elements
 
 - Top/bottom margin boxes now occupy thirds of the content width; text-align

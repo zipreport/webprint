@@ -9,8 +9,14 @@ command -v jar  >/dev/null || { echo "jar (JDK) required" >&2; exit 1; }
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 cd "$TMP"
-echo "downloading veraPDF installer..."
-curl -fsSL -o verapdf-installer.zip https://software.verapdf.org/releases/verapdf-installer.zip
+VERAPDF_VERSION="${VERAPDF_VERSION:-latest}"
+if [ "$VERAPDF_VERSION" = "latest" ]; then
+  URL="https://software.verapdf.org/releases/verapdf-installer.zip"
+else
+  URL="https://software.verapdf.org/releases/verapdf-installer-${VERAPDF_VERSION}.zip"
+fi
+echo "downloading veraPDF installer ($VERAPDF_VERSION)..."
+curl -fsSL -o verapdf-installer.zip "$URL"
 unzip -q verapdf-installer.zip
 INST=$(find . -name 'verapdf-izpack-installer-*.jar' | head -1)
 echo "extracting CLI pack from $INST"
@@ -22,4 +28,5 @@ PY
 mkdir cli && (cd cli && unzip -q ../pack.zip)
 jar cfm "$OUT" cli/META-INF/MANIFEST.MF -C cli .
 echo "wrote $OUT"
-java -jar "$OUT" --version 2>&1 | grep -i verapdf | head -1 || true
+java -jar "$OUT" --version >/dev/null 2>&1 || { echo "veraPDF jar is not runnable" >&2; exit 1; }
+echo "veraPDF jar verified"

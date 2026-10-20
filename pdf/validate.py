@@ -38,10 +38,18 @@ def validate(pdf_path, flavour="2b"):
     fd, xml_path = tempfile.mkstemp(suffix=".xml")
     os.close(fd)
     try:
-        subprocess.run([JAVA, "-jar", JAR, "--format", "xml", "--flavour", flavour,
-                        "--", pdf_path], stdout=open(xml_path, "wb"),
-                       stderr=subprocess.DEVNULL, timeout=600, check=False)
-        root = ET.parse(xml_path).getroot()
+        with open(xml_path, "wb") as out:
+            try:
+                subprocess.run([JAVA, "-jar", JAR, "--format", "xml",
+                                "--flavour", flavour, "--", pdf_path],
+                               stdout=out, stderr=subprocess.DEVNULL,
+                               timeout=600, check=False)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise RuntimeError(f"veraPDF failed to run: {exc}") from None
+        try:
+            root = ET.parse(xml_path).getroot()
+        except ET.ParseError as exc:
+            raise RuntimeError(f"veraPDF produced invalid output: {exc}") from None
     finally:
         os.remove(xml_path)
 
@@ -53,16 +61,22 @@ def validate(pdf_path, flavour="2b"):
     result["compliant"] = report.get("isCompliant") == "true"
     result["profile"] = report.get("profileName")
     det = next((e for e in report.iter() if e.tag == "details"), None)
+    def _int(value):
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return 0
+
     if det is not None:
-        result["passed_rules"] = int(det.get("passedRules", 0))
-        result["failed_rules"] = int(det.get("failedRules", 0))
+        result["passed_rules"] = _int(det.get("passedRules", 0))
+        result["failed_rules"] = _int(det.get("failedRules", 0))
     for rule in report.iter("rule"):
         if rule.get("status") != "failed":
             continue
         desc = rule.findtext("description") or ""
         result["failed"].append({"clause": rule.get("clause"),
                                  "test": rule.get("testNumber"),
-                                 "checks": int(rule.get("failedChecks", 0)),
+                                 "checks": _int(rule.get("failedChecks", 0)),
                                  "description": desc.strip()[:160]})
     return result
 

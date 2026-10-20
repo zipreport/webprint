@@ -1,7 +1,7 @@
 From 922dca139bbab5bc7eb69080086d5d767b2c415c Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 00:10:33 +0100
-Subject: [PATCH 17/25] css,print: recognise float: footnote and footnote
+Subject: [PATCH 17/26] css,print: recognise float: footnote and footnote
  pseudo-elements (phase A)
 
 - Add Float::Footnote (parsed from float: footnote) and treat it as

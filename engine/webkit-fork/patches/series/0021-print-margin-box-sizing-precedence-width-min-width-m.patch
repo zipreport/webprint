@@ -1,7 +1,7 @@
 From b985c0c2c5ec282b2e6e07fcf54c331eddd4b9a1 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 16:00:05 +0100
-Subject: [PATCH 21/25] print: margin-box sizing precedence
+Subject: [PATCH 21/26] print: margin-box sizing precedence
  (width/min-width/max-width)
 
 Read width/height/min/max from the margin rule; resolve the used width per CSS

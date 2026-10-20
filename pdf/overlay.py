@@ -54,8 +54,8 @@ def _per_page_data(content_pdf, count, source_html, title):
             title = title or meta.get("title") or ""
             items = outline_mod.assign_pages(content_pdf, heads)
             sections = stamp_mod.section_map(items, count)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            print(f"overlay: section/title resolution failed: {e}", file=sys.stderr)
     today = datetime.date.today().isoformat()
     return [{"page": str(i + 1), "pages": str(count), "section": sections[i],
              "title": title, "date": today} for i in range(count)]

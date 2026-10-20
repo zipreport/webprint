@@ -1,7 +1,7 @@
 From d922fd391cfa258a008be48723f1a4d01ccfb4f5 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sun, 18 Oct 2026 17:34:28 +0100
-Subject: [PATCH 11/25] css,print: implement named pages (page: name selects
+Subject: [PATCH 11/26] css,print: implement named pages (page: name selects
  @page name)
 
 - Add a computed Style::PageName type (auto | <custom-ident>) with its parser

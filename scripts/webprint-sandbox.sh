@@ -17,7 +17,7 @@ ENTRY="${WEBPRINT_ENTRY:-$ROOT/api/webprint_render.py}"
 PWD_ABS="$(pwd)"
 
 exec bwrap \
-  --unshare-net --unshare-pid --die-with-parent \
+  --unshare-net --unshare-pid --unshare-user --cap-drop ALL --die-with-parent \
   --ro-bind / / \
   --dev-bind /dev /dev \
   --proc /proc \

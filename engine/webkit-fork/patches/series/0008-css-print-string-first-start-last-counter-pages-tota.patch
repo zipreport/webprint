@@ -1,7 +1,7 @@
 From 54a9dd8b9d51572d8dd68e6212618e44a27c4adc Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 14:00:05 +0100
-Subject: [PATCH 08/25] css,print: string() first/start/last, counter(pages)
+Subject: [PATCH 08/26] css,print: string() first/start/last, counter(pages)
  total, margin-box fonts
 
 - string(NAME, first|start|last), default first, resolved from per-page

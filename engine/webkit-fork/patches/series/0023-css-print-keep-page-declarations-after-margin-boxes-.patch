@@ -1,7 +1,7 @@
 From 399f98ec7dc995ea69055abfdd8a65671b2b3484 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Mon, 19 Oct 2026 18:26:43 +0100
-Subject: [PATCH 23/25] css,print: keep page declarations after margin boxes;
+Subject: [PATCH 23/26] css,print: keep page declarations after margin boxes;
  cascade box properties
 
 - Page declarations accumulate across nested margin at-rules instead of being

@@ -88,8 +88,27 @@ def _apply_overlay(session, source, pdf, args, post_py, overlay_py, root, margin
         if getattr(args, "overlay_" + kind):
             html = os.path.join(band_dir, kind + ".html")
             out = os.path.join(band_dir, kind + ".pdf")
-            subprocess.run([sys.executable, cli, "render", html, "-o", out],
-                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            fragment = getattr(args, "overlay_" + kind, None)
+            staged = None
+            bundle_root = band_dir
+            if fragment:
+                # Resolve relative assets (logos, CSS) beside the fragment.
+                bundle_root = os.path.dirname(os.path.abspath(fragment))
+                staged = os.path.join(bundle_root, f".webprint-band-{os.getpid()}-{kind}.html")
+                shutil.copyfile(html, staged)
+                html = staged
+            cmd = [sys.executable, cli, "render", html, "-o", out]
+            if fragment:
+                cmd += ["--bundle-root", bundle_root]
+            try:
+                subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+            finally:
+                if staged:
+                    try:
+                        os.remove(staged)
+                    except OSError:
+                        pass
             merge += [f"--{kind}-pdf", out]
     subprocess.run(merge, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     os.replace(pdf + ".merged.pdf", pdf)

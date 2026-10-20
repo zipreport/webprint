@@ -732,7 +732,7 @@ index dba54dc1..1a686ae3 100644
  
  } // namespace WebCore
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
-index 9f009df3..7ffaf84e 100644
+index 9f009df3..026182fb 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
 +++ b/Source/WebCore/css/parser/CSSParser.cpp
 @@ -29,6 +29,9 @@
@@ -942,7 +942,7 @@ index 9f009df3..7ffaf84e 100644
          // We don't wrap the first declaration block, we store it until the end of the style rule.
          // For @function we always use the declaration block.
          if (!initialDeclarationBlock && ruleType != StyleRuleType::Function) {
-@@ -1825,6 +1969,42 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
+@@ -1825,6 +1969,45 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
          consumeCustomPropertyValue(range, variableName, important);
      }
  
@@ -951,6 +951,7 @@ index 9f009df3..7ffaf84e 100644
 +    if (propertyID == CSSPropertyPosition && ruleType == StyleRuleType::Style
 +        && range.peek().type() == FunctionToken
 +        && equalLettersIgnoringASCIICase(range.peek().value(), "running"_s)) {
++        auto valueRangeCopy = range;
 +        auto args = CSSPropertyParserHelpers::consumeFunction(range);
 +        auto nameToken = args.consumeIncludingWhitespace();
 +        if (nameToken.type() == IdentToken) {
@@ -968,6 +969,8 @@ index 9f009df3..7ffaf84e 100644
 +                return didParseNewProperties();
 +            }
 +        }
++        // Failed: restore the range so `position` parses normally.
++        range = valueRangeCopy;
 +    }
 +
 +    // `float: footnote` — mark the element as a footnote (string-set marker),
@@ -1283,10 +1286,10 @@ index 1b328b46..db29ad6d 100644
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentText)
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentImage)
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12..6de61767 100644
+index bb751e12..98249f7b 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -32,8 +32,22 @@
+@@ -32,8 +32,23 @@
  #include "LocalFrame.h"
  #include "LocalFrameInlines.h"
  #include "LocalFrameView.h"
@@ -1301,6 +1304,7 @@ index bb751e12..6de61767 100644
 +#include "StyleRule.h"
 +#include <cstdio>
 +#include <cstdlib>
++#include <algorithm>
 +#include <functional>
 +#include <limits>
 +#include <wtf/ASCIICType.h>
@@ -1309,7 +1313,7 @@ index bb751e12..6de61767 100644
  #include "RenderView.h"
  #include "Settings.h"
  #include "StyleComputedStyle+GettersInlines.h"
-@@ -212,6 +226,61 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
+@@ -212,11 +227,78 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          }
      }
  
@@ -1348,7 +1352,7 @@ index bb751e12..6de61767 100644
 +                Vector<int> nextHs;
 +                int cursor = docTop;
 +                size_t p = 0;
-+                int minH = pageLogicalHeight / 4;
++                int minH = std::max(1, pageLogicalHeight / 4);
 +                while (cursor < docBottom) {
 +                    int h = pageLogicalHeight - (p < r.size() ? r[p] : 0);
 +                    if (h < minH)
@@ -1371,7 +1375,24 @@ index bb751e12..6de61767 100644
      RELEASE_LOG(Printing, "Computed page rects with page size. Page rects count = %zu pageCount = %u", m_pageRects.size(), pageCount);
  }
  
-@@ -279,6 +348,502 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+ void PrintContext::begin(float width, float height)
+ {
++    // Print parameters can change on reuse: drop per-print caches.
++    m_runningStringsComputed = false;
++    m_runningStringEntries.clear();
++    m_pageBlankComputed = false;
++    m_pageBlank.clear();
++    m_pageNames.clear();
++    m_targetPagesComputed = false;
++    m_targetPages.clear();
++    m_footnotesComputed = false;
++    m_footnotes.clear();
++    m_footnoteCallsComputed = false;
++    m_footnoteCallYs.clear();
+     if (!frame())
+         return;
+ 
+@@ -279,6 +361,505 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -1720,6 +1741,9 @@ index bb751e12..6de61767 100644
 +            byName.ensure(name, [] { return Vector<std::pair<int, String>> { }; }).iterator->value.append({ top, value });
 +
 +        for (auto& [name, entries] : byName) {
++            // Render order is not necessarily y order (out-of-flow/floats).
++            std::sort(entries.begin(), entries.end(),
++                [](auto& a, auto& b) { return a.first < b.first; });
 +            String carried;
 +            for (auto& [top, value] : entries) {
 +                if (top >= pageStart)
@@ -2663,7 +2687,7 @@ index c4f56263..9ee12cb7 100644
  #undef TYPE
  #undef FOR_EACH
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf8..4a68cf89 100644
+index abf5caf8..59d34ecb 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -30,12 +30,22 @@
@@ -2689,7 +2713,7 @@ index abf5caf8..4a68cf89 100644
  #include <WebCore/LocalFrameInlines.h>
  #include <WebCore/NotImplemented.h>
  #include <WebCore/PrintContext.h>
-@@ -538,9 +548,213 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+@@ -538,9 +548,216 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
  
      prepareContextToDraw();
  
@@ -2813,6 +2837,9 @@ index abf5caf8..4a68cf89 100644
 +                description.setOneFamily(family.isEmpty() ? AtomString("Helvetica"_s) : AtomString(family));
 +                if (box.fontWeight > 0)
 +                    description.setWeight(FontSelectionValue(box.fontWeight));
++                if (box.fontStyle.startsWithIgnoringASCIICase("italic"_s)
++                    || box.fontStyle.startsWithIgnoringASCIICase("oblique"_s))
++                    description.setIsItalic(true);
 +                description.setSpecifiedSize(fontSize);
 +                description.setComputedSize(fontSize);
 +                FontCascade font(WTF::move(description));

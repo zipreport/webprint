@@ -1,7 +1,7 @@
 From ed2a1c2ea0e1f40db281527762a69597e3ecb395 Mon Sep 17 00:00:00 2001
 From: JPinheiro <jpinheiro@blackshield.pt>
 Date: Sat, 17 Oct 2026 03:40:14 +0100
-Subject: [PATCH 05/25] css,print: resolve the @page margin-box cascade per box
+Subject: [PATCH 05/26] css,print: resolve the @page margin-box cascade per box
  name
 
 All matched page rules' margin boxes were appended and painted, so a base

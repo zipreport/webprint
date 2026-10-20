@@ -8,7 +8,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${WEBPRINT_IMAGE:-zwebkitgtk:dev}"
-NAME="${WEBPRINT_CONTAINER:-webkit-dev}"
+DEFAULT_NAME="webkit-dev-$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)"
+NAME="${WEBPRINT_CONTAINER:-$DEFAULT_NAME}"
 BUILD="${WEBPRINT_BUILD_DIR:-/build/build254}"
 
 if ! docker inspect -f '{{.State.Running}}' "$NAME" >/dev/null 2>&1; then

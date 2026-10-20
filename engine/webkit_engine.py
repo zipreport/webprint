@@ -27,6 +27,7 @@ import os
 import pathlib
 import re
 import shutil
+import threading
 import subprocess
 import time
 
@@ -202,6 +203,8 @@ VENDOR_PREFIX = "_webprint/"
 VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
 # sha256 of vendor/paged.polyfill.js; guards against an unexpected/modified
 # vendored script being injected into every page under --paged.
+_RENDER_LOCK = threading.Lock()
+
 PAGED_JS_SHA256 = "f59f361802416c770d549a647958649af2cf6601999924bc00e4f507dad5269f"
 
 
@@ -323,6 +326,9 @@ class WebKitSession:
         self.served_bytes = 0
         self._budget_exceeded = False
         self._main_rel = None
+        self._main_path = None
+        self._main_uri_name = None
+        self._dead = False
 
     @staticmethod
     def _dispatch(request, *args):
@@ -396,7 +402,13 @@ class WebKitSession:
         rules so equal-specificity overrides win, and never before the doctype.
         """
         import re
-        s = data.decode("utf-8", "replace")
+        m = re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", data, re.I)
+        charset = m.group(1).decode("ascii", "ignore") if m else "utf-8"
+        try:
+            s = data.decode(charset, "replace")
+        except LookupError:
+            charset = "utf-8"
+            s = data.decode("utf-8", "replace")
         changed = False
         if self.paged and self.ready_message:
             snippet = (
@@ -422,7 +434,7 @@ class WebKitSession:
             changed = True
         if not changed:
             return data
-        return s.encode("utf-8")
+        return s.encode(charset, "replace")
 
     def _serve_file(self, request, root, rel, inject=False, exempt_budget=False):
         target = os.path.realpath(os.path.join(root, rel))
@@ -460,11 +472,15 @@ class WebKitSession:
         if rel.startswith(VENDOR_PREFIX):
             return self._serve_file(request, os.path.realpath(VENDOR_DIR),
                                     rel[len(VENDOR_PREFIX):], exempt_budget=True)
+        if self._main_uri_name and rel == self._main_uri_name and self._main_path:
+            return self._serve_file(request, os.path.dirname(self._main_path),
+                                    os.path.basename(self._main_path),
+                                    inject=self.paged or bool(self._extra_style))
         if self.bundle_root is None:
             self.blocked_assets += 1
             self._empty(request)
             return
-        return self._serve_file(request, self.bundle_root, rel, inject=self.paged or bool(self._extra_style))
+        return self._serve_file(request, self.bundle_root, rel)
 
     def _on_decide_policy(self, webview, decision, dtype):
         if dtype == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
@@ -483,9 +499,17 @@ class WebKitSession:
     # -- render ----------------------------------------------------------
     def render(self, html_path, out_pdf, base_uri=None, page_size=None,
                margin_mm=None, timeout=60, dpi=None):
+        with _RENDER_LOCK:
+            return self._render_document(html_path, out_pdf, base_uri, page_size,
+                                         margin_mm, timeout, dpi)
+
+    def _render_document(self, html_path, out_pdf, base_uri=None, page_size=None,
+                         margin_mm=None, timeout=60, dpi=None):
         """Render a document. When it uses target-counter(attr(href), page), do a
         two-pass render: resolve the id -> page map, then inject per-anchor
         content overrides (WebKit cannot resolve it in layout)."""
+        if base_uri and self.paged:
+            raise RenderError("--paged is not supported with base_uri")
         deadline = time.monotonic() + timeout
         if not base_uri:
             try:
@@ -534,6 +558,9 @@ class WebKitSession:
 
     def _render_once(self, html_path, out_pdf, base_uri=None, page_size=None,
                      margin_mm=None, timeout=60, dpi=None):
+        if self._dead:
+            self._reset_view()
+            self._dead = False
         self._ensure()
         WebKitSession._active = self
         out_pdf = os.path.abspath(out_pdf)
@@ -561,7 +588,9 @@ class WebKitSession:
             else:
                 self.bundle_root = os.path.realpath(os.path.dirname(os.path.abspath(html_path)))
             self._main_rel = os.path.basename(html_path)
-            uri = self._allowed_uri = f"{SERVE_SCHEME}://local/{os.path.basename(html_path)}"
+            self._main_path = os.path.abspath(html_path)
+            self._main_uri_name = "__webprint_doc__.html"
+            uri = self._allowed_uri = f"{SERVE_SCHEME}://local/{self._main_uri_name}"
 
         eff_size, eff_margins = page_size, margin_mm
         eff_orientation = None
@@ -611,8 +640,11 @@ class WebKitSession:
                 return
             if self.ready_message and self.policy.js:
                 # wait for the page (e.g. Paged.js) to signal completion
+                if st["fb_tid"] is not None:
+                    GLib.source_remove(st["fb_tid"])
                 st["fb_tid"] = GLib.timeout_add_seconds(
-                    max(1, timeout - 1), lambda: (start_print(), False)[1])
+                    max(1, timeout - 1),
+                    lambda: (start_print(), st.__setitem__("fb_tid", None), False)[-1])
             else:
                 start_print()
 
@@ -633,6 +665,7 @@ class WebKitSession:
                 self._web.terminate_web_process()   # kill a hung JS loop
             except Exception:  # noqa: BLE001
                 pass
+            self._dead = True
             stop()
             return False
 
@@ -714,6 +747,14 @@ class WebKitSession:
                     getattr(setup, f"set_{side}_margin")(
                         float(margins[side]), Gtk.Unit.MM)
         return setup
+
+    def _reset_view(self):
+        if self._win is not None:
+            try:
+                self._win.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+        self._win = self._web = None
 
     def reset(self):
         if self._web is not None:
