@@ -66,6 +66,21 @@ def main():
                     box is not None and box[1] > box[0] * 1.3, str(box))
             c.check(f"{writing_mode} content paginates", len(pages) >= 2, f"{len(pages)} pages")
 
+    fnv = write(os.path.join(work, "fnv.html"),
+                '<style>@page{size:A5;margin:15mm}'
+                'body{writing-mode:vertical-rl;font-family:sans-serif}</style>'
+                '<body><p>Body<span style="float:footnote">FNV</span></p></body>')
+    fn_out = os.path.join(work, "fnv.pdf")
+    WebKitEngine().render(fnv, fn_out)
+    text = "\n".join(pdf_page_texts(fn_out))
+    glyphs = [(float(m.group(1)), float(m.group(2)), m.group(5))
+              for m in WORD_RE.finditer(_first_page_xml(fn_out))
+              if m.group(5) in ("F", "N", "V", "FNV")]
+    appears = "FNV" in text or all(c in text for c in "FNV")
+    c.check("vertical-rl footnote sits in the block-end margin",
+            appears and any(x < 42.0 for x, _, _ in glyphs),
+            f"appears={appears} xs={[round(x) for x, _, _ in glyphs][:8]}")
+
     para = "".join(f"<p>{'alpha beta gamma delta epsilon zeta eta theta ' * 10}</p>"
                    for _ in range(12))
     col = write(os.path.join(work, "cols.html"),

@@ -107,4 +107,10 @@ modules.
   top/bottom margin boxes. `tests/render/test_vertical.py` covers vertical-rl,
   vertical-lr, the horizontal regression, vertical pagination, and multi-column
   tiling.
-- Milestones 3 (vertical footnotes) and 4 (column defect triage) remain.
+- Milestone 3 done: vertical footnotes are placed in the block-end margin
+  (left for vertical-rl, right for vertical-lr), rotated with the inline axis;
+  the call marker rotates too. Footnotes live in the margin, so the horizontal
+  reflow reservation is unchanged.
+- Milestone 4: basic `column-count`/`column-fill:auto` tiling is verified
+  (both columns per page, continuation across pages); fixed-height/nested
+  column cases are still untested.
