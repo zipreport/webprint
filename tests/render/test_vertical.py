@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""P9: vertical writing margin boxes and multi-column pagination."""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from _common import Checker, gtk_init, pdf_page_texts, write  # noqa: E402
+
+WORD_RE = re.compile(
+    r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>')
+
+
+def _first_page_xml(pdf):
+    return subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
+                          text=True, timeout=30).stdout.split("</page>", 1)[0]
+
+
+def ink_box(pdf, text):
+    """Union bbox of a header's glyphs. Rotated words are extracted as
+    individual glyphs by pdftotext, so aggregate them instead of matching a
+    single word."""
+    xs0, ys0, xs1, ys1 = [], [], [], []
+    for m in WORD_RE.finditer(_first_page_xml(pdf)):
+        if m.group(5) in text or m.group(5) == text:
+            x0, y0, x1, y1 = map(float, m.groups()[:4])
+            xs0.append(x0)
+            ys0.append(y0)
+            xs1.append(x1)
+            ys1.append(y1)
+    if not xs0:
+        return None
+    return (max(xs1) - min(xs0), max(ys1) - min(ys0))
+
+
+def first_page_xs(pdf):
+    return [float(m.group(1)) for m in WORD_RE.finditer(_first_page_xml(pdf))]
+
+
+def main():
+    gtk_init()
+    from webkit_engine import WebKitEngine
+
+    work = tempfile.mkdtemp(prefix="wp_vert_")
+    c = Checker("vertical")
+    body = "".join(f"<p>{'lorem ipsum dolor sit amet ' * 18}</p>" for _ in range(20))
+
+    def doc(writing_mode):
+        return ('<style>@page{size:A5;margin:18mm;@top-left{content:"VHDR"}}'
+                f'body{{writing-mode:{writing_mode};font-family:sans-serif}}</style>'
+                f'<body>{body}</body>')
+
+    for writing_mode in ("vertical-rl", "vertical-lr", "horizontal-tb"):
+        src = write(os.path.join(work, writing_mode + ".html"), doc(writing_mode))
+        out = os.path.join(work, writing_mode + ".pdf")
+        WebKitEngine().render(src, out)
+        pages = pdf_page_texts(out)
+        box = ink_box(out, "VHDR")
+        if writing_mode == "horizontal-tb":
+            c.check("horizontal top margin text stays horizontal",
+                    box is not None and box[0] > box[1] * 1.3, str(box))
+        else:
+            c.check(f"{writing_mode} top margin text runs vertically",
+                    box is not None and box[1] > box[0] * 1.3, str(box))
+            c.check(f"{writing_mode} content paginates", len(pages) >= 2, f"{len(pages)} pages")
+
+    para = "".join(f"<p>{'alpha beta gamma delta epsilon zeta eta theta ' * 10}</p>"
+                   for _ in range(12))
+    col = write(os.path.join(work, "cols.html"),
+                '<style>@page{size:A5;margin:15mm}'
+                'body{column-count:2;column-fill:auto;font-family:sans-serif}</style>'
+                f'<body>{para}</body>')
+    out = os.path.join(work, "cols.pdf")
+    WebKitEngine().render(col, out)
+    pages = pdf_page_texts(out)
+    xs = first_page_xs(out)
+    if xs:
+        mid = (min(xs) + max(xs)) / 2
+        left = sum(1 for x in xs if x < mid)
+        right = sum(1 for x in xs if x >= mid)
+    else:
+        left = right = 0
+    c.check("multi-column tiles both columns across pages",
+            len(pages) >= 2 and left > 20 and right > 20,
+            f"{len(pages)}p {left}/{right}")
+
+    return c.done()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
