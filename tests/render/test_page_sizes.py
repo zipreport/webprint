@@ -94,6 +94,28 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("arbitrary @page size", False, str(e))
 
+    # Warm session reuse must re-apply arbitrary sizes and a band's own CSS size
+    # (the worker renders header/footer bands in the same session).
+    from webkit_engine import WebKitSession
+    session = WebKitSession()
+    try:
+        for wmm, hmm in ((100, 150), (200, 300)):
+            out = os.path.join(work, f"warm_{wmm}.pdf")
+            session.render(a5, out, page_size=(wmm, hmm))
+            w, h = mediabox_mm(out)
+            c.check(f"warm session custom size {wmm}x{hmm}",
+                    abs(w - wmm) < 3 and abs(h - hmm) < 3, f"{_mm(w)}x{_mm(h)}mm")
+        band = write(os.path.join(work, "band.html"),
+                     "<style>@page{size:210mm 18mm;margin:0}"
+                     "body{font-family:sans-serif;margin:0}</style><body><p>band</p></body>")
+        band_out = os.path.join(work, "band.pdf")
+        session.render(band, band_out)
+        w, h = mediabox_mm(band_out)
+        c.check("warm session keeps a band's CSS size",
+                abs(w - 210) < 3 and abs(h - 18) < 3, f"{_mm(w)}x{_mm(h)}mm")
+    finally:
+        session.close()
+
     # An output path containing spaces/("(") must be written correctly (the
     # output URI is percent-encoded).
     spaced = os.path.join(work, "my out (1).pdf")

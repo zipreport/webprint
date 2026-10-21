@@ -81,28 +81,22 @@ def _apply_overlay(session, source, pdf, args, post_py, overlay_py, root, margin
              "--header-mm", str(args.overlay_header_mm),
              "--footer-mm", str(args.overlay_footer_mm),
              "--out", pdf + ".merged.pdf"]
-    # Bands use an arbitrary page size and must not share the warm worker's page
-    # geometry; render them in a dedicated process.
-    cli = os.path.join(root, "api", "webprint_render.py")
+    # Bands carry their own @page size in CSS; the warm session re-applies it
+    # per render, so they can share it (no dedicated process needed).
     for kind in ("header", "footer"):
         if getattr(args, "overlay_" + kind):
             html = os.path.join(band_dir, kind + ".html")
             out = os.path.join(band_dir, kind + ".pdf")
             fragment = getattr(args, "overlay_" + kind, None)
             staged = None
-            bundle_root = band_dir
             if fragment:
                 # Resolve relative assets (logos, CSS) beside the fragment.
                 bundle_root = os.path.dirname(os.path.abspath(fragment))
                 staged = os.path.join(bundle_root, f".webprint-band-{os.getpid()}-{kind}.html")
                 shutil.copyfile(html, staged)
                 html = staged
-            cmd = [sys.executable, cli, "render", html, "-o", out]
-            if fragment:
-                cmd += ["--bundle-root", bundle_root]
             try:
-                subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL)
+                session.render(html, out)
             finally:
                 if staged:
                     try:

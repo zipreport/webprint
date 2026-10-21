@@ -67,6 +67,15 @@ def main():
     c.check("bad job reported", p.returncode == 1, f"rc={p.returncode}")
     c.check("good job still produced", os.path.exists(oe))
 
+    # Overlay bands render in the warm session (no dedicated process) and merge.
+    hdr = os.path.join(work, "hdr.html")
+    with open(hdr, "w") as f:
+        f.write("<style>body{margin:0;font-family:sans-serif}</style><p>HDRBAND</p>")
+    oh = os.path.join(work, "overlay.pdf")
+    p = _run([{"input": a, "output": oh}], "--overlay-header", hdr)
+    c.check("worker overlay band renders in-session",
+            p.returncode == 0 and "HDRBAND" in pdf_text(oh), p.stderr[-120:])
+
     return c.done()
 
 
