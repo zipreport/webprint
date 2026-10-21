@@ -128,6 +128,26 @@ def main():
     c.check("break-inside:avoid keeps all column content",
             markers(cards_out) == list(range(10)), str(markers(cards_out)))
 
+    def col_doc(extra):
+        paras = "".join(f"<p>P{i} " + ("alpha beta gamma delta " * 12) + "</p>"
+                        for i in range(12))
+        return ('<style>@page{size:A5;margin:15mm}'
+                f'body{{column-count:2;column-fill:auto;font-family:sans-serif;{extra}}}'
+                f'</style><body>{paras}</body>')
+
+    fixed = write(os.path.join(work, "fixedheight.html"), col_doc("height:120mm;"))
+    fixed_out = os.path.join(work, "fixedheight.pdf")
+    WebKitEngine().render(fixed, fixed_out)
+    c.check("fixed-height multicol fragments across pages",
+            markers(fixed_out) == list(range(12)) and len(pdf_page_texts(fixed_out)) >= 2,
+            str(markers(fixed_out)))
+
+    hidden = write(os.path.join(work, "hidden.html"), col_doc("height:120mm;overflow:hidden;"))
+    hidden_out = os.path.join(work, "hidden.pdf")
+    WebKitEngine().render(hidden, hidden_out)
+    c.check("author clipping (overflow:hidden) is preserved",
+            markers(hidden_out) != list(range(12)), str(markers(hidden_out)))
+
     return c.done()
 
 

@@ -161,10 +161,11 @@ releases with bounded effort, and upstream what is generally useful.
   `column-fill: auto` tiling is delegated to WebKit's print pagination. Making
   these layout-correct needs work in `PrintContext`/the GTK print operation
   (see the vertical-text FIXME in `spoolRect`).
-- **Fixed-height multi-column fragmentation.** A multicol box with an explicit
-  `height` and `column-fill:auto` clips content that does not fit the fixed
-  height instead of fragmenting across pages (WebKit fragmentation limitation).
-  Unconstrained multicol, nested columns, and `break-inside:avoid` work.
+- **Fixed-height multi-column fragmentation.** The native engine strips a fixed
+  `height`/`max-height` from multicol rules with visible overflow (inline
+  `<style>` and linked CSS) so the box fragments across pages like paged media
+  requires. Explicit clipping (`overflow: hidden/clip/scroll/auto`) is
+  preserved, and inline `style=` attributes are not rewritten.
 - **Full-suite CI on forks (F-03).** The self-hosted `build-test` job runs on
   pushes, manual runs, same-repository PRs, and fork PRs labelled
   `run-full-suite` (untrusted code is not run automatically on the runner).

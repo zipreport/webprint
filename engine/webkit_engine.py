@@ -114,6 +114,110 @@ def _load_page_css(html_path):
     return __import__("re").sub(r"/\*.*?\*/", "", css, flags=__import__("re").S)
 
 
+def _load_print_css(html_path):
+    """CSS text only (inline <style> blocks + local linked stylesheets)."""
+    import re
+    try:
+        html = open(html_path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return ""
+    parts = re.findall(r"<style\b[^>]*>(.*?)</style\s*>", html, re.I | re.S)
+    base = os.path.dirname(os.path.abspath(html_path))
+    root = os.path.realpath(base)
+    for m in re.finditer(r"<link\b[^>]*>", html, re.I):
+        tag = m.group(0)
+        if "stylesheet" not in tag.lower():
+            continue
+        href = re.search(r"""href\s*=\s*["']([^"']+)["']""", tag, re.I)
+        if not href:
+            continue
+        ref = href.group(1).split("?")[0].split("#")[0]
+        if ref.startswith(("http:", "https:", "//", "data:")) or os.path.isabs(ref):
+            continue
+        path = os.path.realpath(os.path.join(base, ref))
+        if path != root and not path.startswith(root + os.sep):
+            continue
+        try:
+            if os.path.getsize(path) > 64 * 1024 * 1024:
+                continue
+            with open(path, encoding="utf-8", errors="replace") as f:
+                parts.append(f.read())
+        except OSError:
+            pass
+    return re.sub(r"/\*.*?\*/", "", "\n".join(parts), flags=re.S)
+
+
+def _top_level_blocks(css):
+    """Yield (prelude, body) for top-level {}, skipping at-rule blocks."""
+    blocks = []
+    i = 0
+    start = 0
+    n = len(css)
+    while i < n:
+        c = css[i]
+        if c == "{":
+            prelude = css[start:i].strip()
+            depth = 0
+            j = i
+            while j < n:
+                if css[j] == "{":
+                    depth += 1
+                elif css[j] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            if j >= n:
+                break
+            blocks.append((prelude, css[i + 1:j]))
+            i = j + 1
+            start = i
+            continue
+        if c == ";" and css[start:i].strip().startswith("@"):
+            start = i + 1
+        i += 1
+    return blocks
+
+
+def _declarations(body):
+    decls = {}
+    for part in body.split(";"):
+        if ":" not in part:
+            continue
+        name, value = part.split(":", 1)
+        decls[name.strip().lower()] = value.strip()
+    return decls
+
+
+def _multicol_height_overrides(css):
+    """In paged media a multi-column box should fragment when its content does
+    not fit. WebKit clips fixed-height multicol overflow instead, so neutralise
+    `height`/`max-height` for such boxes (unless the author clips explicitly).
+    """
+    overrides = []
+    for prelude, body in _top_level_blocks(css):
+        if not prelude or prelude.startswith("@") or "{" in body:
+            continue
+        decls = _declarations(body)
+        count = decls.get("column-count", "").lower()
+        width = decls.get("column-width", "").lower()
+        columns = decls.get("columns", "").lower()
+        multicol = (count.isdigit() and int(count) > 1) or (
+            width not in ("", "auto", "none")) or (
+            columns not in ("", "auto", "none"))
+        if not multicol:
+            continue
+        if not any(k in decls for k in ("height", "max-height")):
+            continue
+        overflow = " ".join(decls.get(k, "") for k in
+                            ("overflow", "overflow-x", "overflow-y")).lower()
+        if any(v in overflow for v in ("hidden", "clip", "scroll", "auto")):
+            continue
+        overrides.append(
+            f"{prelude}{{height:auto !important;max-height:none !important}}")
+    return "".join(overrides)
+
+
 def _body_page_name(css):
     """The `page: <name>` value on html/body, if any (named page applies to the
     whole document)."""
@@ -517,6 +621,13 @@ class WebKitSession:
         if base_uri and self.paged:
             raise RenderError("--paged is not supported with base_uri")
         deadline = time.monotonic() + timeout
+        # Paged.js handles fragmentation itself; only normalise the native path.
+        multicol_style = ""
+        if not self.paged:
+            css = _load_print_css(html_path)
+            if css:
+                multicol_style = _multicol_height_overrides(css)
+        self._extra_style = multicol_style
         if not base_uri:
             try:
                 try:
@@ -552,15 +663,18 @@ class WebKitSession:
                     raise RenderError("could not resolve target-counter (page map unavailable)")
                 overrides = target_counter.build_overrides(html_text, page_map, pseudo)
                 if overrides:
-                    self._extra_style = overrides
+                    self._extra_style = multicol_style + overrides
                     try:
                         return self._render_once(html_path, out_pdf, base_uri,
                                                  page_size, margin_mm,
                                                  max(1, int(deadline - time.monotonic())), dpi)
                     finally:
                         self._extra_style = ""
-        return self._render_once(html_path, out_pdf, base_uri, page_size,
-                                 margin_mm, max(1, int(deadline - time.monotonic())), dpi)
+        try:
+            return self._render_once(html_path, out_pdf, base_uri, page_size,
+                                     margin_mm, max(1, int(deadline - time.monotonic())), dpi)
+        finally:
+            self._extra_style = ""
 
     def _render_once(self, html_path, out_pdf, base_uri=None, page_size=None,
                      margin_mm=None, timeout=60, dpi=None):
