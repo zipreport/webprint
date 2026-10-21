@@ -549,6 +549,23 @@ def main():
                 break
     c.check("element() paints nested box borders", blue, f"ppm={bppm[:1]} blue={blue}")
 
+    # Positioned text: a <br> inside a running element keeps its line break.
+    lb = write(os.path.join(work, "linebreak.html"),
+               '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+               '.r{position:running(hdr);font-family:sans-serif}'
+               'body{font-family:sans-serif}</style>'
+               '<body><div class="r">LINE1<br>LINE2</div><p>Body</p></body>')
+    o24 = os.path.join(work, "linebreak.pdf")
+    WebKitEngine().render(lb, o24)
+    xml = subprocess.run(["pdftotext", "-bbox", o24, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    ys = {}
+    for m in re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>(LINE[12])</word>', xml):
+        ys[m.group(2)] = float(m.group(1))
+    c.check("element() keeps line-break positioning",
+            "LINE1" in ys and "LINE2" in ys and abs(ys["LINE1"] - ys["LINE2"]) > 2.0,
+            str(ys))
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,

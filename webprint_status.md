@@ -146,9 +146,9 @@ releases with bounded effort, and upstream what is generally useful.
 ## 5. Remaining work
 
 - **`content: element()` box transplant** — inline styling (bold/italic/colour/
-  size), inline images, and the running element's background/border boxes
-  (including nested blocks) are painted. Text is still laid out as a flow of
-  runs rather than absolutely positioned per nested block; gradients/background
+  size), inline images, background/border boxes (including nested blocks), and
+  exact line positions are painted when the running element fits the box;
+  wider elements fall back to flow wrapping (with `<br>`). Gradients/background
   images/transforms are not transplanted.
 - **Warm workers** re-apply per-render page sizes and render overlay bands
   in-session (no dedicated process).
