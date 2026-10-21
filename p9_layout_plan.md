@@ -111,6 +111,10 @@ modules.
   (left for vertical-rl, right for vertical-lr), rotated with the inline axis;
   the call marker rotates too. Footnotes live in the margin, so the horizontal
   reflow reservation is unchanged.
-- Milestone 4: basic `column-count`/`column-fill:auto` tiling is verified
-  (both columns per page, continuation across pages); fixed-height/nested
-  column cases are still untested.
+- Milestone 4 done: basic `column-count`/`column-fill:auto` tiling, nested
+  columns, and `break-inside:avoid` are verified. Triage found one WebKit
+  fragmentation limitation: a multicol box with an explicit `height` and
+  `column-fill:auto` clips overflow instead of fragmenting across pages
+  (e.g. `body{height:120mm}` renders only the first columns). Fixing that
+  requires WebKit fragmentainers, not a `PrintContext` change; documented as a
+  known limitation.

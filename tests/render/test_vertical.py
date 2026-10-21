@@ -101,6 +101,33 @@ def main():
             len(pages) >= 2 and left > 20 and right > 20,
             f"{len(pages)}p {left}/{right}")
 
+    def markers(pdf):
+        text = " ".join(pdf_page_texts(pdf))
+        return sorted({int(m.group(1)) for m in re.finditer(r'P(\d+)', text)})
+
+    nested_body = "".join(f"<p>P{i} alpha beta gamma</p>" for i in range(8))
+    nested = write(os.path.join(work, "nested.html"),
+                   '<style>@page{size:A5;margin:15mm}'
+                   '.o{column-count:2;column-fill:auto}.i{column-count:2}'
+                   'body{font-family:sans-serif}</style>'
+                   f'<body><div class="o"><div class="i">{nested_body}</div></div></body>')
+    nested_out = os.path.join(work, "nested.pdf")
+    WebKitEngine().render(nested, nested_out)
+    c.check("nested multi-column renders all content",
+            markers(nested_out) == list(range(8)),
+            str(markers(nested_out)))
+
+    cards = write(os.path.join(work, "cards.html"),
+                  '<style>@page{size:A5;margin:15mm}'
+                  'body{column-count:2;column-fill:auto;font-family:sans-serif}'
+                  '.c{break-inside:avoid;height:55mm;background:#eee}</style>'
+                  '<body>' + "".join(f'<div class="c">P{i} CARD</div>' for i in range(10))
+                  + '</body>')
+    cards_out = os.path.join(work, "cards.pdf")
+    WebKitEngine().render(cards, cards_out)
+    c.check("break-inside:avoid keeps all column content",
+            markers(cards_out) == list(range(10)), str(markers(cards_out)))
+
     return c.done()
 
 
