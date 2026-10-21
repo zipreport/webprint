@@ -491,6 +491,64 @@ def main():
             "BGHDR" in " ".join(pdf_page_texts(o21)) and yellow,
             f"ppm={ppm_files[:1]} yellow={yellow}")
 
+    # Nested block backgrounds inside a running element are painted too.
+    nested_bg = write(os.path.join(work, "nestedbg.html"),
+                      '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                      '.r{position:running(hdr);background:#ffcc00;font-family:sans-serif}'
+                      '.inner{background:#00ccff;width:40px;height:12px}'
+                      'body{font-family:sans-serif}</style>'
+                      '<body><div class="r">NESTHDR<div class="inner"></div></div><p>Body</p></body>')
+    o22 = os.path.join(work, "nestedbg.pdf")
+    WebKitEngine().render(nested_bg, o22)
+    subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                    o22, os.path.join(work, "nbg")], check=False, timeout=30)
+    nppm = [f for f in os.listdir(work) if f.startswith("nbg") and f.endswith(".ppm")]
+    cyan = False
+    if nppm:
+        with open(os.path.join(work, nppm[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        for y in range(0, max(1, height // 4)):
+            for x in range(0, width):
+                i = (y * width + x) * 3
+                if pixels[i] < 100 and pixels[i + 1] > 150 and pixels[i + 2] > 150:
+                    cyan = True
+                    break
+            if cyan:
+                break
+    c.check("element() paints nested block backgrounds", cyan, f"ppm={nppm[:1]} cyan={cyan}")
+
+    # Borders on nested boxes are painted in the element() margin box.
+    bordered = write(os.path.join(work, "bordered.html"),
+                     '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                     '.r{position:running(hdr);font-family:sans-serif}'
+                     '.inner{border:2px solid #0000ff;width:40px;height:12px}'
+                     'body{font-family:sans-serif}</style>'
+                     '<body><div class="r">BORDHDR<div class="inner"></div></div><p>Body</p></body>')
+    o23 = os.path.join(work, "bordered.pdf")
+    WebKitEngine().render(bordered, o23)
+    subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                    o23, os.path.join(work, "bd")], check=False, timeout=30)
+    bppm = [f for f in os.listdir(work) if f.startswith("bd") and f.endswith(".ppm")]
+    blue = False
+    if bppm:
+        with open(os.path.join(work, bppm[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        for y in range(0, max(1, height // 4)):
+            for x in range(0, width):
+                i = (y * width + x) * 3
+                if pixels[i] < 100 and pixels[i + 1] < 100 and pixels[i + 2] > 180:
+                    blue = True
+                    break
+            if blue:
+                break
+    c.check("element() paints nested box borders", blue, f"ppm={bppm[:1]} blue={blue}")
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,

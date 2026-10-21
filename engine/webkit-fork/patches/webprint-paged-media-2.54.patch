@@ -1454,7 +1454,7 @@ index 2efc075..acc495a 100644
              case CSSSelector::PseudoElement::Part:
              case CSSSelector::PseudoElement::Slotted:
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e1..c4bbb5b 100644
+index bb751e1..2a88eeb 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,15 +27,41 @@
@@ -1578,7 +1578,7 @@ index bb751e1..c4bbb5b 100644
      if (!frame())
          return;
  
-@@ -279,6 +372,940 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +372,984 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2260,11 +2260,52 @@ index bb751e1..c4bbb5b 100644
 +                                if (auto* renderBox = dynamicDowncast<RenderBox>(*renderElement)) {
 +                                    Style::ColorResolver colorResolver { style };
 +                                    auto background = colorResolver.colorResolvingCurrentColor(style.backgroundColor());
-+                                    if (background.isValid() && background.isVisible()) {
++                                    runningStyle.backgroundWidth = renderBox->borderBoxWidth().toFloat();
++                                    runningStyle.backgroundHeight = renderBox->borderBoxHeight().toFloat();
++                                    if (background.isValid() && background.isVisible())
 +                                        runningStyle.background = background;
-+                                        runningStyle.backgroundWidth = renderBox->borderBoxWidth().toFloat();
-+                                        runningStyle.backgroundHeight = renderBox->borderBoxHeight().toFloat();
-+                                    }
++                                    // Nested blocks keep their background boxes so a
++                                    // card-like running element looks like itself.
++                                    auto rootRect = renderBox->absoluteBoundingBoxRect();
++                                    std::function<void(RenderObject&)> collectBoxes = [&](RenderObject& object) {
++                                        if (auto* box = dynamicDowncast<RenderBox>(object)) {
++                                            Style::ColorResolver nestedResolver { box->style() };
++                                            auto nestedBackground = nestedResolver.colorResolvingCurrentColor(box->style().backgroundColor());
++                                            auto rect = box->absoluteBoundingBoxRect();
++                                            RunningBox nested;
++                                            nested.x = static_cast<float>(rect.x() - rootRect.x());
++                                            nested.y = static_cast<float>(rect.y() - rootRect.y());
++                                            nested.width = static_cast<float>(rect.width());
++                                            nested.height = static_cast<float>(rect.height());
++                                            if (nestedBackground.isValid() && nestedBackground.isVisible())
++                                                nested.background = nestedBackground;
++                                            auto& nestedStyle = box->style();
++                                            if (nestedStyle.borderTopStyle() != BorderStyle::None && box->borderTop() > 0) {
++                                                nested.borderTop = box->borderTop().toFloat();
++                                                nested.borderTopColor = nestedStyle.borderTopColorResolvingCurrentColor();
++                                            }
++                                            if (nestedStyle.borderRightStyle() != BorderStyle::None && box->borderRight() > 0) {
++                                                nested.borderRight = box->borderRight().toFloat();
++                                                nested.borderRightColor = nestedStyle.borderRightColorResolvingCurrentColor();
++                                            }
++                                            if (nestedStyle.borderBottomStyle() != BorderStyle::None && box->borderBottom() > 0) {
++                                                nested.borderBottom = box->borderBottom().toFloat();
++                                                nested.borderBottomColor = nestedStyle.borderBottomColorResolvingCurrentColor();
++                                            }
++                                            if (nestedStyle.borderLeftStyle() != BorderStyle::None && box->borderLeft() > 0) {
++                                                nested.borderLeft = box->borderLeft().toFloat();
++                                                nested.borderLeftColor = nestedStyle.borderLeftColorResolvingCurrentColor();
++                                            }
++                                            bool hasBox = nested.background.isValid()
++                                                || nested.borderTop > 0 || nested.borderRight > 0
++                                                || nested.borderBottom > 0 || nested.borderLeft > 0;
++                                            if (hasBox && nested.width > 0 && nested.height > 0)
++                                                runningStyle.nestedBoxes.append(WTF::move(nested));
++                                        }
++                                        for (auto* child = object.firstChildSlow(); child; child = child->nextSibling())
++                                            collectBoxes(*child);
++                                    };
++                                    collectBoxes(*renderBox);
 +                                }
 +                                m_runningStringStyles.set(entry.name, WTF::move(runningStyle));
 +                            }
@@ -2459,10 +2500,12 @@ index bb751e1..c4bbb5b 100644
 +                                box.fontWeight = runningStyle.fontWeight;
 +                            if (!isSpecified(CSSPropertyColor) && runningStyle.color.isValid())
 +                                box.color = runningStyle.color;
-+                            if (!isSpecified(CSSPropertyBackgroundColor) && runningStyle.background.isValid()) {
-+                                box.background = runningStyle.background;
++                            if (!isSpecified(CSSPropertyBackgroundColor)) {
++                                if (runningStyle.background.isValid())
++                                    box.background = runningStyle.background;
 +                                box.backgroundWidth = runningStyle.backgroundWidth;
 +                                box.backgroundHeight = runningStyle.backgroundHeight;
++                                box.nestedBoxes = runningStyle.nestedBoxes;
 +                            }
 +                        }
 +                        if (auto runsIt = m_runningStringRuns.find(AtomString { runningName }); runsIt != m_runningStringRuns.end())
@@ -2479,6 +2522,7 @@ index bb751e1..c4bbb5b 100644
 +                        previous.background = box.background;
 +                        previous.backgroundWidth = box.backgroundWidth;
 +                        previous.backgroundHeight = box.backgroundHeight;
++                        previous.nestedBoxes = box.nestedBoxes;
 +                    }
 +                    if (isSpecified(CSSPropertyFontSize))
 +                        previous.fontSize = box.fontSize;
@@ -2520,7 +2564,7 @@ index bb751e1..c4bbb5b 100644
  {
      if (!frame())
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509..577c76f 100644
+index b51c509..6716492 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,16 @@
@@ -2540,7 +2584,7 @@ index b51c509..577c76f 100644
  #include <wtf/text/WTFString.h>
  
  namespace WebCore {
-@@ -76,6 +81,69 @@ public:
+@@ -76,6 +81,86 @@ public:
  
      WEBCORE_EXPORT void spoolRect(GraphicsContext& ctx, const IntRect&);
  
@@ -2555,6 +2599,22 @@ index b51c509..577c76f 100644
 +        String family;
 +        String fontStyle;
 +        Color color;
++    };
++
++    struct RunningBox {
++        float x { 0 };
++        float y { 0 };
++        float width { 0 };
++        float height { 0 };
++        Color background;
++        float borderTop { 0 };
++        float borderRight { 0 };
++        float borderBottom { 0 };
++        float borderLeft { 0 };
++        Color borderTopColor;
++        Color borderRightColor;
++        Color borderBottomColor;
++        Color borderLeftColor;
 +    };
 +
 +    // WebPrint: CSS Paged Media margin boxes (@page { @top-left { .. } }) that
@@ -2582,6 +2642,7 @@ index b51c509..577c76f 100644
 +        Color background;
 +        float backgroundWidth { 0 };
 +        float backgroundHeight { 0 };
++        Vector<RunningBox> nestedBoxes;
 +    };
 +    WEBCORE_EXPORT Vector<MarginBox> marginBoxesForPage(int pageIndex, size_t totalPages) const;
 +    WEBCORE_EXPORT WritingMode pageWritingMode() const;
@@ -2610,7 +2671,7 @@ index b51c509..577c76f 100644
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +183,36 @@ private:
+@@ -115,6 +200,37 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -2628,6 +2689,7 @@ index b51c509..577c76f 100644
 +        Color background;
 +        float backgroundWidth { 0 };
 +        float backgroundHeight { 0 };
++        Vector<RunningBox> nestedBoxes;
 +    };
 +    mutable HashMap<AtomString, RunningStyle> m_runningStringStyles;
 +    mutable HashMap<AtomString, Vector<RunningTextRun>> m_runningStringRuns;
@@ -3414,7 +3476,7 @@ index c4f5626..9ee12cb 100644
  #undef TYPE
  #undef FOR_EACH
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf..0f3df01 100644
+index abf5caf..48940e6 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -30,12 +30,22 @@
@@ -3440,7 +3502,7 @@ index abf5caf..0f3df01 100644
  #include <WebCore/LocalFrameInlines.h>
  #include <WebCore/NotImplemented.h>
  #include <WebCore/PrintContext.h>
-@@ -538,9 +548,414 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+@@ -538,9 +548,432 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
  
      prepareContextToDraw();
  
@@ -3677,14 +3739,32 @@ index abf5caf..0f3df01 100644
 +                    graphicsContext.translate(x, y);
 +                    if (radians)
 +                        graphicsContext.rotate(radians);
-+                    if (box.background.isValid() && box.background.isVisible()
-+                        && box.backgroundWidth > 0 && box.backgroundHeight > 0) {
-+                        float backgroundWidth = box.backgroundWidth * static_cast<float>(m_xDPI) / 96.0f;
-+                        float backgroundHeight = box.backgroundHeight * static_cast<float>(m_yDPI) / 96.0f;
-+                        float backgroundLeft = anchor == Anchor::Center ? -backgroundWidth / 2.0f
-+                            : (anchor == Anchor::Right ? -backgroundWidth : 0.0f);
-+                        graphicsContext.fillRect(FloatRect(backgroundLeft, -backgroundHeight / 2.0f,
-+                            backgroundWidth, backgroundHeight), box.background);
++                    float scaleX = static_cast<float>(m_xDPI) / 96.0f;
++                    float scaleY = static_cast<float>(m_yDPI) / 96.0f;
++                    float rootWidth = box.backgroundWidth * scaleX;
++                    float rootHeight = box.backgroundHeight * scaleY;
++                    float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
++                        : (anchor == Anchor::Right ? -rootWidth : 0.0f);
++                    float rootTop = -rootHeight / 2.0f;
++                    for (auto& nested : box.nestedBoxes) {
++                        float boxLeft = rootLeft + nested.x * scaleX;
++                        float boxTop = rootTop + nested.y * scaleY;
++                        float boxWidth = nested.width * scaleX;
++                        float boxHeight = nested.height * scaleY;
++                        if (nested.background.isValid() && nested.background.isVisible())
++                            graphicsContext.fillRect(FloatRect(boxLeft, boxTop, boxWidth, boxHeight), nested.background);
++                        auto fillBorder = [&](float bx, float by, float bw, float bh, const Color& color) {
++                            if (color.isValid() && bw > 0 && bh > 0)
++                                graphicsContext.fillRect(FloatRect(bx, by, bw, bh), color);
++                        };
++                        float top = nested.borderTop * scaleY;
++                        float bottom = nested.borderBottom * scaleY;
++                        float leftBorder = nested.borderLeft * scaleX;
++                        float rightBorder = nested.borderRight * scaleX;
++                        fillBorder(boxLeft, boxTop, boxWidth, top, nested.borderTopColor);
++                        fillBorder(boxLeft, boxTop + boxHeight - bottom, boxWidth, bottom, nested.borderBottomColor);
++                        fillBorder(boxLeft, boxTop, leftBorder, boxHeight, nested.borderLeftColor);
++                        fillBorder(boxLeft + boxWidth - rightBorder, boxTop, rightBorder, boxHeight, nested.borderRightColor);
 +                    }
 +                    float yCursor = startBaseline;
 +                    for (auto& line : lines) {
