@@ -101,6 +101,20 @@ def main():
             len(pages) >= 2 and left > 20 and right > 20,
             f"{len(pages)}p {left}/{right}")
 
+    vwords = " ".join(f"B{i}" for i in range(1, 21))
+    vwrap = write(os.path.join(work, "vwrap.html"),
+                  f'<style>@page{{size:A5;margin:15mm;@top-left{{content:"{vwords}";font-size:8pt}}}}'
+                  'body{writing-mode:vertical-rl;font-family:sans-serif}</style>'
+                  '<body><p>x</p></body>')
+    vwrap_out = os.path.join(work, "vwrap.pdf")
+    WebKitEngine().render(vwrap, vwrap_out)
+    glyphs = [(float(m.group(1)), float(m.group(2)))
+              for m in WORD_RE.finditer(_first_page_xml(vwrap_out))]
+    top = [x for x, y in glyphs if y < 60.0]
+    span = (max(top) - min(top)) if top else 0.0
+    c.check("long vertical margin box wraps into columns", span > 15.0,
+            f"span={span:.1f}pt")
+
     def markers(pdf):
         text = " ".join(pdf_page_texts(pdf))
         return sorted({int(m.group(1)) for m in re.finditer(r'P(\d+)', text)})

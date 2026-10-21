@@ -391,6 +391,17 @@ def main():
             and "REPORT7" in pdf_page_texts(o17)[0],
             f"{nw:.0f}x{nh:.0f}mm")
 
+    # Long margin content wraps instead of being clipped at the band edge.
+    words = " ".join(f"AA{i}" for i in range(1, 21))
+    wrap = write(os.path.join(work, "wrap.html"),
+                 f'<style>@page{{size:A5;margin:15mm;@top-left{{content:"{words}";font-size:8pt}}}}'
+                 'body{font-family:sans-serif}</style><body><p>x</p></body>')
+    o19 = os.path.join(work, "wrap.pdf")
+    WebKitEngine().render(wrap, o19)
+    wt = re.sub(r"\s+", " ", pdf_page_texts(o19)[0])
+    c.check("long margin box wraps instead of clipping",
+            all(f"AA{i}" in wt for i in range(1, 21)), wt[:80])
+
     # element() fidelity: block boundaries are kept and the running element's
     # text style is adopted (unless the margin rule overrides it).
     elem = write(os.path.join(work, "element.html"),
