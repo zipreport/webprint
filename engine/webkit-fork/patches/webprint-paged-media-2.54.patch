@@ -1454,10 +1454,10 @@ index 2efc075..acc495a 100644
              case CSSSelector::PseudoElement::Part:
              case CSSSelector::PseudoElement::Slotted:
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e1..3641897 100644
+index bb751e1..a33ae66 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -27,13 +27,36 @@
+@@ -27,13 +27,37 @@
  #include "ContainerNodeInlines.h"
  #include "DocumentView.h"
  #include "ElementTraversal.h"
@@ -1476,6 +1476,7 @@ index bb751e1..3641897 100644
 +#include "CSSPropertyNames.h"
  #include "Logging.h"
 +#include "Node.h"
++#include "Text.h"
  #include "NodeDocument.h"
 +#include "PageRuleCollector.h"
 +#include "PseudoElementIdentifier.h"
@@ -1494,7 +1495,7 @@ index bb751e1..3641897 100644
  #include "RenderView.h"
  #include "Settings.h"
  #include "StyleComputedStyle+GettersInlines.h"
-@@ -212,11 +235,78 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
+@@ -212,11 +236,78 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          }
      }
  
@@ -1573,7 +1574,7 @@ index bb751e1..3641897 100644
      if (!frame())
          return;
  
-@@ -279,6 +369,804 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +370,860 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -1993,6 +1994,26 @@ index bb751e1..3641897 100644
 +    return false;
 +}
 +
++static String elementTextForStringSet(Element& element)
++{
++    // textContent() joins block children without separators and innerText()
++    // is empty for hidden/out-of-flow running boxes; walk the DOM instead.
++    StringBuilder out;
++    std::function<void(const Node&)> visit = [&](const Node& node) {
++        if (auto* text = dynamicDowncast<Text>(node)) {
++            out.append(text->data());
++            return;
++        }
++        for (auto* child = node.firstChild(); child; child = child->nextSibling()) {
++            visit(*child);
++            if (child->isElementNode())
++                out.append(' ');
++        }
++    };
++    visit(element);
++    return out.toString().simplifyWhiteSpace(deprecatedIsSpaceOrNewline);
++}
++
 +void PrintContext::collectFootnoteCalls() const
 +{
 +    m_footnoteCallsComputed = true;
@@ -2155,11 +2176,24 @@ index bb751e1..3641897 100644
 +                            String value = entry.literal;
 +                            if (entry.usesContent) {
 +                                if (!contentResolved) {
++                                    // innerText preserves block boundaries; the
++                                    // margin painter is single-line, so collapse
++                                    // the whitespace.
 +                                    if (auto* element = renderElement->element())
-+                                        content = element->textContent();
++                                        content = elementTextForStringSet(*element);
 +                                    contentResolved = true;
 +                                }
 +                                value = content;
++                            }
++                            if (!m_runningStringStyles.contains(entry.name)) {
++                                RunningStyle runningStyle;
++                                runningStyle.fontSize = style.fontCascade().size();
++                                runningStyle.fontWeight = static_cast<float>(style.fontDescription().weight());
++                                runningStyle.family = style.fontDescription().firstFamily().name;
++                                if (auto slope = style.fontDescription().fontStyleSlope(); slope && *slope)
++                                    runningStyle.fontStyle = "italic"_s;
++                                runningStyle.color = style.color();
++                                m_runningStringStyles.set(entry.name, WTF::move(runningStyle));
 +                            }
 +                            m_runningStringEntries.append({ entry.name, renderElement->absoluteBoundingBoxRect().y(), value });
 +                        }
@@ -2309,8 +2343,8 @@ index bb751e1..3641897 100644
 +
 +                MarginBox box;
 +                box.name = name;
-+                box.text = marginContentText(*margin, pageIndex, totalPages, firstValues, startValues, lastValues,
-+                    resolveMarginVariables(margin->properties().getPropertyValue(CSSPropertyContent), context));
++                auto rawContent = resolveMarginVariables(margin->properties().getPropertyValue(CSSPropertyContent), context);
++                box.text = marginContentText(*margin, pageIndex, totalPages, firstValues, startValues, lastValues, rawContent);
 +                float fontSize = marginFontSize(propertyValue(CSSPropertyFontSize), rootFontSize, rootFontSize, pageWidth, pageHeight);
 +                if (!fontSize)
 +                    fontSize = rootFontSize;
@@ -2333,6 +2367,29 @@ index bb751e1..3641897 100644
 +                    box.fontWeight = 0;
 +                else if (!fontWeightValue.isEmpty())
 +                    box.fontWeight = fontWeightValue.toFloat();
++
++                // `content: element(name)` adopts the running element's text
++                // style unless the margin rule overrides it.
++                if (rawContent.contains("element("_s)) {
++                    auto open = rawContent.find("element("_s);
++                    auto close = rawContent.find(')', open);
++                    if (open != notFound && close != notFound) {
++                        auto runningName = rawContent.substring(open + 8, close - open - 8).simplifyWhiteSpace(deprecatedIsSpaceOrNewline);
++                        if (auto it = m_runningStringStyles.find(AtomString { runningName }); it != m_runningStringStyles.end()) {
++                            auto& runningStyle = it->value;
++                            if (!isSpecified(CSSPropertyFontSize) && runningStyle.fontSize > 0)
++                                box.fontSize = runningStyle.fontSize;
++                            if (!isSpecified(CSSPropertyFontFamily) && !runningStyle.family.isEmpty())
++                                box.fontFamily = runningStyle.family;
++                            if (!isSpecified(CSSPropertyFontStyle) && !runningStyle.fontStyle.isEmpty())
++                                box.fontStyle = runningStyle.fontStyle;
++                            if (!isSpecified(CSSPropertyFontWeight) && runningStyle.fontWeight > 0)
++                                box.fontWeight = runningStyle.fontWeight;
++                            if (!isSpecified(CSSPropertyColor) && runningStyle.color.isValid())
++                                box.color = runningStyle.color;
++                        }
++                    }
++                }
 +                if (auto it = boxIndexByName.find(name); it != boxIndexByName.end()) {
 +                    // Cascade per property: a higher-priority rule only
 +                    // overrides the properties it actually declares.
@@ -2379,7 +2436,7 @@ index bb751e1..3641897 100644
  {
      if (!frame())
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509..53ae789 100644
+index b51c509..0cdff3e 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,15 @@
@@ -2449,7 +2506,7 @@ index b51c509..53ae789 100644
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +163,24 @@ private:
+@@ -115,6 +163,32 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -2458,6 +2515,14 @@ index b51c509..53ae789 100644
 +    // instead of re-walking the render tree for every page.
 +    mutable bool m_runningStringsComputed { false };
 +    mutable Vector<std::tuple<AtomString, int, String>> m_runningStringEntries;
++    struct RunningStyle {
++        float fontSize { 0 };
++        float fontWeight { 0 };
++        String family;
++        String fontStyle;
++        Color color;
++    };
++    mutable HashMap<AtomString, RunningStyle> m_runningStringStyles;
 +    // WebPrint: per-page blankness (for `@page :blank`), computed once.
 +    mutable bool m_pageBlankComputed { false };
 +    mutable Vector<bool> m_pageBlank;

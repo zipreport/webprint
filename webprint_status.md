@@ -145,27 +145,23 @@ releases with bounded effort, and upstream what is generally useful.
 
 ## 5. Remaining work
 
-- **`position: running()` / `element()`** — renderer transplant (research tier).
-- **Footnotes** / `float: footnote`, **cross-references** (`target-counter`),
-  `:blank` (needs a post-layout pass).
-- **Engine limitation to fix (promote from workaround):** WebKitGTK does not
-  re-apply an **arbitrary-length** page size through the print layout on
-  warm process/view reuse (named sizes do). Bands currently render in a dedicated
-  process; fix at the engine level so warm workers can vary custom sizes.
+- **`content: element()` inline fidelity** — running elements keep block text
+  spacing and adopt the element's font/color; inline markup/box transplant is
+  still a research-tier improvement.
+- **Warm workers** re-apply per-render page sizes and render overlay bands
+  in-session (no dedicated process).
 - **CI + rebase automation**, WPT/upstream proposals, licensing sign-off.
 
 ### Known limitations (deferred)
 
-- **Vertical writing and tiled columns (P9).** Documents paginate, but page
-  margin boxes are positioned/oriented for horizontal writing, and
-  `column-fill: auto` tiling is delegated to WebKit's print pagination. Making
-  these layout-correct needs work in `PrintContext`/the GTK print operation
-  (see the vertical-text FIXME in `spoolRect`).
-- **Fixed-height multi-column fragmentation.** The native engine strips a fixed
-  `height`/`max-height` from multicol rules with visible overflow (inline
-  `<style>` and linked CSS) so the box fragments across pages like paged media
-  requires. Explicit clipping (`overflow: hidden/clip/scroll/auto`) is
-  preserved, and inline `style=` attributes are not rewritten.
+- **Vertical margin boxes/footnotes** rotate with the page writing mode and sit
+  in the block-end margin; each box is still a single (rotated) line — multi-line
+  vertical margin-box layout is not implemented.
+- **Fixed-height multi-column fragmentation.** The native engine neutralises a
+  fixed `height`/`max-height` on multicol rules with visible overflow (inline
+  `<style>` and linked CSS) so the box fragments across pages. Explicit clipping
+  (`overflow: hidden/clip/scroll/auto`) is preserved; inline `style=` attributes
+  are not rewritten.
 - **Full-suite CI on forks (F-03).** The self-hosted `build-test` job runs on
   pushes, manual runs, same-repository PRs, and fork PRs labelled
   `run-full-suite` (untrusted code is not run automatically on the runner).

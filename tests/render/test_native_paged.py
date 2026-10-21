@@ -391,6 +391,29 @@ def main():
             and "REPORT7" in pdf_page_texts(o17)[0],
             f"{nw:.0f}x{nh:.0f}mm")
 
+    # element() fidelity: block boundaries are kept and the running element's
+    # text style is adopted (unless the margin rule overrides it).
+    elem = write(os.path.join(work, "element.html"),
+                 '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                 '.r{position:running(hdr);font-family:"DejaVu Sans Mono";font-weight:bold}'
+                 'body{font-family:sans-serif}</style>'
+                 '<body><div class="r"><h1>AAA</h1><p>BBB</p></div><p>Bodytext</p></body>')
+    o18 = os.path.join(work, "element.pdf")
+    WebKitEngine().render(elem, o18)
+    et = re.sub(r"\s+", " ", pdf_page_texts(o18)[0])
+    efonts = set()
+    for pg in PdfReader(o18).pages:
+        res = pg.get("/Resources")
+        if res and "/Font" in res:
+            for f in res["/Font"].values():
+                base = f.get_object().get("/BaseFont")
+                if base:
+                    efonts.add(str(base))
+    c.check("element() keeps block text spacing",
+            "AAA" in et and "BBB" in et and "AAABBB" not in et, et[:60])
+    c.check("element() adopts the running element font",
+            any("Mono" in f for f in efonts), str(sorted(efonts))[:100])
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
