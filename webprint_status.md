@@ -157,9 +157,8 @@ releases with bounded effort, and upstream what is generally useful.
 ### Known limitations (deferred)
 
 - **Vertical margin boxes/footnotes** rotate with the page writing mode, sit in
-  the block-end margin, and wrap into multiple lines/columns. Inline
-  `content: element()` markup is still flattened to styled text (no box
-  transplant).
+  the block-end margin, and wrap into multiple lines/columns. Full vertical
+  typography (`text-orientation: upright`, ruby, bidi) is not implemented.
 - **Fixed-height multi-column fragmentation.** The native engine neutralises a
   fixed `height`/`max-height` on multicol rules with visible overflow (inline
   `<style>` and linked CSS) so the box fragments across pages. Explicit clipping
