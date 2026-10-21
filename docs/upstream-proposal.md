@@ -1,0 +1,82 @@
+# Upstream proposal: native CSS Paged Media for WebKitGTK print
+
+## Motivation
+
+WebKitGTK's print path has no native support for CSS Paged Media margin boxes,
+named pages, running strings/elements, `target-counter()`, or footnotes. WebPrint
+implements these in a fork plus a server-side engine so invoices/statements can
+be printed without a JavaScript pagination polyfill. This document proposes
+upstreaming the WebKit-side delta; the engine/worker pieces are application code
+and stay out.
+
+## Delta
+
+- Base: WebKitGTK 2.54.1, 49 source files, ~3.5k lines
+  (`engine/webkit-fork/patches/webprint-paged-media-2.54.patch`, with a
+  reviewable split in `engine/webkit-fork/patches/series/`).
+- Gated at runtime by the `WebPrintPagedMedia` setting, so default WebKit
+  behaviour is unchanged when it is off.
+
+### Feature groups
+
+1. **Page/margin rules and CSSOM** — `@page` margin at-rules, typed `page` and
+   `string-set` values, `element()`/`string()` content items, `@page :nth(An+B)`
+   / `:blank`, named-page selection from html/body.
+2. **Margin box cascade and paint** — per-name cascade, sizing
+   (`width`/`min`/`max`), `text-align`/`vertical-align`, font/color, `var()`
+   and relative units, multi-line wrapping (including rotated bands).
+3. **Running content** — `position: running(name)` (out of flow) + `string-set`,
+   `string()` modes (`first`/`start`/`last`), `content: element(name)` with
+   block text and the element's font/color.
+4. **Cross-references** — `target-counter()` typed content and a per-page map
+   (`PrintContext::targetPages()`) for engine-side two-pass resolution.
+5. **Footnotes** — `float: footnote`, `::footnote-call`/`::footnote-marker`
+   computed styles and content, page-bottom (or block-end for vertical) area.
+6. **Writing modes** — vertical-writing margin-box rotation and wrapping;
+   vertical footnote band.
+7. **Print context APIs** — margin boxes, footnotes, page writing mode, page map.
+
+## Suggested upstream split
+
+1. Parser + typed CSSOM for page/margin rules (no paint).
+2. Page rule collection/cascade and named pages.
+3. `PrintContext` margin-box resolution API (no WebKit paint).
+4. GTK print operation paint (behind the setting).
+5. Running strings/elements.
+6. `target-counter()` page map.
+7. Footnotes.
+8. Writing-mode orientation/wrapping.
+
+Each step can land with tests and no behaviour change until the paint step.
+
+## Testing evidence
+
+- `tests/render/test_native_paged.py`, `test_page_sizes.py`,
+  `test_target_pages.py`, `test_footnotes.py`, `test_vertical.py`,
+  `tests/differential/test_differential.py` (native vs Paged.js).
+- The fork patch series applies cleanly to the pristine 2.54.1 tarball
+  (`engine/webkit-fork/rebase.sh`).
+- WPT candidates (not yet written):
+  `css/css-page/margin-boxes-*`, `css/css-gcpm/string-set-*`,
+  `css/css-gcpm/running-elements-*`, `css/css-content/element-*`,
+  `css/css-page/named-pages-*`, `css/css-gcpm/target-counter-*`,
+  `css/css-gcpm/footnotes-*`, `css/css-writing-modes/print-margin-boxes-*`.
+
+## Open questions for upstream
+
+- Setting name/ownership (`WebPrintPagedMedia` vs a `Settings.yaml` print
+  sub-setting).
+- Should margin-box paint live in `PrintContext` or in the platform print
+  operation? The current split (geometry in WebCore, paint in WebKit/GTK) keeps
+  platform code small.
+- Typed content model choices (`ContentNamedString`, counter handling) versus
+  reusing an existing content variant.
+- Footnote fragmentation: current reflow reserves space per page; upstream may
+  prefer fragmentainer integration.
+
+## Known gaps
+
+- `content: element()` flattens inline markup to styled text (no box transplant).
+- Tiled/fixed-height multicol is normalised in the engine, not upstream.
+- Vertical margin boxes wrap as rotated lines rather than full vertical
+  typography (`text-orientation`).
