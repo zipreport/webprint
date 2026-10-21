@@ -146,8 +146,8 @@ releases with bounded effort, and upstream what is generally useful.
 ## 5. Remaining work
 
 - **`content: element()` box transplant** — inline styling (bold/italic/colour/
-  size) and block text spacing are preserved via styled runs; images and nested
-  box layout are still flattened (research-tier).
+  size), inline images, and block text spacing are preserved via styled runs;
+  nested box layout (backgrounds/borders/block geometry) is still flattened.
 - **Warm workers** re-apply per-render page sizes and render overlay bands
   in-session (no dedicated process).
 - **CI + rebase automation**, WPT/upstream proposals, licensing sign-off.

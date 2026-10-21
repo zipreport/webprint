@@ -431,6 +431,36 @@ def main():
             and any(("Oblique" in f or "Italic" in f) for f in efonts),
             str(sorted(efonts))[:140])
 
+    # Inline images in running elements (logos in element() headers).
+    import struct
+    import zlib
+
+    def tiny_png(path, width=20, height=10):
+        raw = b"".join(b"\x00" + b"\xff\x00\x00" * width for _ in range(height))
+
+        def chunk(tag, data):
+            return (struct.pack(">I", len(data)) + tag + data
+                    + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff))
+
+        with open(path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n"
+                    + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+    tiny_png(os.path.join(work, "logo.png"))
+    img = write(os.path.join(work, "logo.html"),
+                '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                '.r{position:running(hdr);font-family:sans-serif}'
+                'body{font-family:sans-serif}</style>'
+                '<body><div class="r"><img src="logo.png"> LOGOHDR</div><p>Body</p></body>')
+    o20 = os.path.join(work, "logo.pdf")
+    WebKitEngine().render(img, o20)
+    lt = " ".join(pdf_page_texts(o20))
+    imgs = subprocess.run(["pdfimages", "-list", o20], capture_output=True,
+                          text=True, timeout=30).stdout
+    c.check("element() paints inline images",
+            "LOGOHDR" in lt and "image" in imgs, imgs[-120:])
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
