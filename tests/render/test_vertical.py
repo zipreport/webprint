@@ -115,9 +115,40 @@ def main():
     c.check("long vertical margin box wraps into columns", span > 15.0,
             f"span={span:.1f}pt")
 
+    # Vertical-writing content handles ruby and bidi text (WebKit layout).
+    rich = write(os.path.join(work, "rich.html"),
+                 '<meta charset="utf-8">'
+                 '<style>@page{size:A5;margin:15mm}body{writing-mode:vertical-rl;'
+                 'font-family:sans-serif}</style>'
+                 '<body><p>BASE<ruby>漢<rt>RUBYTXT</rt></ruby> '
+                 '<span style="text-orientation:upright">UPRIGHT</span> '
+                 'مرحبا</p></body>')
+    rich_out = os.path.join(work, "rich.pdf")
+    WebKitEngine().render(rich, rich_out)
+    rt = " ".join(pdf_page_texts(rich_out))
+    c.check("vertical content handles ruby/upright/bidi",
+            "BASE" in rt and "RUBYTXT" in rt and "漢" in rt
+            and all(ch in rt for ch in "UPRIGHT")
+            and any(0xFB50 <= ord(ch) <= 0xFEFF for ch in rt),
+            f"BASE={'BASE' in rt} RUBY={'RUBYTXT' in rt} HAN={'漢' in rt} "
+            f"UP={all(ch in rt for ch in 'UPRIGHT')} "
+            f"AR={any(0xFB50 <= ord(ch) <= 0xFEFF for ch in rt)}")
+
     def markers(pdf):
         text = " ".join(pdf_page_texts(pdf))
         return sorted({int(m.group(1)) for m in re.finditer(r'P(\d+)', text)})
+
+    # Inline style= multicol heights are normalised for print too.
+    inline_paras = "".join(f"<p>P{i} alpha beta gamma</p>" for i in range(12))
+    inline = write(os.path.join(work, "inlinecols.html"),
+                   '<style>@page{size:A5;margin:15mm}body{font-family:sans-serif}</style>'
+                   f'<body><div style="column-count:2;column-fill:auto;height:120mm">'
+                   f'{inline_paras}</div></body>')
+    inline_out = os.path.join(work, "inlinecols.pdf")
+    WebKitEngine().render(inline, inline_out)
+    c.check("inline style multicol height is normalised",
+            markers(inline_out) == list(range(12)), str(markers(inline_out)))
+
 
     nested_body = "".join(f"<p>P{i} alpha beta gamma</p>" for i in range(8))
     nested = write(os.path.join(work, "nested.html"),

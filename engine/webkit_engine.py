@@ -218,6 +218,39 @@ def _multicol_height_overrides(css):
     return "".join(overrides)
 
 
+def _strip_inline_multicol_heights(html):
+    """Remove fixed height/max-height from inline multicol styles with visible
+    overflow (same rationale as the stylesheet overrides above)."""
+    import re
+
+    def repl(match):
+        quote, css = match.group(1), match.group(2)
+        decls = _declarations(css)
+        count = decls.get("column-count", "").lower()
+        width = decls.get("column-width", "").lower()
+        columns = decls.get("columns", "").lower()
+        multicol = (count.isdigit() and int(count) > 1) or (
+            width not in ("", "auto", "none")) or (
+            columns not in ("", "auto", "none"))
+        if not multicol or not any(k in decls for k in ("height", "max-height")):
+            return match.group(0)
+        overflow = " ".join(decls.get(k, "") for k in
+                            ("overflow", "overflow-x", "overflow-y")).lower()
+        if any(v in overflow for v in ("hidden", "clip", "scroll", "auto")):
+            return match.group(0)
+        kept = []
+        for part in css.split(";"):
+            name = part.split(":", 1)[0].strip().lower()
+            if name in ("height", "max-height"):
+                continue
+            if part.strip():
+                kept.append(part.strip())
+        return f"style={quote}{'; '.join(kept)}{quote}"
+
+    return re.sub(r"style\s*=\s*([\"'])(.*?)\1", repl, html,
+                  flags=re.I | re.S)
+
+
 def _body_page_name(css):
     """The `page: <name>` value on html/body, if any (named page applies to the
     whole document)."""
@@ -533,6 +566,11 @@ class WebKitSession:
             charset = "utf-8"
             s = data.decode("utf-8", "replace")
         changed = False
+        if not self.paged:
+            normalized = _strip_inline_multicol_heights(s)
+            if normalized != s:
+                s = normalized
+                changed = True
         if self._extra_style:
             style = f"<style>{self._extra_style}</style>"
             for tag in (r"</head\s*>", r"</body\s*>"):
@@ -585,7 +623,7 @@ class WebKitSession:
         if self._main_uri_name and rel == self._main_uri_name and self._main_path:
             return self._serve_file(request, os.path.dirname(self._main_path),
                                     os.path.basename(self._main_path),
-                                    inject=self.paged or bool(self._extra_style))
+                                    inject=True)
         if self.bundle_root is None:
             self.blocked_assets += 1
             self._empty(request)
@@ -618,8 +656,6 @@ class WebKitSession:
         """Render a document. When it uses target-counter(attr(href), page), do a
         two-pass render: resolve the id -> page map, then inject per-anchor
         content overrides (WebKit cannot resolve it in layout)."""
-        if base_uri and self.paged:
-            raise RenderError("--paged is not supported with base_uri")
         deadline = time.monotonic() + timeout
         # Paged.js handles fragmentation itself; only normalise the native path.
         multicol_style = ""

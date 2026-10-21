@@ -47,6 +47,12 @@ def main():
                           text=True).stdout
     pages = [p for p in text.split("\f") if p.strip()]
 
+    # --paged works with an explicit base URI (e.g. served document URLs).
+    import pathlib
+    base_res = WebKitEngine(paged=True, base_uri=pathlib.Path(html).as_uri()).render(
+        html, os.path.join(work, "base_uri.pdf"))
+    base_ready = bool(getattr(base_res, "paged_ready", False))
+
     csp_html = os.path.join(work, "csp.html")
     with open(csp_html, "w") as f:
         f.write(DOC.replace("__BODY__", para).replace(
@@ -71,6 +77,7 @@ def main():
         "running section": "Beta" in text.split("Alpha", 1)[-1] or "Alpha" in text,
         "pdf valid": len(PdfReader(out).pages) == len(pages),
         "paged.js runs under a restrictive CSP (F25)": csp_ready,
+        "paged.js runs with an explicit base URI": base_ready,
     }
     for name, ok in checks.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
