@@ -76,8 +76,9 @@ Each step can land with tests and no behaviour change until the paint step.
 
 ## Known gaps
 
-- `content: element()` preserves inline styling and inline images (styled runs)
-  but does not transplant nested box geometry (backgrounds/borders/layout).
+- `content: element()` preserves inline styling, inline images, and the running
+  element's background box; borders and nested block geometry are not
+  transplanted.
 - Tiled/fixed-height multicol is normalised in the engine, not upstream.
 - Vertical margin boxes wrap as rotated lines rather than full vertical
   typography (`text-orientation`).

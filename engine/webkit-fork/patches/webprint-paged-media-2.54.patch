@@ -1454,10 +1454,10 @@ index 2efc075..acc495a 100644
              case CSSSelector::PseudoElement::Part:
              case CSSSelector::PseudoElement::Slotted:
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e1..0920c34 100644
+index bb751e1..c4bbb5b 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -27,13 +27,38 @@
+@@ -27,15 +27,41 @@
  #include "ContainerNodeInlines.h"
  #include "DocumentView.h"
  #include "ElementTraversal.h"
@@ -1495,8 +1495,11 @@ index bb751e1..0920c34 100644
 +#include <wtf/text/StringBuilder.h>
  #include "RenderView.h"
  #include "Settings.h"
++#include "StyleColorResolver.h"
  #include "StyleComputedStyle+GettersInlines.h"
-@@ -212,11 +237,78 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
+ #include "StyleDocumentScope.h"
+ #include "StylePrimitiveNumericTypes+Evaluation.h"
+@@ -212,11 +238,78 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          }
      }
  
@@ -1575,7 +1578,7 @@ index bb751e1..0920c34 100644
      if (!frame())
          return;
  
-@@ -279,6 +371,923 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +372,940 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2254,6 +2257,15 @@ index bb751e1..0920c34 100644
 +                                if (auto slope = style.fontDescription().fontStyleSlope(); slope && *slope)
 +                                    runningStyle.fontStyle = "italic"_s;
 +                                runningStyle.color = style.color();
++                                if (auto* renderBox = dynamicDowncast<RenderBox>(*renderElement)) {
++                                    Style::ColorResolver colorResolver { style };
++                                    auto background = colorResolver.colorResolvingCurrentColor(style.backgroundColor());
++                                    if (background.isValid() && background.isVisible()) {
++                                        runningStyle.background = background;
++                                        runningStyle.backgroundWidth = renderBox->borderBoxWidth().toFloat();
++                                        runningStyle.backgroundHeight = renderBox->borderBoxHeight().toFloat();
++                                    }
++                                }
 +                                m_runningStringStyles.set(entry.name, WTF::move(runningStyle));
 +                            }
 +                            m_runningStringEntries.append({ entry.name, renderElement->absoluteBoundingBoxRect().y(), value });
@@ -2447,6 +2459,11 @@ index bb751e1..0920c34 100644
 +                                box.fontWeight = runningStyle.fontWeight;
 +                            if (!isSpecified(CSSPropertyColor) && runningStyle.color.isValid())
 +                                box.color = runningStyle.color;
++                            if (!isSpecified(CSSPropertyBackgroundColor) && runningStyle.background.isValid()) {
++                                box.background = runningStyle.background;
++                                box.backgroundWidth = runningStyle.backgroundWidth;
++                                box.backgroundHeight = runningStyle.backgroundHeight;
++                            }
 +                        }
 +                        if (auto runsIt = m_runningStringRuns.find(AtomString { runningName }); runsIt != m_runningStringRuns.end())
 +                            box.runs = runsIt->value;
@@ -2459,6 +2476,9 @@ index bb751e1..0920c34 100644
 +                    if (isSpecified(CSSPropertyContent)) {
 +                        previous.text = box.text;
 +                        previous.runs = box.runs;
++                        previous.background = box.background;
++                        previous.backgroundWidth = box.backgroundWidth;
++                        previous.backgroundHeight = box.backgroundHeight;
 +                    }
 +                    if (isSpecified(CSSPropertyFontSize))
 +                        previous.fontSize = box.fontSize;
@@ -2500,7 +2520,7 @@ index bb751e1..0920c34 100644
  {
      if (!frame())
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509..171f59f 100644
+index b51c509..577c76f 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,16 @@
@@ -2520,7 +2540,7 @@ index b51c509..171f59f 100644
  #include <wtf/text/WTFString.h>
  
  namespace WebCore {
-@@ -76,6 +81,65 @@ public:
+@@ -76,6 +81,69 @@ public:
  
      WEBCORE_EXPORT void spoolRect(GraphicsContext& ctx, const IntRect&);
  
@@ -2558,6 +2578,10 @@ index b51c509..171f59f 100644
 +        float maxHeight { 0 };
 +        // Styled runs for `content: element(name)` (empty = paint `text`).
 +        Vector<RunningTextRun> runs;
++        // The running element's own background box (natural CSS px).
++        Color background;
++        float backgroundWidth { 0 };
++        float backgroundHeight { 0 };
 +    };
 +    WEBCORE_EXPORT Vector<MarginBox> marginBoxesForPage(int pageIndex, size_t totalPages) const;
 +    WEBCORE_EXPORT WritingMode pageWritingMode() const;
@@ -2586,7 +2610,7 @@ index b51c509..171f59f 100644
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +179,33 @@ private:
+@@ -115,6 +183,36 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -2601,6 +2625,9 @@ index b51c509..171f59f 100644
 +        String family;
 +        String fontStyle;
 +        Color color;
++        Color background;
++        float backgroundWidth { 0 };
++        float backgroundHeight { 0 };
 +    };
 +    mutable HashMap<AtomString, RunningStyle> m_runningStringStyles;
 +    mutable HashMap<AtomString, Vector<RunningTextRun>> m_runningStringRuns;
@@ -3387,7 +3414,7 @@ index c4f5626..9ee12cb 100644
  #undef TYPE
  #undef FOR_EACH
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf..b2dbdbf 100644
+index abf5caf..0f3df01 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -30,12 +30,22 @@
@@ -3413,7 +3440,7 @@ index abf5caf..b2dbdbf 100644
  #include <WebCore/LocalFrameInlines.h>
  #include <WebCore/NotImplemented.h>
  #include <WebCore/PrintContext.h>
-@@ -538,9 +548,405 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+@@ -538,9 +548,414 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
  
      prepareContextToDraw();
  
@@ -3650,6 +3677,15 @@ index abf5caf..b2dbdbf 100644
 +                    graphicsContext.translate(x, y);
 +                    if (radians)
 +                        graphicsContext.rotate(radians);
++                    if (box.background.isValid() && box.background.isVisible()
++                        && box.backgroundWidth > 0 && box.backgroundHeight > 0) {
++                        float backgroundWidth = box.backgroundWidth * static_cast<float>(m_xDPI) / 96.0f;
++                        float backgroundHeight = box.backgroundHeight * static_cast<float>(m_yDPI) / 96.0f;
++                        float backgroundLeft = anchor == Anchor::Center ? -backgroundWidth / 2.0f
++                            : (anchor == Anchor::Right ? -backgroundWidth : 0.0f);
++                        graphicsContext.fillRect(FloatRect(backgroundLeft, -backgroundHeight / 2.0f,
++                            backgroundWidth, backgroundHeight), box.background);
++                    }
 +                    float yCursor = startBaseline;
 +                    for (auto& line : lines) {
 +                        float originX = anchor == Anchor::Center ? -line.width / 2.0f

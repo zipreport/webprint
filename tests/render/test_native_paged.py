@@ -461,6 +461,36 @@ def main():
     c.check("element() paints inline images",
             "LOGOHDR" in lt and "image" in imgs, imgs[-120:])
 
+    # A running element's own background box is painted behind element() text.
+    bghdr = write(os.path.join(work, "bghead.html"),
+                  '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                  '.r{position:running(hdr);background:#ffcc00;font-family:sans-serif}'
+                  'body{font-family:sans-serif}</style>'
+                  '<body><div class="r">BGHDR</div><p>Body</p></body>')
+    o21 = os.path.join(work, "bghead.pdf")
+    WebKitEngine().render(bghdr, o21)
+    subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                    o21, os.path.join(work, "bg")], check=False, timeout=30)
+    ppm_files = [f for f in os.listdir(work) if f.startswith("bg") and f.endswith(".ppm")]
+    yellow = False
+    if ppm_files:
+        with open(os.path.join(work, ppm_files[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        for y in range(0, max(1, height // 4)):
+            for x in range(0, width):
+                i = (y * width + x) * 3
+                if pixels[i] > 200 and pixels[i + 1] > 150 and pixels[i + 2] < 100:
+                    yellow = True
+                    break
+            if yellow:
+                break
+    c.check("element() paints the running element background",
+            "BGHDR" in " ".join(pdf_page_texts(o21)) and yellow,
+            f"ppm={ppm_files[:1]} yellow={yellow}")
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
