@@ -145,9 +145,9 @@ releases with bounded effort, and upstream what is generally useful.
 
 ## 5. Remaining work
 
-- **`content: element()` inline fidelity** — running elements keep block text
-  spacing and adopt the element's font/color; inline markup/box transplant is
-  still a research-tier improvement.
+- **`content: element()` box transplant** — inline styling (bold/italic/colour/
+  size) and block text spacing are preserved via styled runs; images and nested
+  box layout are still flattened (research-tier).
 - **Warm workers** re-apply per-render page sizes and render overlay bands
   in-session (no dedicated process).
 - **CI + rebase automation**, WPT/upstream proposals, licensing sign-off.

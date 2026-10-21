@@ -76,7 +76,8 @@ Each step can land with tests and no behaviour change until the paint step.
 
 ## Known gaps
 
-- `content: element()` flattens inline markup to styled text (no box transplant).
+- `content: element()` preserves inline styling (styled runs) but does not
+  transplant boxes (images, nested layout).
 - Tiled/fixed-height multicol is normalised in the engine, not upstream.
 - Vertical margin boxes wrap as rotated lines rather than full vertical
   typography (`text-orientation`).

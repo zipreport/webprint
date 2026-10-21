@@ -406,9 +406,10 @@ def main():
     # text style is adopted (unless the margin rule overrides it).
     elem = write(os.path.join(work, "element.html"),
                  '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
-                 '.r{position:running(hdr);font-family:"DejaVu Sans Mono";font-weight:bold}'
+                 '.r{position:running(hdr);font-family:"DejaVu Sans Mono"}'
                  'body{font-family:sans-serif}</style>'
-                 '<body><div class="r"><h1>AAA</h1><p>BBB</p></div><p>Bodytext</p></body>')
+                 '<body><div class="r"><h1>AAA</h1>'
+                 '<p>BBB <b>BOLDRUN</b> <i>ITALRUN</i></p></div><p>Bodytext</p></body>')
     o18 = os.path.join(work, "element.pdf")
     WebKitEngine().render(elem, o18)
     et = re.sub(r"\s+", " ", pdf_page_texts(o18)[0])
@@ -424,6 +425,11 @@ def main():
             "AAA" in et and "BBB" in et and "AAABBB" not in et, et[:60])
     c.check("element() adopts the running element font",
             any("Mono" in f for f in efonts), str(sorted(efonts))[:100])
+    c.check("element() preserves inline bold/italic runs",
+            "BOLDRUN" in et and "ITALRUN" in et
+            and any("Bold" in f for f in efonts)
+            and any(("Oblique" in f or "Italic" in f) for f in efonts),
+            str(sorted(efonts))[:140])
 
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
