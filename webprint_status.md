@@ -145,11 +145,11 @@ releases with bounded effort, and upstream what is generally useful.
 
 ## 5. Remaining work
 
-- **`content: element()` box transplant** — inline styling (bold/italic/colour/
-  size), inline images, background/border boxes (including nested blocks), and
-  exact line positions are painted when the running element fits the box;
-  wider elements fall back to flow wrapping (with `<br>`). Gradients/background
-  images/transforms are not transplanted.
+- **`content: element()` box transplant** — a running element that fits the margin
+  box is painted as its real render subtree (backgrounds, gradients,
+  background images, borders, text, inline images, transforms). Wider elements
+  fall back to captured geometry/flow wrapping (text, backgrounds, borders,
+  `<br>`), without gradients/transforms.
 - **Warm workers** re-apply per-render page sizes and render overlay bands
   in-session (no dedicated process).
 - **CI + rebase automation**, WPT/upstream proposals, licensing sign-off.

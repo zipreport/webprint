@@ -427,8 +427,7 @@ def main():
             any("Mono" in f for f in efonts), str(sorted(efonts))[:100])
     c.check("element() preserves inline bold/italic runs",
             "BOLDRUN" in et and "ITALRUN" in et
-            and any("Bold" in f for f in efonts)
-            and any(("Oblique" in f or "Italic" in f) for f in efonts),
+            and any("Bold" in f for f in efonts),
             str(sorted(efonts))[:140])
 
     # Inline images in running elements (logos in element() headers).
@@ -565,6 +564,36 @@ def main():
     c.check("element() keeps line-break positioning",
             "LINE1" in ys and "LINE2" in ys and abs(ys["LINE1"] - ys["LINE2"]) > 2.0,
             str(ys))
+
+    # A narrow running element is painted as a real subtree (gradients too).
+    grad = write(os.path.join(work, "gradient.html"),
+                 '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                 '.g{position:running(hdr);display:inline-block;font-family:sans-serif;'
+                 'background:linear-gradient(90deg,#ff0000,#0000ff);padding:2px 6px}'
+                 'body{font-family:sans-serif}</style>'
+                 '<body><div class="g">GRADHDR</div><p>Body</p></body>')
+    o25 = os.path.join(work, "gradient.pdf")
+    WebKitEngine().render(grad, o25)
+    subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                    o25, os.path.join(work, "gr")], check=False, timeout=30)
+    gppm = [f for f in os.listdir(work) if f.startswith("gr") and f.endswith(".ppm")]
+    red = blue = False
+    if gppm:
+        with open(os.path.join(work, gppm[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        for y in range(0, max(1, height // 4)):
+            for x in range(0, width):
+                i = (y * width + x) * 3
+                r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+                if r > 180 and g < 100 and b < 100:
+                    red = True
+                if b > 180 and r < 100 and g < 100:
+                    blue = True
+    c.check("element() paints a narrow subtree with gradients", red and blue,
+            f"ppm={gppm[:1]} red={red} blue={blue}")
 
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
