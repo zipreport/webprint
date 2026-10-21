@@ -78,7 +78,8 @@ Each step can land with tests and no behaviour change until the paint step.
 
 - `content: element()` paints the running element's render subtree when it fits
   the margin box (gradients, background images, transforms, exact text); wider
-  content falls back to captured geometry/flow (no gradients/transforms).
+  content uses captured geometry/flow (no gradients/transforms) until a
+  re-layout-at-box-width path exists.
 - Tiled/fixed-height multicol is normalised in the engine, not upstream.
 - Vertical margin boxes wrap as rotated lines rather than full vertical
   typography (`text-orientation`).

@@ -54,6 +54,20 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnote pseudo content applies (P21)", False, str(e))
 
+    # Long footnotes wrap and grow upwards instead of being clipped/overlapping.
+    long_words = " ".join(f"W{i}" for i in range(1, 61))
+    longfn = write(os.path.join(work, "longfn.html"),
+                   '<style>@page{size:A5;margin:15mm}body{font-family:sans-serif}</style>'
+                   f'<body><p>Body<span style="float:footnote">FNSTART {long_words} FNLONGEND</span>.</p></body>')
+    long_out = os.path.join(work, "longfn.pdf")
+    try:
+        WebKitEngine().render(longfn, long_out)
+        lt = pdf_text(long_out)
+        c.check("long footnote is not clipped",
+                "FNSTART" in lt and "FNLONGEND" in lt, lt.replace("\n", " ")[:80])
+    except Exception as e:  # noqa: BLE001
+        c.check("long footnote is not clipped", False, str(e))
+
     # Phase B: the footnote is drawn at the bottom of the page, numbered, and
     # the inline copy is hidden.
     import re

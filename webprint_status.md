@@ -149,16 +149,21 @@ releases with bounded effort, and upstream what is generally useful.
   box is painted as its real render subtree (backgrounds, gradients,
   background images, borders, text, inline images, transforms). Wider elements
   fall back to captured geometry/flow wrapping (text, backgrounds, borders,
-  `<br>`), without gradients/transforms.
+  `<br>`); re-layout at the box width is the remaining step for wide content.
 - **Warm workers** re-apply per-render page sizes and render overlay bands
-  in-session (no dedicated process).
+  in-session (no dedicated process). `--paged` works with an explicit
+  `base_uri`; inline `style=` multicol heights are normalised.
+- **`target-counter()`** stays two-pass: forward references make a true
+  single-pass resolution circular.
 - **CI + rebase automation**, WPT/upstream proposals, licensing sign-off.
 
 ### Known limitations (deferred)
 
-- **Vertical margin boxes/footnotes** rotate with the page writing mode, sit in
-  the block-end margin, and wrap into multiple lines/columns. Full vertical
-  typography (`text-orientation: upright`, ruby, bidi) is not implemented.
+- **Vertical margin boxes/footnotes** rotate with the page writing mode and wrap
+  into lines/columns. Page content handles upright text, ruby and bidi; upright
+  typography inside margin boxes is not implemented.
+- **Long footnotes** wrap, grow upwards, and shrink to fit the page margin
+  instead of overlapping/clipping; they do not continue onto the next page.
 - **Fixed-height multi-column fragmentation.** The native engine neutralises a
   fixed `height`/`max-height` on multicol rules with visible overflow (inline
   `<style>` and linked CSS) so the box fragments across pages. Explicit clipping

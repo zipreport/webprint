@@ -1467,7 +1467,7 @@ index 5c1ccb6..55c8f93 100644
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e1..0a4ac30 100644
+index bb751e1..b204ce8 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,15 +27,46 @@
@@ -1596,7 +1596,7 @@ index bb751e1..0a4ac30 100644
      if (!frame())
          return;
  
-@@ -279,6 +377,1056 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +377,1069 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2299,6 +2299,7 @@ index bb751e1..0a4ac30 100644
 +                                                        run.positioned = true;
 +                                                        run.x = contentOrigin.x() + rect.x() - rootRect.x();
 +                                                        run.y = contentOrigin.y() + rect.y() - rootRect.y();
++                                                        run.width = rect.width();
 +                                                        run.fontSize = displayStyle.fontCascade().size();
 +                                                        run.fontWeight = static_cast<float>(displayStyle.fontDescription().weight());
 +                                                        run.family = displayStyle.fontDescription().firstFamily().name;
@@ -2321,6 +2322,7 @@ index bb751e1..0a4ac30 100644
 +                                                    run.positioned = true;
 +                                                    run.x = static_cast<float>(rect.x() - rootRect.x());
 +                                                    run.y = static_cast<float>(rect.y() - rootRect.y());
++                                                    run.width = static_cast<float>(rect.width());
 +                                                    positionedRuns.append(WTF::move(run));
 +                                                }
 +                                            }
@@ -2345,6 +2347,13 @@ index bb751e1..0a4ac30 100644
 +                                runningStyle.color = style.color();
 +                                if (auto* renderBox = dynamicDowncast<RenderBox>(*renderElement)) {
 +                                    runningStyle.renderer = renderBox;
++                                    if (auto runsIt = m_runningStringRuns.find(entry.name); runsIt != m_runningStringRuns.end()) {
++                                        for (auto& run : runsIt->value) {
++                                            float runWidth = run.image ? run.imageWidth : run.width;
++                                            runningStyle.contentWidth = std::max(runningStyle.contentWidth, run.x + runWidth);
++                                            runningStyle.contentHeight = std::max(runningStyle.contentHeight, run.y + run.fontSize * 1.2f);
++                                        }
++                                    }
 +                                    Style::ColorResolver colorResolver { style };
 +                                    auto background = colorResolver.colorResolvingCurrentColor(style.backgroundColor());
 +                                    runningStyle.backgroundWidth = renderBox->borderBoxWidth().toFloat();
@@ -2595,6 +2604,8 @@ index bb751e1..0a4ac30 100644
 +                                box.backgroundHeight = runningStyle.backgroundHeight;
 +                                box.nestedBoxes = runningStyle.nestedBoxes;
 +                                box.renderer = runningStyle.renderer;
++                                box.contentWidth = std::max(box.backgroundWidth, runningStyle.contentWidth);
++                                box.contentHeight = std::max(box.backgroundHeight, runningStyle.contentHeight);
 +                            }
 +                        }
 +                        if (auto runsIt = m_runningStringRuns.find(AtomString { runningName }); runsIt != m_runningStringRuns.end())
@@ -2613,6 +2624,8 @@ index bb751e1..0a4ac30 100644
 +                        previous.backgroundHeight = box.backgroundHeight;
 +                        previous.nestedBoxes = box.nestedBoxes;
 +                        previous.renderer = box.renderer;
++                        previous.contentWidth = box.contentWidth;
++                        previous.contentHeight = box.contentHeight;
 +                    }
 +                    if (isSpecified(CSSPropertyFontSize))
 +                        previous.fontSize = box.fontSize;
@@ -2654,7 +2667,7 @@ index bb751e1..0a4ac30 100644
  {
      if (!frame())
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509..54d896d 100644
+index b51c509..46fd47e 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,16 @@
@@ -2683,7 +2696,7 @@ index b51c509..54d896d 100644
  class PrintContext : public FrameDestructionObserver, public RefCounted<PrintContext> {
      WTF_MAKE_TZONE_ALLOCATED_EXPORT(PrintContext, WEBCORE_EXPORT);
  public:
-@@ -76,6 +83,91 @@ public:
+@@ -76,6 +83,94 @@ public:
  
      WEBCORE_EXPORT void spoolRect(GraphicsContext& ctx, const IntRect&);
  
@@ -2697,6 +2710,7 @@ index b51c509..54d896d 100644
 +        bool lineBreak { false };
 +        float x { 0 };
 +        float y { 0 };
++        float width { 0 };
 +        float fontSize { 0 };
 +        float fontWeight { 0 };
 +        String family;
@@ -2747,6 +2761,8 @@ index b51c509..54d896d 100644
 +        float backgroundHeight { 0 };
 +        Vector<RunningBox> nestedBoxes;
 +        RenderBox* renderer { nullptr };
++        float contentWidth { 0 };
++        float contentHeight { 0 };
 +    };
 +    WEBCORE_EXPORT Vector<MarginBox> marginBoxesForPage(int pageIndex, size_t totalPages) const;
 +    WEBCORE_EXPORT WritingMode pageWritingMode() const;
@@ -2775,7 +2791,7 @@ index b51c509..54d896d 100644
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +207,38 @@ private:
+@@ -115,6 +210,40 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -2795,6 +2811,8 @@ index b51c509..54d896d 100644
 +        float backgroundHeight { 0 };
 +        Vector<RunningBox> nestedBoxes;
 +        RenderBox* renderer { nullptr };
++        float contentWidth { 0 };
++        float contentHeight { 0 };
 +    };
 +    mutable HashMap<AtomString, RunningStyle> m_runningStringStyles;
 +    mutable HashMap<AtomString, Vector<RunningTextRun>> m_runningStringRuns;
@@ -3581,7 +3599,7 @@ index c4f5626..9ee12cb 100644
  #undef TYPE
  #undef FOR_EACH
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf..f52d508 100644
+index abf5caf..07f9581 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -30,12 +30,23 @@
@@ -3608,7 +3626,7 @@ index abf5caf..f52d508 100644
  #include <WebCore/LocalFrameInlines.h>
  #include <WebCore/NotImplemented.h>
  #include <WebCore/PrintContext.h>
-@@ -538,9 +549,544 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+@@ -538,9 +549,591 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
  
      prepareContextToDraw();
  
@@ -3805,20 +3823,15 @@ index abf5caf..f52d508 100644
 +                    float scaleY = static_cast<float>(m_yDPI) / 96.0f;
 +                    float rootWidth = box.backgroundWidth * scaleX;
 +                    float rootHeight = box.backgroundHeight * scaleY;
-+                    float fit = 1.0f;
-+                    float scaledWidth = rootWidth;
-+                    float scaledHeight = rootHeight;
-+                    float rootLeft = anchor == Anchor::Center ? -scaledWidth / 2.0f
-+                        : (anchor == Anchor::Right ? -scaledWidth : 0.0f);
-+                    float rootTop = -scaledHeight / 2.0f;
++                    float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
++                        : (anchor == Anchor::Right ? -rootWidth : 0.0f);
++                    float rootTop = -rootHeight / 2.0f;
 +                    GraphicsContextStateSaver saver(graphicsContext);
 +                    if (clipRegion)
 +                        graphicsContext.clip(FloatRect(left - 1.0f, -10000.0f, (right - left) + 2.0f, paperHeightPx + 20000.0f));
 +                    graphicsContext.translate(x + rootLeft, y + rootTop);
 +                    if (radians)
 +                        graphicsContext.rotate(radians);
-+                    if (fit != 1.0f)
-+                        graphicsContext.scale(fit);
 +                    auto absoluteRect = box.renderer->absoluteBoundingBoxRect();
 +                    auto paintOffset = LayoutPoint(-absoluteRect.x(), -absoluteRect.y());
 +                    PaintInfo backgroundInfo(graphicsContext, LayoutRect::infiniteRect(), PaintPhase::BlockBackground,
@@ -4102,13 +4115,65 @@ index abf5caf..f52d508 100644
 +                graphicsContext.setStrokeColor(Color::black);
 +                graphicsContext.setStrokeThickness(0.5f);
 +                if (!pageVertical) {
-+                    float fy = static_cast<float>(paperHeightPx - marginBottomPx) - lineH * footnotes.size();
++                    // Count wrapped lines so long footnotes grow upwards instead
++                    // of overlapping; shrink the font if the margin is exhausted.
++                    float maxFootnoteWidth = contentRight - contentLeft;
++                    auto countLines = [&](const PrintContext::MarginBox& box) -> unsigned {
++                        if (maxFootnoteWidth <= 0 || box.text.isEmpty())
++                            return 1;
++                        FontCascade font = makeFont(box.fontSize, box.fontFamily, box.fontWeight, box.fontStyle);
++                        Vector<String> words;
++                        unsigned start = 0;
++                        for (unsigned i = 0; i <= box.text.length(); ++i) {
++                            if (i == box.text.length() || isASCIIWhitespace(box.text[i])) {
++                                if (i > start)
++                                    words.append(box.text.substring(start, i - start));
++                                start = i + 1;
++                            }
++                        }
++                        float space = font.width(TextRun(String { " "_s }));
++                        float lineWidth = 0;
++                        unsigned lines = 1;
++                        for (auto& word : words) {
++                            float w = font.width(TextRun(word));
++                            if (lineWidth > 0 && lineWidth + space + w > maxFootnoteWidth) {
++                                ++lines;
++                                lineWidth = w;
++                            } else
++                                lineWidth += (lineWidth > 0 ? space : 0) + w;
++                        }
++                        return lines;
++                    };
++                    float shrink = 1.0f;
++                    float available = std::max(lineH, static_cast<float>(marginBottomPx) - 4.0f);
++                    for (int attempt = 0; attempt < 4; ++attempt) {
++                        float total = 0;
++                        for (auto& fn : footnotes) {
++                            PrintContext::MarginBox footnoteBox = fn.marker;
++                            footnoteBox.text = makeString(footnoteBox.text, fn.text);
++                            footnoteBox.fontSize = (footnoteBox.fontSize > 0 ? footnoteBox.fontSize : 12.0f) * shrink;
++                            total += countLines(footnoteBox) * lineH;
++                        }
++                        if (total <= available)
++                            break;
++                        shrink = std::max(0.5f, shrink * available / total);
++                    }
++                    float totalHeight = 0;
++                    for (auto& fn : footnotes) {
++                        PrintContext::MarginBox footnoteBox = fn.marker;
++                        footnoteBox.text = makeString(footnoteBox.text, fn.text);
++                        footnoteBox.fontSize = (footnoteBox.fontSize > 0 ? footnoteBox.fontSize : 12.0f) * shrink;
++                        totalHeight += countLines(footnoteBox) * lineH;
++                    }
++                    float fy = std::max(contentTop, static_cast<float>(paperHeightPx - marginBottomPx) - totalHeight);
 +                    graphicsContext.drawLine(FloatPoint(contentLeft, fy - 4.0f), FloatPoint(contentRight, fy - 4.0f));
 +                    for (auto& fn : footnotes) {
 +                        PrintContext::MarginBox footnoteBox = fn.marker;
 +                        footnoteBox.text = makeString(footnoteBox.text, fn.text);
-+                        drawBox(footnoteBox, contentLeft, contentRight, fy, Anchor::Left, 0, true, contentRight - contentLeft);
-+                        fy += lineH;
++                        footnoteBox.fontSize = (footnoteBox.fontSize > 0 ? footnoteBox.fontSize : 12.0f) * shrink;
++                        unsigned lines = countLines(footnoteBox);
++                        drawBox(footnoteBox, contentLeft, contentRight, fy, Anchor::Left, 0, true, maxFootnoteWidth);
++                        fy += lines * lineH;
 +                    }
 +                } else {
 +                    // Vertical writing: the footnote area is the block-end
