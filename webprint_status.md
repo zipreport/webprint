@@ -166,9 +166,9 @@ releases with bounded effort, and upstream what is generally useful.
   instead of overlapping/clipping; they do not continue onto the next page.
 - **Fixed-height multi-column fragmentation.** The native engine neutralises a
   fixed `height`/`max-height` on multicol rules with visible overflow (inline
-  `<style>` and linked CSS) so the box fragments across pages. Explicit clipping
-  (`overflow: hidden/clip/scroll/auto`) is preserved; inline `style=` attributes
-  are not rewritten.
+  `<style>`, linked CSS, and inline `style=` attributes) so the box fragments
+  across pages. Explicit clipping (`overflow: hidden/clip/scroll/auto`) is
+  preserved.
 - **Full-suite CI on forks (F-03).** The self-hosted `build-test` job runs on
   pushes, manual runs, same-repository PRs, and fork PRs labelled
   `run-full-suite` (untrusted code is not run automatically on the runner).
