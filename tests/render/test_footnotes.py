@@ -98,8 +98,8 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnote drawn near the page bottom", False, str(e))
 
-    # Reflow: footnote space is reserved per page, pushing body content (more
-    # pages than the same document without footnotes).
+    # Footnotes live in the bottom margin and must not change content
+    # pagination; repeated renders must paginate identically.
     from pypdf import PdfReader
     para = f"<p>{'lorem ipsum dolor sit amet ' * 30}</p>"
     no_fn = write(os.path.join(work, "nofn.html"),
@@ -119,11 +119,13 @@ def main():
         WebKitEngine(timeout=180).render(with_fn, os.path.join(work, "withfn.pdf"))
         pw = len(PdfReader(os.path.join(work, "nofn.pdf")).pages)
         pf = len(PdfReader(os.path.join(work, "withfn.pdf")).pages)
-        # Reservation reduces per-page content, so it must never *reduce* the
-        # page count (a coarse check; exact page counts shift with pagination).
-        c.check("footnotes reserve space (reflow adds pages)", pf > pw, f"with={pf} without={pw}")
+        WebKitEngine(timeout=180).render(with_fn, os.path.join(work, "withfn2.pdf"))
+        pf2 = len(PdfReader(os.path.join(work, "withfn2.pdf")).pages)
+        c.check("footnotes do not affect pagination and are stable",
+                pf == pw and pf == pf2 and "note" in pdf_text(os.path.join(work, "withfn.pdf")),
+                f"with={pf}/{pf2} without={pw}")
     except Exception as e:  # noqa: BLE001
-        c.check("footnotes reserve space (reflow adds pages)", False, str(e))
+        c.check("footnotes do not affect pagination and are stable", False, str(e))
 
     return c.done()
 

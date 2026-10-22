@@ -162,8 +162,9 @@ releases with bounded effort, and upstream what is generally useful.
 - **Vertical margin boxes/footnotes** rotate with the page writing mode and wrap
   into lines/columns. Page content handles upright text, ruby and bidi; upright
   typography inside margin boxes is not implemented.
-- **Long footnotes** wrap, grow upwards, and shrink to fit the page margin
-  instead of overlapping/clipping; they do not continue onto the next page.
+- **Footnotes** are painted in the bottom page margin (above the footer) and do
+  not change content pagination; long notes shrink and fall back to upward
+  overlap rather than continuing onto the next page.
 - **Fixed-height multi-column fragmentation.** The native engine neutralises a
   fixed `height`/`max-height` on multicol rules with visible overflow (inline
   `<style>`, linked CSS, and inline `style=` attributes) so the box fragments

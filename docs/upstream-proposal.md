@@ -76,6 +76,8 @@ Each step can land with tests and no behaviour change until the paint step.
 
 ## Known gaps
 
+- Footnotes are painted in the bottom margin (no pagination feedback); long
+  notes shrink/overlap rather than continuing.
 - `content: element()` paints the running element's render subtree when it fits
   the margin box (gradients, background images, transforms, exact text); wider
   content uses captured geometry/flow (no gradients/transforms) until a
