@@ -1,0 +1,252 @@
+# Plan 006: Fix merged-review footnote defects
+
+> **Executor instructions**: Follow the steps in order. Run every verification
+> and confirm the expected result before moving on. If a STOP condition occurs,
+> stop and report. This plan builds on `feature/gcpm-footnotes` at commit
+> `7ff5485` and fixes the merged-review findings against plans 004+005.
+
+## Status
+
+- **Priority**: P1
+- **Effort**: M
+- **Risk**: MED
+- **Depends on**: — (builds on `feature/gcpm-footnotes` @ `7ff5485`)
+- **Category**: bug
+- **Planned at**: commit `7ff5485`, 2026-10-31
+- **Issue**: —
+- **Premise verified**: pending — needs review-plan before dispatch.
+
+## Why this matters
+
+The merged review found that the 004+005 combination still fails on common
+documents: a page-height wrapper (`html,body{height:100%}` + a `height:100%`
+content div) produces a blank trailing page because the solver bounds by block
+box bottoms, not ink; a fallback note more than 2x the margin band paints below
+the media box because the 0.5 scale floor is not clipped; and two tests are not
+falsifiable. This plan fixes the bound, the fallback loss, non-convergence, and
+the tests, then ships as series patch 0048.
+
+## Current state
+
+Repository `.`, branch
+`feature/gcpm-footnotes`, HEAD `7ff5485`. WebKit source is untracked under
+`engine/webkit-fork/build/`; tracked deliverables are the patch series.
+
+- `PrintContext.cpp:267-276` — solver bound uses `measuredContentBlockEnd`.
+- `PrintContext.cpp:857-906` — `measuredContentBlockEnd` walks boxes and excludes
+  `html`/`body` by tag; a `height:100%` wrapper or block bottom at the page edge
+  still measures as the page bottom, so the bounded loop emits a blank slice.
+- `PrintContext.cpp:293-350` — non-convergence restores `basePageRects`
+  (page-rounded), reintroducing the blank-page shape.
+- `WebPrintOperationGtk.cpp:1064-1105` — fallback `scale = clamp(available/
+  totalHeight, 0.5, 1)`, `startY = contentBottom`, no fallback clip; a >2x note
+  paints below the paper.
+- `tests/render/test_footnotes.py:180-184` — measured-vs-painted checks line
+  count and words, but not painted pitch; old `countLines()` at the same width
+  passes.
+- `:302-324` — two-note fixture is <1 wrapped line from a hollow pass.
+- `:292-295` — fallback test omits painted font/line height.
+- Series is 47 patches; patch 0047 is the latest.
+
+## Commands you will need
+
+| Purpose | Command | Expected |
+|---|---|---|
+| Snapshot | `rm -rf /tmp/wk-pre-006 && cp -a engine/webkit-fork/build/webkitgtk-2.54.1 /tmp/wk-pre-006` | `/tmp/wk-pre-006/Source` exists |
+| Rebuild | `CONTAINER="$(docker ps --format '{{.Names}}' \| grep '^webkit-dev' \| head -1)"; test -n "$CONTAINER"; docker exec -w /build/build254 "$CONTAINER" ninja -j8` | exit 0 |
+| Scoped | `./scripts/webprint-test.sh tests/render/test_footnotes.py` | all checks pass |
+| Full | `./scripts/webprint-test.sh` | `13/13 test modules passed` |
+| Patch check | `rm -rf /tmp/wk-check && cp -a /tmp/wk-pre-006 /tmp/wk-check && cd /tmp/wk-check && git apply --check /tmp/0048.patch` | exit 0 |
+
+## Scope
+
+**In scope**:
+
+- `.../Source/WebCore/page/PrintContext.cpp` / `.h`
+- `.../Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp`
+- `tests/render/test_footnotes.py`
+- `engine/webkit-fork/patches/series/`, `patches/MANIFEST.txt`,
+  `patches/webprint-paged-media-2.54.patch`, `engine/webkit-fork/UPSTREAM.md`
+- `plans/`, `footnote_plan.md`, `webprint_status.md`, `README.md`
+
+**Out of scope**: parser/model changes, Route A, vertical reflow, policies,
+continuation, Paged.js.
+
+## Steps
+
+### Step 0: Snapshot and reproduce
+
+1. Snapshot.
+2. Add the failing `page-height wrapper` fixture first:
+   ```
+   <style>html,body{height:100%;margin:0}.wrap{height:100%}</style>
+   <body><div class="wrap">Text<span style="float:footnote">NOTE</span> more</div></body>
+   ```
+   Render it; it must be **2 pages** with page 2 blank at current HEAD.
+3. Add the failing `fallback >2x` fixture (block-level note with ~8–10 lines)
+   and confirm its tail paints below the media box at current HEAD.
+
+**Verify**: both fixtures reproduce the defects (2 pages; words below page box).
+
+### Step 1: Bound by ink extent, not block-box bottom
+
+1. Add `int PrintContext::measuredContentInkEnd(RenderView&) const`:
+   - walk every `RenderBlockFlow`; iterate
+     `inlineLayout()->displayContent().boxes`; for text boxes take the **line
+     bottom** (`visualRectIgnoringBlockDirection().maxY()`) in absolute
+     coordinates (reuse the conversion pattern used by `marginBoxesForPage`’s
+     positioned-run walk);
+   - also handle legacy inline layout and `RenderText`: use
+     `absoluteBoundingBoxRect().maxY()` for text renderers and `RenderImage` /
+     replaced content;
+   - include boxes with a visible background or border that are **not**
+     page-height containers; exclude `html`/`body` and boxes whose height is
+     within 1px of the viewport height and have no text/image descendant;
+   - if no ink rect is found, fall back to `measuredContentBlockEnd()`;
+   - skip hidden footnote renderers (`isFootnoteStyle`) and `RenderView`.
+2. In the solver, use
+   `solverContentEnd = min(blockDirectionEnd, measuredContentInkEnd(*view))`;
+   if `solverContentEnd <= blockDirectionStart`, use `blockDirectionEnd`.
+   Ensure the final slice reaches the **line bottom** containing
+   `solverContentEnd`: after the loop, if the last slice top is below the ink
+   end, extend its height to `solverContentEnd - top` (never shrink it).
+3. Add the page-height wrapper test: assert **1 page** and the note on page 1.
+4. Add a full-page text fixture with a footnote; assert no blank page and the
+   last word is present.
+5. Add a background-only wrapper fixture and an image-only page fixture; the
+   wrapper with no text/image/background must not count as ink, and the image
+   page must be preserved.
+
+**Verify**: wrapper fixture 1 page; full-page last word present; scoped suite
+passes.
+
+### Step 2: Make fallback shrink fit or clip, never leave the paper
+
+1. Remove the 0.5 floor: `scale = min(1, available / totalHeight)`. There is no
+   minimum: a very long unsupported-shape note may be tiny, but it stays on the
+   page and all words remain. Log the scale.
+2. Keep `startY = contentBottom`; advance by `lineSpacing * scale *
+   layoutToDevice`.
+3. Add a hard clip to `footerTop` for the fallback path (in addition to the
+   scaled fit), so arithmetic rounding cannot leave the paper.
+4. Add the >2x fixture: assert all note words are present and
+   `yMax <= footerTop + 1`, and painted pitch < unshrunk pitch.
+5. Keep the 1x–2x fallback test.
+
+**Verify**: >2x test passes; forcing `scale = 1` fails `yMax` and pitch.
+
+### Step 3: Keep bounded slices on non-convergence
+
+1. Track `lastSlices` on every pass. If four passes end without stability,
+   publish `lastSlices` (bounded by `solverContentEnd`) and log; do **not**
+   restore `basePageRects` and do **not** set `m_footnoteReflowFallback` — the
+   painter must keep using the shortened-band path, or the fallback painter
+   would combine full-margin painting with shortened slices and create a dead
+   band.
+2. Keep the base copy only for the case where no slice was produced.
+3. Add a fixture or unit-style probe that invokes the solver with a deliberately
+   unstable reservation (e.g. a note whose call sits exactly on a boundary) and
+   asserts no blank page and a log-free or logged fallback. If a stable fixture
+   cannot be produced, record it as untested and STOP rather than faking it.
+
+**Verify**: scoped suite; the non-convergence path is exercised or recorded.
+
+### Step 4: Make the weak tests falsifiable
+
+1. `measured lines match painted lines`: also assert the painted baseline pitch
+   equals `rec["line_spacing"] * 72/96` within 1.5 pt. The old `countLines()`
+   pitch (14) differs from `lineSpacing` (~15.2) and must fail.
+2. `two notes share the reserved band cumulatively`: target the second note at
+   ~45 lines (not 42/50) so a non-cumulative allocator would keep the tail; or
+   assert the retained second-note height against `reserved`. Add a comment
+   recording the measured window.
+3. `fallback long note shrinks inside the margin`: assert painted word height
+   (not only pitch) is below the unshrunk word height.
+4. `footnote area does not overlap body content`: add a two-line body fixture
+   and compare to the lower line.
+5. `counter(pages)` on a footnote document: add the footer counter to the
+   40-note fixture and assert it equals `pf`, not only the footnote-free doc.
+
+**Verify**: for each changed test, the mutation named in Step 4 fails.
+
+### Step 5: Regenerate series 0048 and run the full suite
+
+1. Snapshot diff; STOP on added/deleted files.
+2. Emit per-file diff with `diff --git`/`--label a/...` to `/tmp/0048.patch`
+   (same loop as plan 005 Step 6), save as
+   `engine/webkit-fork/patches/series/0048-footnote-ink-bound-and-fallback.patch`;
+   append to `patches/webprint-paged-media-2.54.patch`; bump series 47→48 in
+   `patches/MANIFEST.txt` (aggregate files stay 50).
+3. Incremental apply check:
+   `rm -rf /tmp/wk-check && cp -a /tmp/wk-pre-006 /tmp/wk-check; cd /tmp/wk-check && git apply --check /tmp/0048.patch`.
+   Aggregate check: `curl -fsSL -o /tmp/webkitgtk-2.54.1.tar.xz
+   https://webkitgtk.org/releases/webkitgtk-2.54.1.tar.xz`, extract to
+   `/tmp/pristine`, `cd /tmp/pristine/webkitgtk-2.54.1 && git apply --check
+   engine/webkit-fork/patches/webprint-paged-media-2.54.patch`.
+4. Update plan 006, plan 005 status, `plans/README.md`, and the 47→48 strings in
+   `UPSTREAM.md`/`webprint_status.md`.
+
+**Verify**: apply checks exit 0; full suite `13/13`; `git status` only in-scope +
+new patch.
+
+## Test plan & coverage
+
+- `page-height wrapper stays one page` — fails at `7ff5485` (2 pages).
+- `full-page document with footnote keeps last word and no blank page`.
+- `fallback >2x note stays on paper` — all words present, `yMax <= footerTop`.
+- `fallback 1x–2x note shrinks` — pitch and word height.
+- `measured lines match painted lines` — pitch assertion.
+- `two notes share the reserved band cumulatively` — mid-window fixture.
+- `footnote area does not overlap body content` — two-line body.
+- `counter(pages) matches page count on a footnote document`.
+- Existing tests unchanged.
+
+Falsifiability bar:
+
+| Neuter this | Test must fail | Observed |
+|---|---|---|
+| `measuredContentInkEnd` → block-box bound | `page-height wrapper stays one page` | |
+| fallback scale floor restored to 0.5, clip removed | `fallback >2x note stays on paper` | |
+| painter pitch diverges from `lineSpacing` | `measured lines match painted lines` | |
+| non-cumulative allocation | `two notes share the reserved band cumulatively` | |
+| counter(pages) forced to `pf-1` | `counter(pages) matches page count on a footnote document` | |
+
+## Code review
+
+- **Ink extent**: text display boxes may miss background-only/replaced content;
+  the fallback to block boxes must not reintroduce the page-height wrapper bug.
+  Check a background-only div and an image-only page.
+- **Solver termination**: ink end can be inside a line; ensure the final slice
+  still includes the line’s bottom and the last word.
+- **Fallback scaling**: sub-0.25 text is unreadable; log and document. Hard clip
+  must not hide the call marker.
+- **Non-convergence**: publishing last slices can leave unstable membership; the
+  fallback painter must be used.
+- **What green tests miss**: vertical/RTL/tiled, rich notes, floats.
+
+## Done criteria
+
+- [ ] page-height wrapper fixture renders 1 page.
+- [ ] full-page last word present; no blank page.
+- [ ] fallback >2x note stays on paper with all words.
+- [ ] weak tests fail under their named mutations.
+- [ ] patch 0048 applies incrementally and aggregate.
+- [ ] full suite `13/13`.
+- [ ] docs/plan statuses updated.
+- [ ] `git status` only in-scope + new patch.
+
+## STOP conditions
+
+- Ink extent cannot distinguish a page-height wrapper from real ink without
+  dropping content.
+- The final slice loses a line or word.
+- Non-convergence cannot be made deterministic in a fixture.
+- A step needs files outside Scope.
+- Full suite regresses in an unrelated module.
+
+## Maintenance notes
+
+- Ink extent is the durable bound; do not revert to block-box bottoms.
+- Fallback must never paint outside the paper; clip is the backstop.
+- Non-convergence publishes bounded slices, not page-rounded base rects.
+- Patch count strings must track series 48.

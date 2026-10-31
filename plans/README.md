@@ -18,7 +18,14 @@ otherwise.
   BLOCKED.
 - **Branch review**: run 2026-10-31 at `2c7068b` vs `origin/master`; findings in
   plan 004. Not a merged review.
-- **Merged review**: not run; one plan branch, not merged.
+- **Plan 006**: written for the merged-review fixes (ink-extent bound, fallback on-paper, non-convergence, weak tests, patch 0048).
+- **Merged review**: run 2026-10-31 over `615562c..7ff5485`
+  (`feature/gcpm-footnotes`), no merge conflicts (plans stacked on one branch).
+  Findings: MED/HIGH blank trailing page for page-height wrappers; MED fallback
+  notes >2x the margin band paint below the media box; MED non-convergence
+  restores page-rounded slices; MED `measured lines` test passes with old
+  re-wrap; MED two-note cumulative fixture is <1 line from a hollow pass; LOW
+  silent truncation/numbering gaps.
 
 ## Execution order & status
 
@@ -28,7 +35,8 @@ otherwise.
 | 002  | Route A1: real inline call and out-of-flow footnote body | P1 | L | 001 + design decision | REJECTED — Route A abandoned; superseded by 004 | — |
 | 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | REJECTED — Route A XL scope not authorized; Route B selected | — |
 | 004  | Contain the approximate footnote path (Route B) | P1 | M | — | SUPERSEDED — post-review fixes moved to 005 | — |
-| 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | DONE — `feature/gcpm-footnotes` @ `a998e72`, not merged | — |
+| 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | BLOCKED — merged review: page-height wrappers still blank-page; fallback >2x paints off-paper; test gaps. Commit `a998e72`, not merged | — |
+| 006  | Fix merged-review footnote defects | P1 | M | — | TODO — premise verification pending | — |
 
 ## Dependency notes
 

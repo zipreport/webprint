@@ -28,9 +28,13 @@
   run): the one-page fixture renders as one page; scoped footnotes suite 18/18;
   full suite 13/13; every falsifiability row reproduced; patch 0047 applies to
   `/tmp/wk-pre-005` and the aggregate applies to pristine 2.54.1.
-- **Review result**: APPROVED and committed (2026-10-31) — scope clean, tests
-  hardened, all falsifiability rows fail for the stated reasons. Commit
-  `a998e72` on `feature/gcpm-footnotes`; not merged.
+- **Review result**: BLOCKED by merged review (2026-10-31, base `615562c`, tip
+  `7ff5485`). The per-plan review approved, but the combined change still emits
+  a blank trailing page for page-height wrappers (`html,body{height:100%}` plus
+  `height:100%` content), paints fallback notes >2x the margin band off-paper,
+  and has two weak tests (shared-line-model and two-note cumulative are not
+  reliably falsifiable). See the merged-review findings in the index. Commit
+  `a998e72` remains on `feature/gcpm-footnotes`; not merged.
 
 ## Why this matters
 
