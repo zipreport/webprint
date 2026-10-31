@@ -34,12 +34,16 @@ running-string work. This document starts it with a concrete, phased design.
 3. `counter(footnote)`: a footnote counter incremented per footnote in document
    order (reuse `RenderCounter`).
 
-### Phase B — layout: footnote area  **DONE (approximation)**
+### Phase B — layout: footnote area  **DONE (horizontal, measured)**
 
-`float: footnote` is marked via a string-set marker + `visibility:hidden`;
-`PrintContext::footnotesForPage()` collects them per page; the GTK paint draws a
-separator + `N. text` at the page bottom. Does NOT push body content, and the
-call marker is not drawn yet. (Original plan:)
+`float: footnote` is marked via a string-set marker + `visibility:hidden`; the
+hidden note is laid out at the content width so its height is real.
+`PrintContext` maps notes to pages, shrinks each page's usable height by the
+measured note area, and iterates up to 4 passes until page membership is stable.
+The GTK paint draws the separator + `N. text` inside the freed content band.
+Body content is clipped above the area, so notes no longer overlap it.
+Remaining: true footnote subtree layout/continuation, overflow policy, vertical
+and flipped writing modes, and removal of the parser rewrite. (Original plan:)
 1. During print layout, collect elements with `float: footnote` per page.
 2. Reserve a bottom area on each page (a `FootnoteArea` child of the page's
    block), place the footnote content there in order, and draw a separator.
@@ -48,8 +52,9 @@ call marker is not drawn yet. (Original plan:)
 
 ### Phase C — markers + paint
 
-(Phase B draws the footnote block; the superscript call marker and true
-space-reserving reflow remain.)
+Call and note markers are painted; page-height reservation is implemented for
+horizontal single-column documents. Overflow policy/continuation and the real
+footnote subtree remain.
 1. `::footnote-call` at the reference point (superscript `counter(footnote)`).
 2. `::footnote-marker` at the start of each footnote.
 3. Paint the footnote area within the page's bottom margin region.
@@ -62,11 +67,10 @@ space-reserving reflow remain.)
 
 ## Blocker / prerequisite
 
-Phases B–D need a second layout pass with page-rect recomputation, which lives in
-the GTK print orchestration outside `WebPrintOperationGtk` — the same blocker
-as `target-counter` Phase 3. Doing it natively therefore requires owning that
-orchestration (a larger, multi-session change). An engine-level approximation is
-possible but cannot place content at the true page bottom reliably.
+The fixed-point loop now lives in `PrintContext::computePageRectsWithPageSizeInternal`
+(vertical-height slices over the continuous print layout). Full GCPM still needs
+actual footnote fragmentation/continuation and removal of the parser rewrite;
+see `plans/001-true-gcpm-footnotes.md` for the remaining phases.
 
 ## Recommendation
 

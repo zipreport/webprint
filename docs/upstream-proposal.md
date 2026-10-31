@@ -74,8 +74,9 @@ Each step can land with tests and no behaviour change until the paint step.
 
 ## Known gaps
 
-- Footnotes are painted in the bottom margin (no pagination feedback); long
-  notes shrink/overlap rather than continuing.
+- Footnotes reserve measured space and reflow horizontal single-column pages;
+  overflow policy/continuation, vertical reflow and the real footnote subtree
+  are still outstanding.
 - `content: element()` paints the running element's render subtree
   (gradients, background images, transforms, exact text) and scales content that
   is wider than the margin box to fit; re-layout at the box width is still

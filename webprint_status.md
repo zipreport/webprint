@@ -68,7 +68,8 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
 - **`target-counter()`** — typed content plus a per-page element map for the
   engine's two-pass resolution.
 - **Footnotes** — `float: footnote`, `::footnote-call`/`::footnote-marker`,
-  page-bottom area (block-end for vertical writing).
+  measured page-bottom area with reserved content space and a horizontal
+  pagination solver; block-end margin for vertical writing.
 - **Arbitrary `@page` sizes** (`size: 210mm 14mm`) for band documents.
 - **Vertical writing modes** — pagination, rotated/wrapped margin boxes and
   footnotes.
@@ -180,9 +181,10 @@ The 44-patch series is grouped by concern rather than as one blob:
 - **Vertical margin boxes/footnotes** rotate with the page writing mode and wrap
   into lines/columns. Page content handles upright text, ruby and bidi; upright
   typography inside margin boxes is not implemented.
-- **Footnotes** are painted in the bottom page margin (above the footer) and do
-  not change content pagination; long notes shrink and fall back to upward
-  overlap rather than continuing onto the next page.
+- **Footnotes** reserve measured space on horizontal single-column pages and
+  paint in the freed content band. Vertical/flipped writing still uses the
+  block-end margin; overflow policy, continuation onto the next page and true
+  footnote subtree layout remain (see `plans/001-true-gcpm-footnotes.md`).
 - **Fixed-height multi-column fragmentation.** The native engine neutralises a
   fixed `height`/`max-height` on multicol rules with visible overflow (inline
   `<style>`, linked CSS, and inline `style=` attributes) so the box fragments
