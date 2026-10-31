@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Paged Media: named pages parsing</title>
+<link rel="help" href="https://www.w3.org/TR/css-page-3/#using-named-pages">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @page invoice { size: A4; }
+  #invoice { page: invoice; }
+</style>
+<div id="invoice">Invoice</div>
+<script>
+  test(() => {
+    const value = getComputedStyle(document.querySelector("#invoice"))
+      .getPropertyValue("page");
+    assert_equals(value, "invoice");
+  }, "page accepts a <custom-ident>");
+
+  test(() => {
+    const names = [];
+    for (const sheet of document.styleSheets) {
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSPageRule)
+          names.push(rule.selectorText);
+      }
+    }
+    assert_true(names.some(s => s.includes("invoice")), `@page invoice is exposed: ${names}`);
+  }, "@page name is exposed in the CSSOM");
+</script>

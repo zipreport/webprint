@@ -1,0 +1,71 @@
+# WebPrint
+
+Server-side HTML/CSS → PDF engine for large-scale document generation
+(invoices, statements, reports). WebPrint renders with a **WebKitGTK 6.0**
+headless session and extends WebKit's print path with native CSS Paged Media,
+so documents do not need a JavaScript pagination polyfill.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `engine/` | Headless WebKitGTK print engine, warm sessions, `target-counter()` helper |
+| `api/` | `webprint_render.py` command-line interface |
+| `runtime/` | Warm worker (reused view, recycling, overlays, post-processing) |
+| `pdf/` | Outline, metadata/PDF-A post-processing, validation, styled overlay merge |
+| `scripts/` | Build/test/render entry points and the sandbox wrapper |
+| `tests/` | Render, differential, runtime, security and PDF test modules |
+| `benchmark/` | Deterministic corpus, competitor harness and results |
+| `engine/webkit-fork/` | WebKitGTK pin, patch series, rebase/build tooling |
+| `docs/` | Architecture notes, upstream proposal, licensing checklist, ADRs |
+
+Start with [`docs/architecture/overview.md`](docs/architecture/overview.md) for
+the component map, and [`webprint_status.md`](webprint_status.md) for the
+current state and remaining work.
+
+## Quick start
+
+The engine links the from-source WebKitGTK build and runs inside its Docker
+image:
+
+```bash
+# Build WebKitGTK 2.54.1 with the WebPrint patch series (Docker)
+cd engine/webkit-fork && GTK4=ON ./build.sh
+
+# Render HTML -> PDF
+./scripts/webprint6.sh render page.html -o out.pdf
+
+# Styled header/footer bands
+./scripts/webprint-overlay.sh page.html out.pdf header.html footer.html
+
+# Metadata, outline, PDF/A-2b, then validate
+./scripts/webprint-pdf.sh apply in.pdf -o out.pdf --source-html page.html \
+  --outline auto --pdfa 2b
+./scripts/webprint-validate.sh out.pdf --flavour 2b
+
+# Untrusted content: render with no network
+./scripts/webprint6-sandbox.sh render page.html -o out.pdf
+
+# Full test suite (container + xvfb)
+./scripts/webprint-test.sh
+```
+
+## Supported paged-media features
+
+- `@page` margin boxes (all 16), `counter(page)`/`counter(pages)`,
+  `:first`/`:left`/`:right`/`:nth()`/`:blank`, named pages, arbitrary page sizes.
+- `string-set` / `string()` running content with `first`/`start`/`last`.
+- `content: element(name)` running elements (render-subtree paint; wide content
+  is scaled to fit).
+- `target-counter()` (two-pass), `float: footnote` with `::footnote-call` and
+  `::footnote-marker`.
+- Vertical writing modes for pagination, margin boxes and footnotes.
+
+Known limitations are tracked in [`webprint_status.md`](webprint_status.md) and
+[`docs/upstream-proposal.md`](docs/upstream-proposal.md).
+
+## License
+
+LGPL-2.1-or-later. See `LICENSE`, `THIRD_PARTY_NOTICES.md` and
+`docs/adr/0001-licensing.md`. Redistribution of the WebKitGTK fork must comply
+with the LGPL; complete `docs/licensing-signoff.md` before a public release.

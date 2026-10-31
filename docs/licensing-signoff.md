@@ -22,18 +22,23 @@ release; record the reviewer and date.
 
 ## Checklist
 
-- [ ] `LICENSE` present and matches the project license.
-- [ ] `THIRD_PARTY_NOTICES.md` lists every component above with its license.
+- [x] `LICENSE` present and matches the project license (verified 2026-10-31).
+- [x] `THIRD_PARTY_NOTICES.md` lists every component above with its license
+      (verified 2026-10-31).
 - [ ] Released artifacts include the notices and license texts for
       Ghostscript/veraPDF/poppler/Java (separate processes).
 - [ ] Source offer/pointer for the LGPL fork and the GPL/AGPL tools is reachable
       from the release.
 - [ ] The fork is distributed as source (patches are not sufficient for the
       LGPL library) or the exact corresponding source is offered.
-- [ ] The library is dynamically linked (LGPL relinkability) — confirm the
-      packaging does not statically link WebKitGTK.
-- [ ] No AGPL/GPL tool is linked in-process or bundled into WebPrint binaries.
-- [ ] Vendored Paged.js hash pin matches `PAGED_JS_SHA256`.
+- [x] The library is dynamically linked (LGPL relinkability) — `engine/webkit_engine.py`
+      loads WebKit 6.0 through GObject introspection (`libwebkitgtk-6.0.so`); no static
+      link (verified 2026-10-31).
+- [x] No AGPL/GPL tool is linked in-process or bundled into WebPrint binaries —
+      Ghostscript, veraPDF and poppler are invoked as separate processes via
+      `subprocess` (verified 2026-10-31).
+- [x] Vendored Paged.js hash pin matches `PAGED_JS_SHA256`
+      (`f59f3618…5269f`, verified 2026-10-31).
 - [ ] Human legal review completed.
 
 Reviewer: __________________  Date: __________

@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS GCPM: string-set and string() parsing</title>
+<link rel="help" href="https://www.w3.org/TR/css-gcpm-3/#setting-named-strings">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #source { string-set: chapter content(), section attr(data-section); }
+  #target { content: string(chapter, first); }
+</style>
+<div id="source" data-section="intro">Hello</div>
+<div id="target"></div>
+<script>
+  test(() => {
+    const value = getComputedStyle(document.querySelector("#source"))
+      .getPropertyValue("string-set");
+    assert_true(value.includes("chapter"), `string-set keeps the name: ${value}`);
+    assert_true(value.includes("content()"), `string-set keeps content(): ${value}`);
+  }, "string-set parses name and content()");
+
+  test(() => {
+    const value = getComputedStyle(document.querySelector("#target"))
+      .getPropertyValue("content");
+    assert_true(value.includes("string(chapter"), `content keeps string(): ${value}`);
+    assert_true(value.includes("first"), "string() keeps the first keyword");
+  }, "content accepts string() with a mode");
+</script>

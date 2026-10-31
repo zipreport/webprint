@@ -1,6 +1,7 @@
 # WebPrint — status, code management, and upstream strategy
 
-_Last updated: 2026-10-16. Companion to `webprint_implementation_plan.md`._
+_Last updated: 2026-10-31. Companion to `webprint_implementation_plan.md`;
+architecture in `docs/architecture/overview.md`._
 
 ## 1. What WebPrint is
 
@@ -53,14 +54,24 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
 Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped), JS off, no polyfill:
 - **`@page` margin boxes** — all 16 (`@top-*`, `@bottom-*`, corners, rotated
   left/right), `counter(page)`/`counter(pages)`, per-box `font-size`/`color`,
-  `:first`/`:left`/`:right`, and margin-box-only `@page` rules. Exposed in the
-  CSSOM as `CSSPageRule.cssRules` → `CSSMarginRule` (`name`, `style`).
-  **Not** implemented: named pages (`page: name`) and `:blank`/`:nth()`
-  (tracked in `patch_plan.md`). The `:first`/`:left`/`:right` cascade is
-  resolved per box name (no overprint).
+  `:first`/`:left`/`:right`/`:nth(An+B)`/`:blank`, named pages
+  (`page: name`), and margin-box-only `@page` rules. Exposed in the CSSOM as
+  `CSSPageRule.cssRules` → `CSSMarginRule` (`name`, `style`). The
+  `:first`/`:left`/`:right` cascade is resolved per box name (no overprint).
 - **`string-set` / `string()`** running content — new computed type
-  `Style::NamedStrings`, per-page resolution from element `content()`.
+  `Style::NamedStrings`, per-page resolution from element `content()`, with
+  `first`/`start`/`last` modes.
+- **`content: element(name)`** — running elements paint their render subtree
+  (backgrounds, gradients, borders, text, inline images, transforms) when they
+  fit the margin box; wider content is scaled to fit (text re-layout at the box
+  width remains).
+- **`target-counter()`** — typed content plus a per-page element map for the
+  engine's two-pass resolution.
+- **Footnotes** — `float: footnote`, `::footnote-call`/`::footnote-marker`,
+  page-bottom area (block-end for vertical writing).
 - **Arbitrary `@page` sizes** (`size: 210mm 14mm`) for band documents.
+- **Vertical writing modes** — pagination, rotated/wrapped margin boxes and
+  footnotes.
 - Milestones: M1 (parse+CSSOM) → M3a (paint spike) → M3 (all boxes + style) →
   M4 (`string-set`). Measured ~2.7x faster than Paged.js, native speed.
 
@@ -73,89 +84,96 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
 ### 2.8 Test suite
 - `scripts/webprint-test.sh` runs `tests/run_all.py` in the build container
   (WebKit 6.0 env + xvfb). Modules: `render/` (native margin boxes, string-set,
-  `@page` sizes, Paged.js), `security/` (policy, network), `runtime/` (warm
-  worker), `pdf/` (outline, overlay, postprocess + veraPDF). State: 9/9 modules.
+  `@page` sizes, target pages, footnotes, vertical), `differential/` (native vs
+  Paged.js), `security/` (policy, network), `runtime/` (warm worker), `pdf/`
+  (outline, overlay, postprocess + veraPDF). State: **13/13 modules pass**
+  (2026-10-31).
 - Remaining gaps are gated (shown as SKIP) and tracked in `patch_plan.md`
-  (e.g. `:first` margin-box cascade = H7; bwrap sandbox case needs host/CI
-  privileges).
+  (e.g. bwrap sandbox case needs host/CI privileges). `tests/security` and the
+  WebKit-independent `tests/pdf` modules also run on GitHub-hosted runners.
 
 ## 3. How the new code is managed
 
 **Application code** (`engine/`, `api/`, `runtime/`, `pdf/`, `scripts/`,
-`benchmark/`, `tests/`) is plain files in this repository. **This repository is
-not currently under git** (a follow-up should move it into its own repo).
+`benchmark/`, `tests/`) and the fork tooling/patches are plain files in this
+repository, tracked in git at `git@github.com:zipreport/webprint.git`.
 
 **The WebKit fork is a git repository:**
-`git@github.com:zipreport/zwebkitgtk.git` (**private**). History:
+`git@github.com:zipreport/zwebkitgtk.git` (**private**). Current state:
 
 ```
-06d163d0  css: string-set / string() running content
-2644b542  css,print: native @page margin boxes (parse -> CSSOM -> paint)
-77f91282  WebKitGTK 2.52.6 (upstream base for the WebPrint fork)   [tag: webkitgtk-2.52.6]
-                                                                    [tag: webprint-2.52.6-r1]
+master                          integrated fork (2.54.1 base + delta)
+webprint/paged-media-2.54       reviewable feature branch on 2.54.1
+webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 ```
 
-- Base = pristine `webkitgtk-2.52.6.tar.xz` (sha256 pinned), committed as the
-  upstream snapshot and tagged `webkitgtk-2.52.6`.
-- Our changes are **two logical commits** on `master` (not one blob), so rebases
-  and review are manageable.
+- Base = pristine `webkitgtk-2.54.1.tar.xz` (sha256 pinned), committed as the
+  upstream snapshot and tagged `webkitgtk-2.54.1`.
+- Our changes are **logical commits** (not one blob), so rebases and review are
+  manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch `patches/webprint-paged-media.patch`
-  (`patches/MANIFEST.txt`, **31 files / ~1.4k lines**) is kept as a portable
-  artifact equivalent to the two commits.
+  tarball patch series `patches/series/` (**44 patches**) and the aggregated
+  `patches/webprint-paged-media-2.54.patch` (**50 files**) are kept as portable
+  artifacts equivalent to the commits.
 
 ## 4. Upstream merge strategy (proposed)
 
 Goal: keep our delta **small, isolated, and rebasable** so we can track WebKit
 releases with bounded effort, and upstream what is generally useful.
 
-1. **Move to a git-based fork.** `git clone` WebKit at tag `webkitgtk-2.52.6`,
-   create branch `webprint/paged-media`, and land the change set as **logical
-   commits** (see the split below). Derive them from the generated patch; the
-   tarball flow becomes a fallback only.
+1. **Git-based fork (done).** The fork is cloned from tag `webkitgtk-2.54.1`
+   with the delta on `webprint/paged-media-2.54`; the patch series is generated
+   from those logical commits. The tarball flow (`rebase.sh`) is the fallback.
 2. **Keep the delta surgical.** Prefer additive files (`CSSMarginRule.*`,
    `StyleNamedStrings.*`); the only wide-reaching edits are
    `StyleRule.h`, `StyleComputedStyleBase.h`, and `CSSProperties.json` (regenerate
    the style system), plus localized parser/print changes. No refactors.
-3. **Rebase cadence.** Track WebKitGTK stable tags (2.52.x → 2.54.x → …). Rebase
-   `webprint/paged-media` onto the next tag; resolve conflicts in the ~10
+3. **Rebase cadence.** Track WebKitGTK stable tags (2.54.x → 2.56.x → …). Rebase
+   `webprint/paged-media-2.54` onto the next tag; resolve conflicts in the ~10
    non-additive files; run the full test/benchmark suite; publish a rebase report.
-   A scheduled CI job does this and opens a PR on the fork.
+   A scheduled CI job detects drift and runs the patch-application dry run.
 4. **Upstream the standards-shaped parts.** `CSSMarginRule`/`CSSPageRule` group
    rule, `string-set`/`string()`, and the margin-box paint are spec-defined; propose
    them to WebKit (bugzilla) and add WPT cases. Smaller fork = cheaper rebases.
 5. **CI in Docker.** Cached ccache image → build → paged-media fixtures (golden
    image + PDF-structural + text) → **Blink differential** (Chrome is the only
    other engine with native margin boxes) → veraPDF → security + perf gates.
-6. **Patch hygiene.** Ship `git format-patch` output rather than an extracted
-   tree; tag fork releases (`webprint-2.52.6-r1`) so engine and worker pin a
-   known WebKit revision + patch series.
+6. **Patch hygiene.** Ship the `patches/series/` series (or `git format-patch`
+   output) rather than an extracted tree; tag fork releases
+   (`webprint-2.54.1-r1`) so engine and worker pin a known WebKit revision +
+   patch series.
 7. **Licensing.** WebCore is **LGPL-2.1** (some BSD/MIT). A modified fork imposes
    source-availability obligations on redistribution; track them before any
    commercial ship (dynamically link or isolate as needed).
 
-### Commit split (landed)
-- `2644b542` **css,print: native @page margin boxes** — `@page` margin at-rules →
-  `StyleRuleMargin`, `StyleRulePage : StyleRuleGroup`, `CSSMarginRule`,
-  `CSSPageRule : CSSGroupingRule`; plus `PrintContext::marginBoxesForPage` and
-  `WebPrintOperationGtk` paint (all 16 boxes, counters, font/color).
-- `06d163d0` **css: string-set / string() running content** — `Style::NamedStrings`,
-  the `string-set` property, the `string()` function/keyword, and per-page
-  resolution in `PrintContext`.
+### Feature split (landed)
+The 44-patch series is grouped by concern rather than as one blob:
+- **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
+  named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
+- **Running content** — `string-set`/`string()` modes and
+  `content: element(name)` (styled runs, images, boxes, positions, subtree).
+- **Cross-references** — typed `target-counter()` and the per-page element map.
+- **Footnotes** — parsing/pseudos, page-bottom area, call marker, reflow
+  reservation, fit and margin layout.
+- **Writing modes** — vertical margin boxes and vertical footnotes.
+- **Engine fixes** — 2.54.1 API adaptation, multicol height normalisation,
+  margin-content hang, and page-declaration ordering.
 
 ## 5. Remaining work
 
-- **`content: element()` box transplant** — a running element that fits the margin
-  box is painted as its real render subtree (backgrounds, gradients,
-  background images, borders, text, inline images, transforms). Wider elements
-  fall back to captured geometry/flow wrapping (text, backgrounds, borders,
-  `<br>`); re-layout at the box width is the remaining step for wide content.
+- **`content: element()` box transplant** — a running element is painted as its
+  real render subtree (backgrounds, gradients, background images, borders,
+  text, inline images, transforms). Content wider than the margin box is scaled
+  uniformly to fit, preserving fidelity; re-layout (reflowing text at the box
+  width rather than scaling) remains the next refinement.
 - **Warm workers** re-apply per-render page sizes and render overlay bands
   in-session (no dedicated process). `--paged` works with an explicit
   `base_uri`; inline `style=` multicol heights are normalised.
 - **`target-counter()`** stays two-pass: forward references make a true
   single-pass resolution circular.
-- **CI + rebase automation**, WPT/upstream proposals, licensing sign-off.
+- **Upstream submission** — WPT skeletons are prepared in `docs/wpt/`; filing
+  the WebKit bugzilla entry and running the WPT lint/harness is the next step.
+  **Licensing sign-off** needs human legal review before a public release.
 
 ### Known limitations (deferred)
 

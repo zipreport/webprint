@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Paged Media: margin at-rules in the CSSOM</title>
+<link rel="help" href="https://www.w3.org/TR/css-page-3/#margin-at-rules">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @page {
+    margin: 20mm;
+    @top-left { content: "left"; color: rgb(255, 0, 0); }
+    @bottom-center { content: counter(page); }
+  }
+</style>
+<script>
+  function pageRule() {
+    for (const sheet of document.styleSheets) {
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSPageRule)
+          return rule;
+      }
+    }
+    return null;
+  }
+
+  test(() => {
+    const rule = pageRule();
+    assert_not_equals(rule, null, "an @page rule is exposed");
+    assert_true("cssRules" in rule, "CSSPageRule is a grouping rule");
+  }, "@page exposes nested margin rules");
+
+  test(() => {
+    const rule = pageRule();
+    assert_not_equals(rule, null);
+    const margins = [...rule.cssRules].filter(r => r instanceof CSSMarginRule);
+    assert_equals(margins.length, 2, "two margin rules are present");
+    assert_equals(margins[0].name, "top-left");
+    assert_equals(margins[0].style.getPropertyValue("content"), '"left"');
+    assert_equals(margins[0].style.getPropertyValue("color"), "rgb(255, 0, 0)");
+    assert_equals(margins[1].name, "bottom-center");
+  }, "CSSMarginRule exposes name and declarations");
+</script>

@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Paged Media: per-margin-box cascade for :first</title>
+<link rel="help" href="https://www.w3.org/TR/css-page-3/#cascading-and-page-context">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @page {
+    @top-left { content: "all"; color: rgb(0, 0, 0); }
+    @top-right { content: "right"; }
+  }
+  @page :first {
+    @top-left { content: "first"; }
+  }
+</style>
+<script>
+  function marginRules(pageRule) {
+    const out = new Map();
+    for (const rule of pageRule.cssRules) {
+      if (rule instanceof CSSMarginRule)
+        out.set(rule.name, rule);
+    }
+    return out;
+  }
+
+  test(() => {
+    const pages = [];
+    for (const sheet of document.styleSheets) {
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSPageRule)
+          pages.push(rule);
+      }
+    }
+    assert_greater_than_equal(pages.length, 2, "@page and @page :first are exposed");
+
+    // The cascade is resolved when margin boxes are generated. Parsing must
+    // still preserve both declarations so the print implementation can apply
+    // the per-name cascade.
+    const first = pages.find(r => r.selectorText.includes(":first"));
+    assert_not_equals(first, undefined, ":first page rule is present");
+    const margins = marginRules(first);
+    assert_true(margins.has("top-left"));
+    assert_equals(margins.get("top-left").style.getPropertyValue("content"), '"first"');
+    assert_false(margins.has("top-right"), ":first does not inherit undeclared boxes");
+  }, ":first keeps only its own margin-box declarations");
+</script>

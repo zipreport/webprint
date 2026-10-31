@@ -11,7 +11,7 @@ and stay out.
 
 ## Delta
 
-- Base: WebKitGTK 2.54.1, 49 source files, ~3.5k lines
+- Base: WebKitGTK 2.54.1, 50 source files, ~4.2k lines
   (`engine/webkit-fork/patches/webprint-paged-media-2.54.patch`, with a
   reviewable split in `engine/webkit-fork/patches/series/`).
 - Gated at runtime by the `WebPrintPagedMedia` setting, so default WebKit
@@ -56,11 +56,9 @@ Each step can land with tests and no behaviour change until the paint step.
   `tests/differential/test_differential.py` (native vs Paged.js).
 - The fork patch series applies cleanly to the pristine 2.54.1 tarball
   (`engine/webkit-fork/rebase.sh`).
-- WPT candidates (not yet written):
-  `css/css-page/margin-boxes-*`, `css/css-gcpm/string-set-*`,
-  `css/css-gcpm/running-elements-*`, `css/css-content/element-*`,
-  `css/css-page/named-pages-*`, `css/css-gcpm/target-counter-*`,
-  `css/css-gcpm/footnotes-*`, `css/css-writing-modes/print-margin-boxes-*`.
+- WPT skeletons are in `docs/wpt/` (margin boxes, cascade, `string-set`,
+  running elements, named pages), with candidate print-reftest names in
+  `docs/wpt/README.md`.
 
 ## Open questions for upstream
 
@@ -78,10 +76,10 @@ Each step can land with tests and no behaviour change until the paint step.
 
 - Footnotes are painted in the bottom margin (no pagination feedback); long
   notes shrink/overlap rather than continuing.
-- `content: element()` paints the running element's render subtree when it fits
-  the margin box (gradients, background images, transforms, exact text); wider
-  content uses captured geometry/flow (no gradients/transforms) until a
-  re-layout-at-box-width path exists.
+- `content: element()` paints the running element's render subtree
+  (gradients, background images, transforms, exact text) and scales content that
+  is wider than the margin box to fit; re-layout at the box width is still
+  outstanding.
 - Tiled/fixed-height multicol is normalised in the engine, not upstream.
 - Vertical margin boxes wrap as rotated lines rather than full vertical
   typography (`text-orientation`).

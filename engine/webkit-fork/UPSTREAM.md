@@ -26,7 +26,8 @@ Review: `git log webkitgtk-2.54.1..webprint/paged-media-2.54` and
 ## Rebase to 2.54.1 (performed)
 
 `git rebase webkitgtk-2.54.1 webprint/paged-media` was run for real and pushed as
-branch **`webprint/paged-media-2.54`** (master stays on the working 2.52.6 line).
+branch **`webprint/paged-media-2.54`**; `master` is now the integrated 2.54.1
+tree (2.52.6 branches are archived).
 
 Git-level result: both commits replayed. Conflicts resolved — 6 files in the
 margin-box commit, 5 in the string-set commit (`Sources.txt`, `CSSValueKeywords.in`,
@@ -53,7 +54,8 @@ Port notes (2.54.1 refactored the value model):
 `/usr/local/libexec/webkitgtk-6.0`, so to run the 2.54.1 build:
 `BUILD_DIR=/build/build254 engine/webkit-fork/setup-runtime.sh`, then point
 `LD_LIBRARY_PATH`/`GI_TYPELIB_PATH`/`WEBKIT_EXEC_PATH` at `/build/build254`.
-Restage with `BUILD_DIR=/build/build` to return to 2.52.6.
+The 2.52.6 build tree is kept only for archaeology; `PIN` and the runtime
+target 2.54.1 (`/build/build254`).
 
 ## Rebase trial notes (reference)
 
@@ -78,12 +80,13 @@ reproducible: `git rebase webkitgtk-2.54.1 webprint/paged-media`.
 
 1. **Detect.** `./check-upstream.sh` scrapes https://webkitgtk.org/releases/ and
    compares the latest stable against `PIN`. A scheduled CI job
-   (`.github/workflows/upstream.yml`) runs it weekly and emails/opens an issue on
-   drift. (Equivalent source: WebKit/WebKit tags `webkitgtk-<ver>` via the GitHub
+   (`.github/workflows/upstream.yml`) runs it weekly, opens an issue on drift, and
+   runs `rebase.sh` as a dry run against the new tarball (conflict log artifact).
+   (Equivalent source: WebKit/WebKit tags `webkitgtk-<ver>` via the GitHub
    API.)
 2. **Rebase.** `./rebase.sh <ver>` fetches+checksums the new tarball, extracts it,
-   and re-applies `patches/series/*.patch` (3-way `git apply`, then `patch -p1`
-   fallback), reporting conflicts. Conflicts are expected only in the ~10
+   and re-applies the 44-patch `patches/series/*.patch` (3-way `git apply`, then
+   `patch -p1` fallback), reporting conflicts. Conflicts are expected only in the ~10
    non-additive files (parser, `StyleRule.h`, `StyleComputedStyleBase.h`,
    `PrintContext.cpp`, `WebPrintOperationGtk.cpp`).
 3. **Verify.** Build in Docker (`build.sh`, ccache) and run the gates below.

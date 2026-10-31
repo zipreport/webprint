@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS GCPM: position: running() and content: element() parsing</title>
+<link rel="help" href="https://www.w3.org/TR/css-gcpm-3/#running-elements">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #header { position: running(page-header); }
+  #copy { content: element(page-header); }
+</style>
+<div id="header">Title</div>
+<div id="copy"></div>
+<script>
+  test(() => {
+    const value = getComputedStyle(document.querySelector("#header"))
+      .getPropertyValue("position");
+    assert_equals(value, "running(page-header)");
+  }, "position accepts running(<custom-ident>)");
+
+  test(() => {
+    const value = getComputedStyle(document.querySelector("#copy"))
+      .getPropertyValue("content");
+    assert_true(value.includes("element(page-header)"), `content keeps element(): ${value}`);
+  }, "content accepts element(<custom-ident>)");
+</script>
