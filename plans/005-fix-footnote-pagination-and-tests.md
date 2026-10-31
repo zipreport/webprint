@@ -3,14 +3,23 @@
 > **Executor instructions**: Follow the steps in order. Run every verification
 > and confirm the expected result before moving on. If a STOP condition occurs,
 > stop and report. This plan supersedes the remaining work in plan 004 and
-> builds on the source state at commit `a685586`. The branch HEAD is `0e485cb` (plan file commit); do not check out `a685586`.
+> builds on the source state at commit `a685586`. The branch HEAD is `28b59bc`
+> (plan file commit); do not check out `a685586`.
+>
+> **Drift check (run first)**: `git diff --stat a685586..HEAD -- tests/render/test_footnotes.py engine/webkit-fork/patches` — expected empty for source/test state. The WebKit build tree is untracked; read the Current state excerpts against the live files anyway.
+>
+> **Execution mode (operator override, 2026-10-31):** run directly in the main
+> checkout `.` against the existing
+> `engine/webkit-fork/build` tree. Do **not** create a worktree. Do **not**
+> commit or push; leave changes in the working tree for the reviewer. Skip the
+> plan's "commit per step" instruction.
 
 ## Status
 
 - **Priority**: P1
 - **Effort**: M
 - **Risk**: MED
-- **Depends on**: — (builds on source state `a685586`; branch HEAD `0e485cb`)
+- **Depends on**: — (builds on source state `a685586`; branch HEAD `28b59bc`)
 - **Category**: bug
 - **Planned at**: commit `a685586`, 2026-10-31
 - **Issue**: —
