@@ -11,6 +11,9 @@ jobs:
     permissions:
       issues: write
       contents: read
+    outputs:
+      drift: ${{ steps.check.outputs.drift }}
+      latest: ${{ steps.check.outputs.latest }}
     steps:
       - uses: actions/checkout@v4
 
@@ -19,8 +22,10 @@ jobs:
         run: |
           set +e
           bash engine/webkit-fork/check-upstream.sh
+          latest="$(bash engine/webkit-fork/check-upstream.sh --latest)"
           bash engine/webkit-fork/check-upstream.sh --quiet
           echo "drift=$?" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
 
       - name: Open an issue on drift
         if: steps.check.outputs.drift == '1'
@@ -29,6 +34,7 @@ jobs:
           script: |
             const fs = require('fs');
             const pin = fs.readFileSync('engine/webkit-fork/PIN', 'utf8').trim();
+            const latest = `${{ steps.check.outputs.latest }}`;
             const title = `WebKitGTK rebase available (pinned ${pin})`;
             const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner, repo: context.repo.repo, state: 'open', labels: 'upstream'
@@ -37,5 +43,56 @@ jobs:
             await github.rest.issues.create({
               owner: context.repo.owner, repo: context.repo.repo,
               title, labels: ['upstream'],
-              body: `A newer stable WebKitGTK release is available.\n\nRun:\n\`\`\`\ncd engine/webkit-fork && ./rebase.sh <version>\n\`\`\`\nThen build (Docker) and run the gates in \`engine/webkit-fork/UPSTREAM.md\` before updating \`PIN\`.`
+              body: `WebKitGTK **${latest}** is available (pinned ${pin}).\n\n` +
+                `The \`rebase-dry-run\` job downloads the release and applies ` +
+                `\`engine/webkit-fork/patches/series/\`; see its artifact for conflicts.\n\n` +
+                `Run:\n\`\`\`\ncd engine/webkit-fork && ./rebase.sh ${latest}\n\`\`\`\n` +
+                `Then build (Docker) and run the gates in \`engine/webkit-fork/UPSTREAM.md\` ` +
+                `before updating \`PIN\`.`
             });
+
+  # Validate the patch series against the new upstream tarball without building.
+  # This turns "a release exists" into an actionable conflict report.
+  rebase-dry-run:
+    needs: check
+    if: needs.check.outputs.drift == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply the patch series to the new tarball
+        id: rebase
+        continue-on-error: true
+        run: |
+          set +e
+          bash engine/webkit-fork/rebase.sh "${{ needs.check.outputs.latest }}" \
+            2>&1 | tee rebase-dry-run.log
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Rebase dry run: WebKitGTK ${{ needs.check.outputs.latest }}"
+            echo
+            if [ "$rc" -eq 0 ]; then
+              echo "All patches applied cleanly."
+            else
+              echo "One or more patches conflicted; inspect the log artifact."
+            fi
+            echo
+            echo '```'
+            tail -n 60 rebase-dry-run.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: Upload rebase log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebase-dry-run-${{ needs.check.outputs.latest }}
+          path: |
+            rebase-dry-run.log
+            engine/webkit-fork/build/**/*.rej
+            engine/webkit-fork/build/**/*.orig
+          if-no-files-found: ignore
+          retention-days: 30

@@ -15,6 +15,11 @@ LATEST="$(timeout 40 curl -fsSL https://webkitgtk.org/releases/ 2>/dev/null \
 if [ "${1:-}" = "--quiet" ]; then
   [ -n "$LATEST" ] && [ "$LATEST" != "$PIN" ] && exit 1 || exit 0
 fi
+if [ "${1:-}" = "--latest" ]; then
+  [ -n "$LATEST" ] || exit 1
+  printf '%s\n' "$LATEST"
+  exit 0
+fi
 echo "pinned:        $PIN"
 echo "latest stable: ${LATEST:-<unknown>}"
 if [ -n "$LATEST" ] && [ "$LATEST" != "$PIN" ]; then
