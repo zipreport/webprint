@@ -595,6 +595,36 @@ def main():
     c.check("element() paints a narrow subtree with gradients", red and blue,
             f"ppm={gppm[:1]} red={red} blue={blue}")
 
+    # A running element wider than its margin box is scaled to fit instead of
+    # falling back to lossy flow (or painting nothing for a text-less box).
+    wide = write(os.path.join(work, "wide.html"),
+                 '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                 '.w{position:running(hdr);display:block;width:300px;height:12px;'
+                 'background:#ff0000}'
+                 'body{font-family:sans-serif}</style>'
+                 '<body><div class="w">WIDEHDR</div><p>Body</p></body>')
+    o26 = os.path.join(work, "wide.pdf")
+    WebKitEngine().render(wide, o26)
+    subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                    o26, os.path.join(work, "wd")], check=False, timeout=30)
+    wppm = [f for f in os.listdir(work) if f.startswith("wd") and f.endswith(".ppm")]
+    red_xs = []
+    if wppm:
+        with open(os.path.join(work, wppm[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        for y in range(0, max(1, height // 4)):
+            for x in range(width):
+                i = (y * width + x) * 3
+                if pixels[i] > 180 and pixels[i + 1] < 100 and pixels[i + 2] < 100:
+                    red_xs.append(x)
+    span = (max(red_xs) - min(red_xs)) if red_xs else 0
+    c.check("element() scales wide content into the margin box",
+            bool(red_xs) and span <= 70,
+            f"ppm={wppm[:1]} width={span} xs={len(red_xs)}")
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
