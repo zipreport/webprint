@@ -13,16 +13,20 @@ otherwise.
 - **Verification**: Route A was rejected as XL. Route B plan 004 was tightened
   through multiple cold reads and premise-verifier passes; the final pass
   confirmed the fallback, font scaling, truncation, predicate timing and patch
-  checks, and recorded `Premise verified: 2026-10-31`.
-- **Merged review**: not run.
+  checks, and recorded `Premise verified: 2026-10-31`. Post-execution branch
+  review then found a HIGH blank-page regression and hollow tests; 004 is
+  BLOCKED.
+- **Branch review**: run 2026-10-31 at `2c7068b` vs `origin/master`; findings in
+  plan 004. Not a merged review.
+- **Merged review**: not run; one plan branch, not merged.
 
 ## Execution order & status
 
 | Plan | Title | Priority | Effort | Depends on | Status | Issue |
 |------|-------|----------|--------|------------|--------|-------|
-| 001  | True CSS GCPM footnotes (decision record) | P1 | L | — | SUPERSEDED — Route A selected; replaced by 002 (A1) | — |
-| 002  | Route A1: real inline call and out-of-flow footnote body | P1 | L | 001 + design decision | BLOCKED — superseded by the A1a spike in 003 | — |
-| 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | SUPERSEDED — Route B selected; replaced by 004 | — |
+| 001  | True CSS GCPM footnotes (decision record) | P1 | L | — | SUPERSEDED — replaced by 004 (Route B) | — |
+| 002  | Route A1: real inline call and out-of-flow footnote body | P1 | L | 001 + design decision | REJECTED — Route A abandoned; superseded by 004 | — |
+| 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | REJECTED — Route A XL scope not authorized; Route B selected | — |
 | 004  | Contain the approximate footnote path (Route B) | P1 | M | — | BLOCKED — post-review HIGH: one-page footnote docs gain a blank page; reservation test cannot fail; see plan 004 | — |
 
 ## Dependency notes
