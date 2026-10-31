@@ -28,9 +28,9 @@
   run): the one-page fixture renders as one page; scoped footnotes suite 18/18;
   full suite 13/13; every falsifiability row reproduced; patch 0047 applies to
   `/tmp/wk-pre-005` and the aggregate applies to pristine 2.54.1.
-- **Review result**: APPROVED (2026-10-31) — scope clean, tests hardened, all
-  falsifiability rows fail for the stated reasons. Changes remain uncommitted
-  in `feature/gcpm-footnotes`; commit/merge is the operator's decision.
+- **Review result**: APPROVED and committed (2026-10-31) — scope clean, tests
+  hardened, all falsifiability rows fail for the stated reasons. Commit
+  `a998e72` on `feature/gcpm-footnotes`; not merged.
 
 ## Why this matters
 
