@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Footnote Phase A: `float: footnote` and the ::footnote-call/::footnote-marker
-pseudo-elements are recognised (no page-bottom layout yet; the footnote content
-still renders in flow)."""
+"""CSS GCPM footnotes: parsing, pseudo-elements, page-bottom layout and space
+reservation (the note body is painted in a reserved band above the footer)."""
 import os
 import sys
 import tempfile
@@ -91,6 +90,12 @@ def main():
         c.check("inline footnote copy hidden",
                 pdf_text(out3).count("Footnoteword") == 1,
                 f"count={pdf_text(out3).count('Footnoteword')}")
+        body_word_ys = [float(m.group(1)) for m in
+                        re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>(Bodyword|here)</word>', xml)]
+        c.check("footnote area does not overlap body content",
+                "Footnoteword" in ys and body_word_ys
+                and ys["Footnoteword"] > max(body_word_ys),
+                f"fn_y={ys.get('Footnoteword')} body_max={max(body_word_ys) if body_word_ys else None}")
         call_ys = [float(m.group(1)) for m in
                    re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>1</word>', xml)]
         c.check("call marker drawn near the reference",
@@ -98,8 +103,9 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnote drawn near the page bottom", False, str(e))
 
-    # Footnotes live in the bottom margin and must not change content
-    # pagination; repeated renders must paginate identically.
+    # Footnotes reserve space in the page content box, so a document with
+    # footnotes needs at least as many pages as the same document without them,
+    # and repeated renders must paginate identically.
     from pypdf import PdfReader
     para = f"<p>{'lorem ipsum dolor sit amet ' * 30}</p>"
     no_fn = write(os.path.join(work, "nofn.html"),
@@ -109,7 +115,9 @@ def main():
                     '<style>@page{size:A5;margin:18mm}body{font-family:sans-serif}</style>'
                     '<body>' + para * 40 + '</body>')
     with_fn = write(os.path.join(work, "withfn.html"),
-                    '<style>@page{size:A5;margin:18mm}body{font-family:sans-serif}</style>'
+                    '<style>@page{size:A5;margin:18mm;'
+                    '@bottom-right{content:counter(pages)}}'
+                    'body{font-family:sans-serif}</style>'
                     '<body>' + "".join(
                         f"<p>{'lorem ipsum dolor sit amet ' * 30}"
                         f"<span style='float:footnote'>note</span></p>" for _ in range(40))
@@ -121,9 +129,10 @@ def main():
         pf = len(PdfReader(os.path.join(work, "withfn.pdf")).pages)
         WebKitEngine(timeout=180).render(with_fn, os.path.join(work, "withfn2.pdf"))
         pf2 = len(PdfReader(os.path.join(work, "withfn2.pdf")).pages)
-        c.check("footnotes do not affect pagination and are stable",
-                pf == pw and pf == pf2 and "note" in pdf_text(os.path.join(work, "withfn.pdf")),
-                f"with={pf}/{pf2} without={pw}")
+        ft = pdf_text(os.path.join(work, "withfn.pdf"))
+        c.check("footnotes reserve space and are stable",
+                pf >= pw and pf == pf2 and "note" in ft and str(pf) in ft,
+                f"with={pf}/{pf2} without={pw} counter(pages)={str(pf) in ft}")
     except Exception as e:  # noqa: BLE001
         c.check("footnotes do not affect pagination and are stable", False, str(e))
 
