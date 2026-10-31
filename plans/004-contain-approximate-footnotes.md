@@ -29,6 +29,9 @@
   - LOW/MED: the fallback painter no longer shrinks long notes.
   The original "fallback flag resets" falsifiability row was removed for the
   same unobservable-reset reason. Changes are uncommitted/blocked for rework.
+- **Execution status**: SUPERSEDED by plan 005 (2026-10-31). Plan 005 addresses
+  the blank trailing page, dangling call marker, fallback shrink and hollow
+  tests above; its rework is in the working tree pending review.
 
 ## Why this matters
 
@@ -377,4 +380,4 @@ Reviewer should distrust:
 - Keep one line model for reservation and paint; do not reintroduce
   `countLines()` in the painter.
 - Unsupported shapes must use the margin fallback and be named in docs/tests.
-- Patch count strings must track the series (currently 45).
+- Patch count strings must track the series (currently 47).

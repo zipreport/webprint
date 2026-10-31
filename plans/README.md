@@ -28,7 +28,7 @@ otherwise.
 | 002  | Route A1: real inline call and out-of-flow footnote body | P1 | L | 001 + design decision | REJECTED — Route A abandoned; superseded by 004 | — |
 | 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | REJECTED — Route A XL scope not authorized; Route B selected | — |
 | 004  | Contain the approximate footnote path (Route B) | P1 | M | — | SUPERSEDED — post-review fixes moved to 005 | — |
-| 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | IN PROGRESS — non-isolated execution authorized 2026-10-31; premise verified 2026-10-31 | — |
+| 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | DONE — `feature/gcpm-footnotes`, uncommitted working tree (approved 2026-10-31; commit/merge pending) | — |
 
 ## Dependency notes
 

@@ -24,6 +24,13 @@
 - **Planned at**: commit `a685586`, 2026-10-31
 - **Issue**: —
 - **Premise verified**: 2026-10-31, by coding:review-plan
+- **Execution result**: COMPLETE (2026-10-31, operator-authorized non-isolated
+  run): the one-page fixture renders as one page; scoped footnotes suite 18/18;
+  full suite 13/13; every falsifiability row reproduced; patch 0047 applies to
+  `/tmp/wk-pre-005` and the aggregate applies to pristine 2.54.1.
+- **Review result**: APPROVED (2026-10-31) — scope clean, tests hardened, all
+  falsifiability rows fail for the stated reasons. Changes remain uncommitted
+  in `feature/gcpm-footnotes`; commit/merge is the operator's decision.
 
 ## Why this matters
 
@@ -283,12 +290,12 @@ Reviewer should distrust:
 
 ## Done criteria
 
-- [ ] the host one-page fixture renders as 1 page with the note on page 1.
-- [ ] scoped suite passes with the new tests; full suite `13/13`.
-- [ ] every falsifiability row executed and captured.
-- [ ] patch 0047 applies to `/tmp/wk-pre-005`.
-- [ ] docs/plan statuses updated.
-- [ ] `git status` only in-scope + new patch.
+- [x] the host one-page fixture renders as 1 page with the note on page 1.
+- [x] scoped suite passes with the new tests; full suite `13/13`.
+- [x] every falsifiability row executed and captured.
+- [x] patch 0047 applies to `/tmp/wk-pre-005`.
+- [x] docs/plan statuses updated.
+- [x] `git status` only in-scope + new patch.
 
 ## STOP conditions
 

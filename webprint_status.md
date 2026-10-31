@@ -95,6 +95,9 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
 - Remaining gaps are gated (shown as SKIP) and tracked in `patch_plan.md`
   (e.g. bwrap sandbox case needs host/CI privileges). `tests/security` and the
   WebKit-independent `tests/pdf` modules also run on GitHub-hosted runners.
+- Test-only debug sink: `WEBPRINT_FOOTNOTE_DUMP=<path>` writes a
+  `page reserved lineSpacing lines text` record per page with footnotes; it is
+  operator-controlled and must never be exposed to document input.
 
 ## 3. How the new code is managed
 
@@ -116,7 +119,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**46 patches**) and the aggregated
+  tarball patch series `patches/series/` (**47 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**50 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -151,7 +154,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 46-patch series is grouped by concern rather than as one blob:
+The 47-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
