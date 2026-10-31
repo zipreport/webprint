@@ -27,14 +27,14 @@ otherwise.
 | 001  | True CSS GCPM footnotes (decision record) | P1 | L | — | SUPERSEDED — replaced by 004 (Route B) | — |
 | 002  | Route A1: real inline call and out-of-flow footnote body | P1 | L | 001 + design decision | REJECTED — Route A abandoned; superseded by 004 | — |
 | 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | REJECTED — Route A XL scope not authorized; Route B selected | — |
-| 004  | Contain the approximate footnote path (Route B) | P1 | M | — | BLOCKED — post-review HIGH: one-page footnote docs gain a blank page; reservation test cannot fail; see plan 004 | — |
+| 004  | Contain the approximate footnote path (Route B) | P1 | M | — | SUPERSEDED — post-review fixes moved to 005 | — |
+| 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | TODO — premise verification pending | — |
 
 ## Dependency notes
 
-- 004 is the Route B containment plan: restore the call-marker x, replace the
-  hidden-box measurement with text measurement, make the fallback predicate
-  real, clamp paint to the content box, and rename the feature to "approximate
-  footnotes (horizontal single-column)".
+- 005 fixes the issues found by the post-execution branch review: blank trailing
+  pages, dangling calls for dropped notes, fallback shrink, and hollow tests.
+  It builds on `feature/gcpm-footnotes` @ `a685586`.
 - 003 is superseded: Route A1a requires an XL render-tree/layout port.
 - A2 (pagination reflow + policies) and A3 (vertical/selectors/
   `target-counter`/WPT) are not planned; they depend on A1's model.
