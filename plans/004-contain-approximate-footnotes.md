@@ -15,11 +15,20 @@
 - **Planned at**: commit `615562c`, 2026-10-31
 - **Issue**: —
 - **Premise verified**: 2026-10-31, by coding:review-plan
-- **Review result**: DONE — approved on branch `feature/gcpm-footnotes` at
-  commit `3f0b03a`, not merged. The original "fallback flag resets"
-  falsifiability row was removed: the flag is re-derived before every render, so
-  removing the reset is unobservable. The reset remains defensive and is covered
-  by the warm-session test, not by a mutation row.
+- **Review result**: BLOCKED after post-execution branch review (2026-10-31).
+  Execution is green (13/13) but not landable:
+  - HIGH: short footnote documents gain a blank trailing page. The solver
+    slices to `documentRect().maxY()`, which is page-sized, so after reserving
+    the last page it emits an empty slice. A one-page document with one note is
+    2 pages, page 2 empty.
+  - HIGH: the reservation test (`pf >= pw`) can pass with reservation removed
+    and accepts the spurious page.
+  - MED: a note truncated to zero lines still paints its call marker.
+  - MED: the two-note test passes when the second note is dropped entirely.
+  - MED: the warm "fallback flag resets" test cannot detect a missing reset.
+  - LOW/MED: the fallback painter no longer shrinks long notes.
+  The original "fallback flag resets" falsifiability row was removed for the
+  same unobservable-reset reason. Changes are uncommitted/blocked for rework.
 
 ## Why this matters
 

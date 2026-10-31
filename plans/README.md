@@ -23,7 +23,7 @@ otherwise.
 | 001  | True CSS GCPM footnotes (decision record) | P1 | L | — | SUPERSEDED — Route A selected; replaced by 002 (A1) | — |
 | 002  | Route A1: real inline call and out-of-flow footnote body | P1 | L | 001 + design decision | BLOCKED — superseded by the A1a spike in 003 | — |
 | 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | SUPERSEDED — Route B selected; replaced by 004 | — |
-| 004  | Contain the approximate footnote path (Route B) | P1 | M | — | DONE — `feature/gcpm-footnotes` @ `3f0b03a`, not merged | — |
+| 004  | Contain the approximate footnote path (Route B) | P1 | M | — | BLOCKED — post-review HIGH: one-page footnote docs gain a blank page; reservation test cannot fail; see plan 004 | — |
 
 ## Dependency notes
 
