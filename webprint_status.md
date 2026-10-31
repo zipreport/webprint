@@ -67,9 +67,12 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   width remains).
 - **`target-counter()`** — typed content plus a per-page element map for the
   engine's two-pass resolution.
-- **Footnotes** — `float: footnote`, `::footnote-call`/`::footnote-marker`,
-  measured page-bottom area with reserved content space and a horizontal
-  pagination solver; block-end margin for vertical writing.
+- **Approximate footnotes (horizontal single-column)** — `float: footnote`,
+  `::footnote-call`/`::footnote-marker`, one line model shared by reservation
+  and paint, reserved content space, and cumulative truncation to the band.
+  Unsupported shapes use the bottom-margin fallback (vertical/flipped, RTL call
+  anchoring, tiled, multi-column, block-level notes, author insets, rich note
+  content, overflow/continuation, clip-window line cuts).
 - **Arbitrary `@page` sizes** (`size: 210mm 14mm`) for band documents.
 - **Vertical writing modes** — pagination, rotated/wrapped margin boxes and
   footnotes.
@@ -113,7 +116,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**44 patches**) and the aggregated
+  tarball patch series `patches/series/` (**46 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**50 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -148,7 +151,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 44-patch series is grouped by concern rather than as one blob:
+The 46-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
@@ -181,10 +184,15 @@ The 44-patch series is grouped by concern rather than as one blob:
 - **Vertical margin boxes/footnotes** rotate with the page writing mode and wrap
   into lines/columns. Page content handles upright text, ruby and bidi; upright
   typography inside margin boxes is not implemented.
-- **Footnotes** reserve measured space on horizontal single-column pages and
-  paint in the freed content band. Vertical/flipped writing still uses the
-  block-end margin; overflow policy, continuation onto the next page and true
-  footnote subtree layout remain (see `plans/001-true-gcpm-footnotes.md`).
+- **Footnotes are approximate (horizontal single-column), not true GCPM.** They
+  reserve measured space, share one line model with the painter, and truncate to
+  the reserved band. Vertical/flipped writing, RTL call anchoring, tiled pages,
+  multi-column, block-level notes, author `left`/`right` insets, rich note
+  content (images/bold runs), overflow/continuation and clip-window line cuts
+  use the bottom-margin fallback or remain unsupported. Tiled and multi-column
+  fallbacks are untested limitations: print forces one column
+  (`RenderBlockFlow.cpp`) and wide content is clipped to one tile
+  (`LocalFrameView.cpp`). See `plans/001-true-gcpm-footnotes.md`.
 - **Fixed-height multi-column fragmentation.** The native engine neutralises a
   fixed `height`/`max-height` on multicol rules with visible overflow (inline
   `<style>`, linked CSS, and inline `style=` attributes) so the box fragments

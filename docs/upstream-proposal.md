@@ -30,8 +30,12 @@ and stay out.
    block text and the element's font/color.
 4. **Cross-references** — `target-counter()` typed content and a per-page map
    (`PrintContext::targetPages()`) for engine-side two-pass resolution.
-5. **Footnotes** — `float: footnote`, `::footnote-call`/`::footnote-marker`
-   computed styles and content, page-bottom (or block-end for vertical) area.
+5. **Approximate footnotes (horizontal single-column)** — `float: footnote`,
+   `::footnote-call`/`::footnote-marker` computed styles and content, one line
+   model for reservation and paint, page-bottom area. Vertical/flipped, RTL
+   call anchoring, tiled, multi-column, block-level notes, author insets, rich
+   note content, overflow/continuation and clip-window line cuts are unsupported
+   and fall back to the bottom-margin path.
 6. **Writing modes** — vertical-writing margin-box rotation and wrapping;
    vertical footnote band.
 7. **Print context APIs** — margin boxes, footnotes, page writing mode, page map.
@@ -74,9 +78,11 @@ Each step can land with tests and no behaviour change until the paint step.
 
 ## Known gaps
 
-- Footnotes reserve measured space and reflow horizontal single-column pages;
-  overflow policy/continuation, vertical reflow and the real footnote subtree
-  are still outstanding.
+- Footnotes are an approximation for horizontal single-column pages: measured
+  reservation, a shared line model and band truncation. Vertical/flipped, RTL
+  call anchoring, tiled, multi-column, block-level notes, author insets, rich
+  note content, overflow/continuation and clip-window line cuts are unsupported;
+  the real footnote subtree and vertical reflow are still outstanding.
 - `content: element()` paints the running element's render subtree
   (gradients, background images, transforms, exact text) and scales content that
   is wider than the margin box to fit; re-layout at the box width is still

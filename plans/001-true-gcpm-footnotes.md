@@ -1,149 +1,173 @@
-# Plan: true CSS GCPM footnotes
+# Plan 001: True CSS GCPM footnotes
 
-Status: **phase 2 implemented** on branch `feature/gcpm-footnotes`
-(measured reservation + horizontal pagination solver + reserved-band paint).
-Phases 5–8 remain.
+> **Status: SUPERSEDED — Route A selected.** This decision record is replaced by
+> `plans/002-a1-inline-call-out-of-flow-body.md` (A1). A2 (pagination reflow and
+> policies) and A3 (vertical/selectors/target-counter) will be planned after A1
+> lands.
 
-Related: `footnote_plan.md` (original phased sketch), `docs/architecture/overview.md`.
+## Status
 
-## Goal
+- **Priority**: P1
+- **Effort**: L
+- **Risk**: HIGH
+- **Depends on**: operator decision (Route A vs Route B)
+- **Category**: direction
+- **Planned at**: commit `615562c`, 2026-10-31
+- **Issue**: —
+- **Premise verified**: n/a — blocked; the premise verifier rejected the
+  incremental fix (see "Why this is blocked").
 
-Replace the current "paint footnotes in the page margin" approximation with
-real CSS GCPM behavior:
+## Why this is blocked
 
-- `float: footnote` removes the note body from normal flow and keeps an inline
-  **call marker** at the reference point.
-- The note body is laid out (wrapped, styled, fragmented) in a **footnote area
-  at the bottom of the page content box**.
-- Body content **reserves space** for the footnote area; pagination is
-  recomputed until page membership and page count are stable.
-- Overflow is deterministic: a note that does not fit follows
-  `footnote-policy` (move the call/block, or continue the note on the next
-  page) instead of shrinking into an overlap.
-- Page-dependent outputs (`counter(pages)`, `target-counter()`, named pages,
-  `:blank`, `string()` first/last) use the **final** pagination.
+The branch `feature/gcpm-footnotes` implements a **clip-window approximation**:
+a hidden note box is measured, page clip rectangles are shortened, and notes are
+painted in the freed band. Three independent verifier passes found that this
+cannot be turned into true GCPM with localized fixes:
 
-## Non-goals (this plan)
+1. **The call marker cannot be recovered from the hidden box.** The parser
+   pins the note with `left:0; right:0` (`CSSParser.cpp:2064-2082`), so its
+   absolute x is the containing-block left. `RenderLayer::staticInlinePosition()`
+   is the *line start*, not the inline reference point
+   (`RenderBlockFlow.cpp:1340-1344,1433-1471`). The only correct source of the
+   call position is an inline sentinel / generated `::footnote-call` box, which
+   is the deferred out-of-flow model.
+2. **Page slices can cut lines and violate forced breaks.** Layout runs once at
+   the full page size (`LocalFrameView.cpp:6262-6298`); the solver only mutates
+   clip rects (`PrintContext.cpp:247-328`). `break-before/after` and line boxes
+   were computed for the old height. True reflow needs `RenderBlockFlow` /
+   `FloatingObjects` / `LocalFrameView` page layout, not a clip snap.
+3. **Measurement and paint are different engines.** Reservation uses the hidden
+   box height; the painter re-derives lines with `countLines()`
+   (`WebPrintOperationGtk.cpp:1049,1104`). `Footnote::height` is assigned but
+   never read (`PrintContext.h:167`).
+4. **Overflow policies cannot be implemented here.** `footnote-policy:
+   auto|line` means moving a block or line; clip rectangles cannot move content.
+5. **Supported shapes are silently skipped.** Vertical, flipped, tiled and
+   multi-column documents bypass the solver (`PrintContext.cpp:252`) while notes
+   still paint. `m_pageRects.size() == pageCount` is tautological because
+   `pageCount()` returns `m_pageRects.size()` (`PrintContext.h:69`).
 
-- Full `footnote-display: compact` typography and marginal-note variants.
-- Footnote balancing across columns.
-- Changing WebKit's screen layout: everything is gated to print mode.
+Shipping the current path would make a horizontal single-column invoice look
+right while corrupting lines in other layouts. A plan that claims otherwise is
+not executable.
 
-## Current state (baseline)
+## Current state
 
-- `CSSParser.cpp` rewrites `float: footnote` into
-  `string-set: wpfootnote content()`, `position: absolute`,
-  `visibility: hidden`; the renderer is retained only to find the call
-  position and read text.
-- `PrintContext::computeFootnotes()` maps hidden renderers to pages using the
-  uniform `pageRects()`; `footnotesForPage()` returns text + pseudo styles.
-- `WebPrintOperationGtk` paints a separator and `N. text` in the bottom margin.
-  Long notes wrap/shrink to 50% and then overlap upward.
-- The earlier variable-height attempt (patch 0020) reserved a hard-coded 16px
-  per call and was removed because it never re-evaluated membership or real
-  heights.
+Repository `.`, branch
+`feature/gcpm-footnotes`, HEAD `615562c`. The WebKit source under
+`engine/webkit-fork/build/` is untracked (`.gitignore:20`); the tracked
+deliverable is `engine/webkit-fork/patches/series/` (45 patches).
 
-## Design
+- `CSSParser.cpp:2064-2082` — `float: footnote` rewritten to synthetic
+  `string-set: wpfootnote`, `position:absolute`, `visibility:hidden`,
+  `left:0`, `right:0`.
+- `PrintContext.cpp:247-328` — 4-pass slice solver; no re-layout, no
+  non-convergence fallback.
+- `PrintContext.cpp:1000-1025` — `callX` from absolute x (wrong for call site).
+- `PrintContext.h:156-169` — `Footnote::height` assigned, never read.
+- `WebPrintOperationGtk.cpp:1040-1165` — paints notes; `countLines()`, shrink to
+  50%, can enter the footer margin.
+- `tests/render/test_footnotes.py` — 9 checks; call test asserts y only; the
+  reservation check compares page counts and a `counter(pages)` substring;
+  `with_fn` is written twice (`:114-123`).
+- `engine/webkit-fork/UPSTREAM.md:88` says "44-patch"; the series has 45.
 
-### A. Measurement
+## The decision
 
-1. Keep the hidden footnote box but give it the footnote-area width
-   (`width: 100%`, left-aligned) so its layout height is the wrapped height at
-   the real content width. Remove `position: absolute` later, once the note is
-   moved into the footnote area for real.
-2. Record `height` (layout px) and document `top` for every footnote in a
-   document-order list, independent of page rects.
-3. Phase 2 uses the measured height; Phase 4 replaces the hidden-box
-   measurement with the actual footnote-area layout.
+Route A was selected on 2026-10-31. The routes are kept below as rationale; A1 is
+now `plans/002-a1-inline-call-out-of-flow-body.md`.
 
-### B. Pagination solver
+### Route A — implement true GCPM (correct, large)
 
-Add `PrintContext::computeFootnotePageRects(...)`, called from
-`computePageRectsWithPageSizeInternal` after the base page size is known.
+Own footnote layout and print pagination in WebKit. Minimum shape:
 
-```
-entries = collectFootnotes()                  // {top, height} in document order
-slices = uniform slices (current behavior)
-repeat up to 4 passes:
-    reserved[p] = sum(height of entries whose call top is in slices[p])
-    clamp reserved[p] to <= 3/4 page height
-    slices = re-slice [blockStart, blockEnd]:
-        usableHeight[p] = pageLogicalHeight - reserved[p]
-    if slices and page count unchanged: stop
-```
+1. **Inline call + out-of-flow body.** Remove the `CSSParser.cpp` rewrite; make
+   `Float::Footnote` a real used-float value; insert an inline call sentinel via
+   `RenderTreeUpdaterGeneratedContent`; move only the note body out of flow.
+   Files: `CSSParser.cpp`, `RenderStyleConstants.h`, `StyleComputedStyle.cpp`,
+   `RenderBox.cpp`, `RenderBlockFlow.cpp`, `FloatingObjects.cpp`,
+   `RenderTreeUpdaterGeneratedContent.cpp`.
+2. **Footnote area layout.** Lay the body out at page content width in a
+   per-page footnote container; measure real height; support block/inline
+   content (not `textContent()`).
+3. **Pagination reflow.** Integrate the area with WebKit's print fragmentainer /
+   page layout so breaks are computed after reservation, not by mutating clip
+   rects. This is the blocker: it touches `RenderBlockFlow`, `LocalFrameView`,
+   and `PrintContext`.
+4. **Policies and continuation.** `footnote-policy: auto|line|block`,
+   continuation onto the next page, overflow.
+5. **Vertical/flipped and page-dependent outputs.** Solver along the block axis;
+   `counter(pages)`, `target-counter()`, `:blank`, named pages recomputed after
+   the final pagination.
+6. **Contracts.** `engine/webkit_engine.py` / `target_counter.py` must verify
+   that the post-injection page map still matches.
 
-- Horizontal, single-column only in Phase 1. Vertical and tiling fall back to
-  the current margin behavior until Phase 5.
-- Start each page at the previous page's `usableHeight`, so content that was in
-  the reserved band flows to the next page.
-- Snap boundaries to legal line/block positions in Phase 3.
-- Bound passes and fall back to uniform pagination if no fixed point is found.
+This is an XL effort and should itself be split into:
+- **A1**: inline call + out-of-flow body + area layout (no pagination change).
+- **A2**: pagination reflow and policies.
+- **A3**: vertical, selectors, `target-counter`, WPT.
 
-### C. Pairing calls to notes
+### Route B — keep the approximation, stop calling it true GCPM
 
-- Numbering stays in document order.
-- Page membership is derived from the **final** slices, not from the first
-  layout.
-- Store the page's usable height with each footnote so the call marker maps
-  through the same layout-to-device scale as the body.
+Keep the clip-window solver for horizontal single-column documents, but:
 
-### D. Paint
+- fix or explicitly document the call-marker regression (an inline sentinel is
+  still the only correct fix);
+- make the solver's supported-shape predicate real: store the uniform page count
+  before slicing, exclude multi-column and RTL inline-flip, and expose a
+  fallback flag reset in `begin()`;
+- make the painter consume `Footnote::height` (not `countLines()`) and clamp to
+  the content box;
+- add failing-first tests for the boundary cut, call x, and containment;
+- rename status/docs to "approximate footnotes"; keep overflow/vertical/
+  `target-counter` out of scope.
 
-- Body: `spoolPage` already clips to `pageRect`; with a shorter rect the body
-  stops above the footnote area.
-- Area: paint the separator + notes in the freed band at
-  `contentTop + usableHeight`, not in the page margin.
-- Use the measured height for the band; keep the existing text painter until
-  Phase 4 paints the real footnote subtree.
-- Vertical writing keeps the block-end margin behavior until Phase 5.
+This is an M effort but does **not** satisfy the original goal.
 
-### E. Model cleanup (Phase 4)
+## Commands (for whichever route is chosen)
 
-- Remove the parser rewrite; make `Float::Footnote` a real out-of-flow value.
-- Move the note renderer into a per-page footnote container during print
-  layout; keep only an inline call placeholder at the reference.
-- Add `footnote-policy` and `footnote-display` handling.
-
-## Milestones
-
-| # | Deliverable | Done when |
+| Purpose | Command | Expected |
 |---|---|---|
-| 1 | Plan + branch | **done** — branch `feature/gcpm-footnotes` |
-| 2 | Real measurement | **done** — hidden note spans the content width (`left:0; right:0`) and its laid-out height is recorded |
-| 3 | Pagination solver (horizontal) | **done** — usable page heights shrink by measured note height, 4-pass fixed point, stable (27/27 pages over repeat renders) |
-| 4 | Reserved-area paint | **done** — notes paint in the freed content band; body no longer overlaps; `counter(pages)` reflects the new count |
-| 5 | Overflow policy | note that does not fit moves/continues deterministically; no shrink-overlap |
-| 6 | Model cleanup | `float: footnote` no longer rewritten to absolute/string-set; call stays inline |
-| 7 | Vertical + page selectors | vertical block-end area; named pages, `:blank`, `counter(pages)`, `target-counter()` consistent |
-| 8 | Tests + docs | new render tests, WPT candidate, docs updated; full suite green |
+| Snapshot build tree | `rm -rf /tmp/wk-pre && cp -a engine/webkit-fork/build/webkitgtk-2.54.1 /tmp/wk-pre` | `/tmp/wk-pre/Source` exists |
+| Rebuild | `CONTAINER="$(docker ps --format '{{.Names}}' \| grep '^webkit-dev' \| head -1)"; docker exec -w /build/build254 "$CONTAINER" ninja -j8` | exit 0 |
+| Scoped tests | `./scripts/webprint-test.sh tests/render/test_footnotes.py` | `footnotes: N/N passed` |
+| Full suite | `./scripts/webprint-test.sh` | `13/13 test modules passed` |
+| Build-tree diff | `diff -qr /tmp/wk-pre engine/webkit-fork/build/webkitgtk-2.54.1` | only intended files |
 
-## Test matrix
+## What the next plan must contain
 
-- Long note pushes body text to the next page; body never overlaps the note.
-- Multiple notes on one page; numbering follows document order.
-- Note with inline markup/image keeps its styling.
-- A note taller than the allowed area follows the overflow policy.
-- Same document rendered twice has identical page count and page membership.
-- `counter(pages)` and `target-counter()` match the final page count.
-- Vertical writing: area on the block-end edge, no overlap.
-- Named pages / `:first` / `:blank` still select the right rules.
+Before dispatch, the chosen route needs a new plan with:
 
-## Risks
+- exact in-scope files and STOP conditions for `RenderBlockFlow` /
+  `FloatingObjects` / `LocalFrameView`;
+- a failing-first test and mutation row for the call marker that does **not**
+  rely on `staticInlinePosition()`;
+- a real pagination test (line boxes, forced breaks, page membership), not a
+  page-count comparison;
+- explicit unsupported-shape handling (vertical, flipped, tiled, multicol, RTL);
+- a patch-series regeneration step using the Step-0 snapshot, including files
+  added/deleted and the combined `webprint-paged-media-2.54.patch` apply check;
+- a premise-verifier pass recorded in Status.
 
-- **Fixed-point oscillation:** moving a call changes the note set, which moves
-  the call again. Bound passes and prefer the previous stable state.
-- **Line splitting:** a reduced page boundary can cut a line. Snap to line
-  boxes before declaring Phase 3 done.
-- **Measurement vs. paint mismatch:** the hidden box must lay out at the same
-  width/fonts as the painted area, or reserved space and painted text diverge.
-- **Page-dependent caches:** `targetPages`, `:blank`, named pages and margin
-  strings must be computed after the final slices.
-- **Vertical/flipped writing:** page-rect accumulation differs; keep it out of
-  Phase 1 rather than risk wrong geometry.
+## Done criteria for this decision record
 
-## Rollback
+- [ ] Operator has chosen Route A or Route B.
+- [ ] A new executable plan exists for that route and passes review.
+- [ ] No source changes are made under this blocked plan.
 
-All changes are in the WebKit fork patch series; the engine and worktree branch
-can be reverted without touching application code. Keep the current
-margin-painting path behind a fallback (no footnote area fits) until the solver
-is proven.
+## STOP conditions
+
+- Do not implement either route from this document.
+- Do not claim the current branch is true GCPM.
+- Do not fix the call marker with `staticInlinePosition()` alone; it returns the
+  line start.
+- Do not add `footnote-policy` or continuation to the clip-window solver.
+
+## Maintenance notes
+
+- The clip-window solver remains a documented approximation until Route A
+  lands. Its tests must not claim "no overlap" for vertical, flipped, tiled or
+  multi-column documents.
+- `string-set: wpfootnote` must not be reintroduced as a public contract.
+- Reconcile the "44-patch" strings in `engine/webkit-fork/UPSTREAM.md:88` and
+  `webprint_status.md:116,151` when the next patch is added (series is 45).

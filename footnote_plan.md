@@ -34,16 +34,27 @@ running-string work. This document starts it with a concrete, phased design.
 3. `counter(footnote)`: a footnote counter incremented per footnote in document
    order (reuse `RenderCounter`).
 
-### Phase B — layout: footnote area  **DONE (horizontal, measured)**
+### Phase B — layout: approximate footnotes  **DONE (horizontal single-column)**
 
-`float: footnote` is marked via a string-set marker + `visibility:hidden`; the
-hidden note is laid out at the content width so its height is real.
-`PrintContext` maps notes to pages, shrinks each page's usable height by the
-measured note area, and iterates up to 4 passes until page membership is stable.
-The GTK paint draws the separator + `N. text` inside the freed content band.
-Body content is clipped above the area, so notes no longer overlap it.
-Remaining: true footnote subtree layout/continuation, overflow policy, vertical
-and flipped writing modes, and removal of the parser rewrite. (Original plan:)
+The feature is **approximate footnotes (horizontal single-column)** — Route B,
+not true GCPM. `float: footnote` is marked via a string-set marker +
+`position:absolute; visibility:hidden`; the hidden note keeps its static inline
+position so the call x follows the preceding content. `PrintContext` measures
+one line model (marker font + text, wrapped at the layout width) and shares it
+with the painter. It maps notes to pages, shrinks each page's usable height by
+the measured note area, iterates until the slices converge, and truncates each
+page's notes cumulatively to the reserved band. The GTK paint draws the stored
+lines (never re-wraps) inside the freed content band.
+
+Unsupported shapes fall back to the bottom-margin path: vertical/flipped
+writing, RTL call anchoring, tiled pages, multi-column, block-level notes,
+author `left`/`right` insets, rich note content (images/bold runs),
+overflow/continuation, and clip-window line cuts. Multi-column and tiled
+fallbacks are recorded as untested limitations: print forces one column
+(`RenderBlockFlow.cpp`) and wide content is clipped to one tile
+(`LocalFrameView.cpp`). Remaining: true footnote subtree
+layout/continuation, overflow policy, vertical reflow, and removal of the
+parser rewrite. (Original plan:)
 1. During print layout, collect elements with `float: footnote` per page.
 2. Reserve a bottom area on each page (a `FootnoteArea` child of the page's
    block), place the footnote content there in order, and draw a separator.
@@ -68,9 +79,11 @@ footnote subtree remain.
 ## Blocker / prerequisite
 
 The fixed-point loop now lives in `PrintContext::computePageRectsWithPageSizeInternal`
-(vertical-height slices over the continuous print layout). Full GCPM still needs
-actual footnote fragmentation/continuation and removal of the parser rewrite;
-see `plans/001-true-gcpm-footnotes.md` for the remaining phases.
+(vertical-height slices over the continuous print layout). The shipped path is
+an approximation: it keeps the clip-window solver and does not fragment the
+footnote subtree. True GCPM still needs actual footnote
+fragmentation/continuation and removal of the parser rewrite; see
+`plans/001-true-gcpm-footnotes.md` for the remaining phases.
 
 ## Recommendation
 

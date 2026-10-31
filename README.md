@@ -57,9 +57,15 @@ cd engine/webkit-fork && GTK4=ON ./build.sh
 - `string-set` / `string()` running content with `first`/`start`/`last`.
 - `content: element(name)` running elements (render-subtree paint; wide content
   is scaled to fit).
-- `target-counter()` (two-pass), `float: footnote` with `::footnote-call` and
-  `::footnote-marker`.
-- Vertical writing modes for pagination, margin boxes and footnotes.
+- **Approximate footnotes (horizontal single-column)** — `float: footnote`
+  with `::footnote-call` and `::footnote-marker`, a shared line model for
+  reservation and paint, and truncation to the reserved band. Unsupported
+  shapes use the bottom-margin fallback: vertical/flipped writing, RTL call
+  anchoring, tiled pages, multi-column, block-level notes, author `left`/`right`
+  insets, rich note content (images/bold runs), overflow/continuation, and
+  clip-window line cuts.
+- Vertical writing modes for pagination, margin boxes and the vertical footnote
+  margin band.
 
 Known limitations are tracked in [`webprint_status.md`](webprint_status.md) and
 [`docs/upstream-proposal.md`](docs/upstream-proposal.md).

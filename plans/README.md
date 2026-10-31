@@ -1,0 +1,56 @@
+# Implementation Plans
+
+Maintained by the plan reviewers. Execute in order unless dependencies say
+otherwise.
+
+## Audit coverage
+
+- **Run**: 2026-10-31, effort level `standard`, at commit `615562c`
+- **Audited**: plan 001 against the live WebKit fork branch
+  `feature/gcpm-footnotes`; three cold reads and three adversarial
+  premise-verifier passes.
+- **Not audited**: no repository-wide audit; this index tracks plan 001 only.
+- **Verification**: Route A was rejected as XL. Route B plan 004 was tightened
+  through multiple cold reads and premise-verifier passes; the final pass
+  confirmed the fallback, font scaling, truncation, predicate timing and patch
+  checks, and recorded `Premise verified: 2026-10-31`.
+- **Merged review**: not run.
+
+## Execution order & status
+
+| Plan | Title | Priority | Effort | Depends on | Status | Issue |
+|------|-------|----------|--------|------------|--------|-------|
+| 001  | True CSS GCPM footnotes (decision record) | P1 | L | — | SUPERSEDED — Route A selected; replaced by 002 (A1) | — |
+| 002  | Route A1: real inline call and out-of-flow footnote body | P1 | L | 001 + design decision | BLOCKED — superseded by the A1a spike in 003 | — |
+| 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | SUPERSEDED — Route B selected; replaced by 004 | — |
+| 004  | Contain the approximate footnote path (Route B) | P1 | M | — | BLOCKED — executed green (13/13), but one falsifiability row could not fail; uncommitted changes in the main tree | — |
+
+## Dependency notes
+
+- 004 is the Route B containment plan: restore the call-marker x, replace the
+  hidden-box measurement with text measurement, make the fallback predicate
+  real, clamp paint to the content box, and rename the feature to "approximate
+  footnotes (horizontal single-column)".
+- 003 is superseded: Route A1a requires an XL render-tree/layout port.
+- A2 (pagination reflow + policies) and A3 (vertical/selectors/
+  `target-counter`/WPT) are not planned; they depend on A1's model.
+- Route B is selected; 004 is the containment plan.
+
+## Findings considered and rejected
+
+- **Fix the marker with `RenderLayer::staticInlinePosition()`.** Rejected: that
+  returns the line start (`RenderBlockFlow.cpp:1340-1344,1433-1471`), not the
+  inline reference. The only correct source is an inline sentinel/generated
+  call box.
+- **Snap page slices to line boxes while keeping clip-window slicing.**
+  Rejected: layout runs once at the full page size; line boxes and forced breaks
+  were computed for that height. A clip snap cannot reflow content.
+- **Implement `footnote-policy: auto|line` in the clip-window solver.**
+  Rejected: moving a block or line requires re-layout; clip rectangles cannot
+  move content.
+- **Treat `UsedFloat::Footnote` as an out-of-flow identity.** Rejected: every
+  consumer maps non-`Left` to right, and `FloatingObject` asserts.
+- **Create `::footnote-call` through `RenderTreeUpdaterGeneratedContent`.**
+  Rejected: the pseudo backing only stores before/after.
+- **Measure a detached `RenderBlockFlow` at content width in A1.** Rejected: it
+  needs a `FrameView` layout context, which is page re-layout.

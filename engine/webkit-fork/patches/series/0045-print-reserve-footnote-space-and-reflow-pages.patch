@@ -1,12 +1,12 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -76,6 +76,7 @@
+@@ -76,5 +76,7 @@
  
  namespace WebCore {
  
 +static bool isFootnoteStyle(const Style::ComputedStyle&);
- 
++
  WTF_MAKE_TZONE_ALLOCATED_IMPL(PrintContext);
  
 @@ -243,6 +244,87 @@
