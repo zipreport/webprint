@@ -15,10 +15,11 @@
 - **Planned at**: commit `615562c`, 2026-10-31
 - **Issue**: —
 - **Premise verified**: 2026-10-31, by coding:review-plan
-- **Review result**: execution green (13/13). The original "fallback flag
-  resets" falsifiability row was removed: the flag is re-derived before every
-  render, so removing the reset is unobservable. The reset remains defensive and
-  is covered by the warm-session test, not by a mutation row.
+- **Review result**: DONE — approved on branch `feature/gcpm-footnotes` at
+  commit `3f0b03a`, not merged. The original "fallback flag resets"
+  falsifiability row was removed: the flag is re-derived before every render, so
+  removing the reset is unobservable. The reset remains defensive and is covered
+  by the warm-session test, not by a mutation row.
 
 ## Why this matters
 
