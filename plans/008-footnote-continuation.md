@@ -18,10 +18,19 @@
 - **Category**: feature
 - **Planned at**: commit `4c7c0a3`, 2026-11-01
 - **Issue**: —
-- **Premise verified**: partially, 2026-11-01. The current truncation and the
-  spec's `auto` semantics are verified from the tree and
-  `css-gcpm-3 §2.8`; whether the spill fixed point can be bounded without
-  re-layout is **not** verified and is Step 0's gate.
+- **Premise verified**: yes (Step 0, 2026-11-01) — qualified. The truncation
+  and spec semantics are verified from the tree and `css-gcpm-3 §2.8`. The
+  spill fixed point converges when the call page stays stable; a call pushed
+  across a page boundary is the existing non-convergence case and routes to
+  the fallback. Step 2 must add an explicit continuation-page budget.
+- **Step 0 result**: PASS (2026-11-01, simulation with dumped real solver
+  inputs; scratch instrumentation reverted). Long note: 38 lines → 23 + 15
+  across two pages, stable in 2 passes. Two notes: 1 line + 22 + 16, stable in
+  2 passes. Both repeat-match. The body-push fixture is already
+  `meta nonconverged` at HEAD, so continuation must be disabled there and the
+  existing fallback kept. The slice loop stops at the body ink end, so a
+  carried part with no body page is lost unless Step 2 budgets continuation
+  pages explicitly. Scoped 31/31 after revert.
 - **Review result**: not yet reviewed.
 - **Execution result**: not yet executed.
 
@@ -40,6 +49,12 @@ This plan is Route B+ (line-model continuation), not true GCPM. It keeps the
 parser rewrite, the hidden note box, and the clip-window solver. True subtree
 layout, a real inline call box, `footnote-policy: line|block`, vertical/RTL,
 multi-column, `footnote-display`, and `@footnote` styling stay out of scope.
+
+Step 0 also narrows the benefit: continuation works only when the call page
+stays stable after reservation. A call that the reservation pushes across a
+page boundary is the existing call-page non-convergence case; it must keep the
+current fallback/truncation rather than oscillate. That is a deliberate limit,
+not a solved case.
 
 ## Current state
 
@@ -146,11 +161,17 @@ the original list; `number` is identical.
 3. Feed every part's height into the next solver pass with an explicit target
    page (not a `callY` membership test), so continuation reservation really
    shortens the destination page. Keep the existing bounded pass loop.
-4. On non-convergence, disable continuation for the fallback path: keep the
+4. **Budget continuation pages beyond `solverContentEnd`.** The current slice
+   loop stops at the body ink end; Step 0 showed a carried part with no body
+   page is silently lost. Extend the slice list with an explicit,
+   constant-capped continuation-page budget and include those pages in the
+   fixed point.
+5. On non-convergence, disable continuation for the fallback path: keep the
    bounded slices, set `m_nonconverged`, and let the painter use the existing
-   bottom-margin fallback. Continuation must never place a note part before its
-   call.
-5. Cap total continuation pages (constant, e.g. 4) so a pathological note
+   bottom-margin fallback. A boundary call that oscillates is this case, not a
+   continuation candidate. Continuation must never place a note part before
+   its call.
+6. Cap total continuation pages (constant, e.g. 4) so a pathological note
    cannot grow the document without bound; on cap, truncate and log.
 
 **Verify**: the Step 0 fixtures stay stable; the call's page is `<=` every
@@ -242,7 +263,9 @@ Falsifiability bar:
 
 ## Done criteria
 
-- [ ] Step 0 fixed point converges for the three fixtures; pass count recorded.
+- [x] Step 0 passed: stable-call fixtures converge in 2 passes; boundary calls
+      are classified as the existing non-convergence fallback.
+- [ ] Continuation pages are budgeted beyond the body ink end and capped.
 - [ ] A long note keeps every word, split across pages at line boundaries.
 - [ ] Continuation reserves space on the destination page; no overlap.
 - [ ] Call marker appears once; no call on continuation parts.
@@ -256,7 +279,10 @@ Falsifiability bar:
 
 ## STOP conditions
 
-- Step 0 cannot bound the spill fixed point deterministically.
+- A spill oscillation cannot be classified as the existing call-page
+  non-convergence and routed to the fallback.
+- Continuation pages beyond the body ink end cannot be budgeted without an
+  unbounded page count.
 - Continuation requires moving body content or re-layout (that is plan 009,
   Route A, and needs operator authorization).
 - A note part can land before its call.
