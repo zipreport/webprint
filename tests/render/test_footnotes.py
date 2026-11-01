@@ -57,6 +57,22 @@ def main():
                           "text": m.group(5)})
         return words
 
+    def page_words(pdf):
+        xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
+                             text=True, timeout=30).stdout
+        pages = []
+        for chunk in xml.split("</page>"):
+            words = []
+            for m in re.finditer(
+                    r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+                    chunk):
+                words.append({"x0": float(m.group(1)), "y0": float(m.group(2)),
+                              "x1": float(m.group(3)), "y1": float(m.group(4)),
+                              "text": m.group(5)})
+            if words:
+                pages.append(words)
+        return pages
+
     fn = write(os.path.join(work, "fn.html"),
                '<style>body{font-family:sans-serif}</style>'
                '<body><p>Text<span style="float:footnote">FOOTNOTE</span> more</p></body>')
@@ -390,9 +406,88 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnote drawn near the page bottom", False, str(e))
 
-    # A note taller than the solver's 75% cap must be truncated to the
-    # reserved band; the dropped tail must not appear in the dump or on paper,
-    # and no note glyph may cross the content bottom.
+    # A supported note longer than the band continues on later pages instead
+    # of losing its tail. The call marker stays on the first part only.
+    cont_words = " ".join(f"CONT{i}w" for i in range(1, 151))
+    cont = write(os.path.join(work, "continue.html"),
+                 '<style>@page{size:A5;margin:20mm}body{font-family:sans-serif}</style>'
+                 f'<body><p>Body<span style="float:footnote">CONTSTART {cont_words} CONTEND</span></p></body>')
+    cont_out = os.path.join(work, "continue.pdf")
+    try:
+        WebKitEngine(timeout=180).render(cont, cont_out)
+        pages = page_words(cont_out)
+        whole = pdf_text(cont_out)
+        page1 = " ".join(w["text"] for w in pages[0]) if pages else ""
+        page2 = " ".join(w["text"] for w in pages[1]) if len(pages) > 1 else ""
+        c.check("long note continues on the next page",
+                len(pages) == 2
+                and "CONTSTART" in page1 and "CONTEND" in page2
+                and all(f"CONT{i}w" in whole for i in range(1, 151))
+                and "1." not in page2 and "1" not in page2.split(),
+                f"pages={len(pages)} start={'CONTSTART' in page1} "
+                f"tail={'CONTEND' in page2} "
+                f"call_on_cont={'1' in page2.split() or '1.' in page2}")
+    except Exception as e:  # noqa: BLE001
+        c.check("long note continues on the next page", False, str(e))
+
+    # Continuation reserves space on the destination page: body content that
+    # would otherwise sit at the bottom of page 2 is pushed, and the note part
+    # lands below it without overlap.
+    body_para = "<p>" + "lorem ipsum dolor sit amet " * 30 + "</p>"
+    res_note = " ".join(f"RES{i}w" for i in range(1, 401))
+    res_html = ('<style>@page{size:A4;margin:20mm}body{font-family:sans-serif}</style>'
+                f'<body><p>RESBODY<span style="float:footnote">RESSTART {res_note} RESEND</span></p>'
+                + body_para * 25 + '</body>')
+    res_plain = ('<style>@page{size:A4;margin:20mm}body{font-family:sans-serif}</style>'
+                 '<body><p>RESBODY</p>' + body_para * 25 + '</body>')
+    res_out = os.path.join(work, "continue-reserve.pdf")
+    res_plain_out = os.path.join(work, "continue-reserve-plain.pdf")
+    try:
+        WebKitEngine(timeout=180).render(write(os.path.join(work, "continue-reserve.html"), res_html), res_out)
+        WebKitEngine(timeout=180).render(write(os.path.join(work, "continue-reserve-plain.html"), res_plain), res_plain_out)
+        pages_res = page_words(res_out)
+        page2 = pages_res[1] if len(pages_res) > 1 else []
+        body2 = [w for w in page2 if w["text"] in ("lorem", "ipsum", "dolor", "sit", "amet")]
+        note2 = [w for w in page2 if w["text"].startswith("RES")]
+        c.check("continuation reserves space on the next page",
+                len(pages_res) > len(page_words(res_plain_out))
+                and "RESEND" in pdf_text(res_out)
+                and body2 and note2
+                and min(w["y0"] for w in note2) > max(w["y1"] for w in body2),
+                f"pages={len(pages_res)}/{len(page_words(res_plain_out))} "
+                f"tail={'RESEND' in pdf_text(res_out)} body2={len(body2)} note2={len(note2)} "
+                f"note_y0={min((w['y0'] for w in note2), default=None)} "
+                f"body_y1={max((w['y1'] for w in body2), default=None)}")
+    except Exception as e:  # noqa: BLE001
+        c.check("continuation reserves space on the next page", False, str(e))
+
+    # A call that reservation pushes across a page boundary is the existing
+    # call-page non-convergence case: continuation must be disabled and the
+    # bottom-margin fallback must keep the words without a duplicate call.
+    push_note = " ".join(f"PUSH{i}w" for i in range(1, 151))
+    push_html = ('<style>@page{size:A4;margin:20mm}body{font-family:sans-serif}</style>'
+                 '<body><p>PUSHBODYSTART</p><div style="height:700px"></div>'
+                 f'<p>PUSHBODYEND<span style="float:footnote">PUSHSTART {push_note} PUSHEND</span></p></body>')
+    push_out = os.path.join(work, "continue-nonconverge.pdf")
+    try:
+        WebKitEngine(timeout=180).render(write(os.path.join(work, "continue-nonconverge.html"), push_html), push_out)
+        read_dump()
+        push_text = pdf_text(push_out)
+        push_pages = page_words(push_out)
+        c.check("non-convergent spill falls back",
+                meta.get("nonconverged") == "1"
+                and len(push_pages) == 1
+                and "PUSHBODYEND" in push_text and "PUSHSTART" in push_text
+                and "PUSHEND" in push_text
+                and push_text.count("PUSHSTART") == 1,
+                f"meta={meta} pages={len(push_pages)} body={'PUSHBODYEND' in push_text} "
+                f"start={'PUSHSTART' in push_text} tail={'PUSHEND' in push_text}")
+    except Exception as e:  # noqa: BLE001
+        c.check("non-convergent spill falls back", False, str(e))
+
+    # A note taller than the continuation cap is truncated; the capped tail
+    # must not appear, and every painted part stays inside its page's content
+    # box.
     many = " ".join(f"LONGWORD{i}xx" for i in range(1, 301))
     contain = write(os.path.join(work, "contain.html"),
                     '<style>@page{size:A5;margin:15mm}body{font-family:sans-serif}</style>'
@@ -404,27 +499,30 @@ def main():
         rec = records[0] if records else None
         page_h = float(PdfReader(contain_out).pages[0].mediabox.height)
         content_bottom = page_h - 15.0 * 72.0 / 25.4
-        note_words = [w for w in first_page_words(contain_out)
-                      if w["text"].startswith(("LONGWORD", "CONTAIN"))]
+        pages = page_words(contain_out)
+        note_pages = [p for p in pages
+                      if any(w["text"].startswith(("LONGWORD", "CONTAIN")) for w in p)]
         text = pdf_text(contain_out)
         c.check("note stays inside content box",
                 rec is not None and "CONTAINSTART" in text and "CONTAINTAIL" not in text
-                and rec["lines"] * rec["line_spacing"] <= rec["reserved"] + 0.5
-                and note_words and max(w["y1"] for w in note_words) <= content_bottom + 1.0,
-                f"dump={rec} max_y={max((w['y1'] for w in note_words), default=None):.1f} bottom={content_bottom:.1f} tail={'CONTAINTAIL' in text}")
+                and 2 <= len(pages) <= 5 and note_pages
+                and all(max(w["y1"] for w in p
+                            if w["text"].startswith(("LONGWORD", "CONTAIN"))) <= content_bottom + 1.0
+                        for p in note_pages),
+                f"pages={len(pages)} note_pages={len(note_pages)} "
+                f"bottom={content_bottom:.1f} tail={'CONTAINTAIL' in text}")
     except Exception as e:  # noqa: BLE001
         c.check("note stays inside content box", False, str(e))
 
-    # A note truncated to zero lines is dropped entirely: it must vanish from
-    # both the note area and the call site. The first note consumes the whole
-    # reserved band, leaving no line for the second one.
+    # A note that measures zero lines (empty body and empty marker) is dropped
+    # entirely: it must vanish from both the note area and the call site.
     drop = write(os.path.join(work, "drop.html"),
                  '<style>@page{size:A5;margin:15mm}body{font-family:sans-serif}'
                  '#drop::footnote-call{content:"DROPCALL"}'
-                 '#drop::footnote-marker{content:"DROP "}</style>'
+                 '#drop::footnote-marker{content:" "}</style>'
                  '<body><p>DROPBODY'
-                 f'<span style="float:footnote">DROPNOTE1 {many} DROPTAIL1</span>'
-                 '<span id="drop" style="float:footnote">SECONDDROP</span>'
+                 '<span style="float:footnote">DROPNOTE1</span>'
+                 '<span id="drop" style="float:footnote"></span>'
                  '.</p></body>')
     drop_out = os.path.join(work, "drop.pdf")
     try:
@@ -616,9 +714,8 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("truncating a note does not skip later notes", False, str(e))
 
-    # Two notes share the page's remaining band cumulatively: the first note
-    # fits (about a third of the band), the second gets at least one line and
-    # its tail is dropped.
+    # Two notes share the page's band in document order: the first fits, the
+    # second continues on the next page instead of losing its tail.
     first_note = " ".join(f"FIRST{i}w" for i in range(1, 16))
     second_note = " ".join(f"SECOND{i}w" for i in range(1, 151))
     two = write(os.path.join(work, "twonote.html"),
@@ -636,26 +733,20 @@ def main():
         word_boxes = first_page_words(two_out)
         first_boxes = [w for w in word_boxes if w["text"].startswith("FIRST")]
         second_boxes = [w for w in word_boxes if w["text"].startswith("SECOND")]
-        first_h = (max(w["y1"] for w in first_boxes) - min(w["y0"] for w in first_boxes)) if first_boxes else 0.0
-        second_h = (max(w["y1"] for w in second_boxes) - min(w["y0"] for w in second_boxes)) if second_boxes else 0.0
-        # The dump's reserved band is layout px; convert with the painter's own
-        # points-per-layout-unit factor, not the unrelated 72/96 CSS conversion.
-        ppu = float(meta.get("points_per_layout_unit", 0.0))
-        reserved_pt = rec["reserved"] * ppu if rec else 0.0
         second_retained = len([t for t in text.split() if t.startswith("SECOND")])
-        c.check("two notes share the reserved band cumulatively",
-                "FIRSTNOTE" in text and "FIRSTTAIL" in text
-                and "SECONDNOTE" in text and "SECONDTAIL" not in text
-                and first_boxes and second_boxes
-                and second_retained <= 140
-                and ppu > 0.0
-                and first_h + second_h <= reserved_pt + 2.0,
-                f"first_tail={'FIRSTTAIL' in text} second_start={'SECONDNOTE' in text} "
-                f"second_tail={'SECONDTAIL' in text} lines={[r['lines'] for r in records]} "
-                f"second_retained={second_retained} ppu={ppu} "
-                f"first_h={first_h:.1f} second_h={second_h:.1f} reserved_pt={reserved_pt:.1f}")
+        pages = page_words(two_out)
+        page1 = " ".join(w["text"] for w in pages[0]) if pages else ""
+        rest = " ".join(w["text"] for p in pages[1:] for w in p)
+        c.check("two notes continue in document order",
+                "FIRSTNOTE" in page1 and "FIRSTTAIL" in page1
+                and "SECONDNOTE" in page1 and "SECONDTAIL" in rest
+                and len(pages) >= 2 and first_boxes and second_boxes
+                and second_retained >= 150,
+                f"pages={len(pages)} first_tail={'FIRSTTAIL' in page1} "
+                f"second_start={'SECONDNOTE' in page1} second_tail={'SECONDTAIL' in rest} "
+                f"lines={[r['lines'] for r in records]} second_retained={second_retained}")
     except Exception as e:  # noqa: BLE001
-        c.check("two notes share the reserved band cumulatively", False, str(e))
+        c.check("two notes continue in document order", False, str(e))
 
     # A footnote call on a line with no other text: the call's reference line is
     # the only ink there. measuredContentInkEnd must include that line, or the
