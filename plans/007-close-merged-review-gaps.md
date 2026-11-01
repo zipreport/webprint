@@ -28,7 +28,7 @@
   the band above the real margin, then the line-truncation check drops the first
   line. A manual render at 8.5 mm produced `Body\n1` with no note text. Also,
   truncating one note uses `break`, skipping later notes on the same page.
-  Files remain uncommitted.
+  (Committed after the fix in `429a0d3` / `4c7c0a3`.)
   **Fixed 2026-11-01** in the same non-isolated checkout: `available` is the
   real band for supported margins (the `lineH` floor now applies only below
   8.5 mm), so an exact 8.5 mm note is scaled to fit instead of being dropped;
@@ -42,7 +42,8 @@
   cliff: below the limit the first line is now scaled into the band instead of
   being dropped with the whole note. All falsifiability rows were reproduced
   against the fixed build. Scoped 31/31, full 13/13; patch 0049 reapplied
-  incrementally and in the aggregate. Awaiting re-review; still uncommitted.
+  incrementally and in the aggregate. Committed in `429a0d3` / `4c7c0a3`;
+  awaiting merge.
 - **Execution result**: COMPLETE (2026-11-01, operator-authorized non-isolated
   run against the existing build tree). 5 mm fallback truncates at the footer;
   non-convergence publishes an observable `meta nonconverged` flag and bounded
@@ -50,7 +51,8 @@
   and cumulative height use the painter's dumped points-per-layout-unit; a
   call-only final line keeps its call and note together. Scoped footnotes suite
   31/31; full suite 13/13; patch 0049 applies incrementally and in the
-  aggregate to pristine 2.54.1. Changes left uncommitted for review.
+  aggregate to pristine 2.54.1. Committed in `429a0d3` (code) / `4c7c0a3`
+  (docs).
 
 ## Why this matters
 

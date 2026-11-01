@@ -39,8 +39,8 @@
   geometry and are skipped by the call loop. Scoped footnotes 34/34; full suite
   13/13; patch 0050 applies incrementally and in the aggregate, and the
   aggregate reproduces the build tree. Three existing checks that encoded
-  truncation were updated to continuation semantics. Changes left uncommitted
-  for review.
+  truncation were updated to continuation semantics. Committed in `2bd29db`
+  (code/tests/patch) and `cac3fbf` (docs); not merged.
 
 ## Why this matters
 
