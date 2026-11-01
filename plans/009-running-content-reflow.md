@@ -18,12 +18,22 @@
 - **Category**: feature
 - **Planned at**: commit `4ed2f31`, 2026-11-01
 - **Issue**: —
-- **Premise verified**: partially, 2026-11-01. The current wide path is a
-  uniform scale (code and `tests/render/test_native_paged.py:598-626`), and the
-  margin painter already has a flow-wrapping path for non-positioned runs
-  (`WebPrintOperationGtk.cpp:817-956`). Whether the positioned runs produced by
-  `PrintContext` can feed that path without losing spaces, order, or inline
-  images is Step 0's gate.
+- **Premise verified**: yes (Step 0, 2026-11-01) — qualified. The current wide
+  path is a uniform scale (code and
+  `tests/render/test_native_paged.py:598-626`), and the margin painter already
+  has a flow-wrapping path (`WebPrintOperationGtk.cpp:817-956`). Positioned runs
+  preserve text order, spaces, styles, and inline images and can feed it, but
+  they do not carry `<br>`/block-boundary markers; the collection needs a small
+  lineBreak normalization before reflow. The reflowed block can exceed the band
+  height and is clipped until Step 2.4's height fit exists.
+- **Step 0 result**: PASS with normalization. The current wide path paints one
+  shrunk line (header word heights 4.3–5.8 pt vs body 14.9 pt). Forced through
+  the flow path, the run dump contained all words in order, spaces, bold/italic
+  runs, and the inline image; the text re-wrapped at `maxLength`. No run loss.
+  `<br>` and block boundaries appear only as y jumps, so Step 2 must synthesize
+  `lineBreak` runs; treating every y change as a break would freeze the original
+  wrapping and defeat reflow. The prototype also clipped vertically, confirming
+  the height-fit requirement.
 - **Review result**: not yet reviewed.
 - **Execution result**: not yet executed.
 
@@ -134,7 +144,9 @@ deliverables are the patch series.
    dropped). Record the observed failure before choosing an alternative.
 
 **Verify**: the current fixture is uniformly scaled; the prototype preserves
-word order/spaces and line breaks, and the text wraps at the box width.
+word order, spaces, styles, and images and wraps at the box width. Forced
+breaks (`<br>`, block boundaries) are **not** in the run model — record that
+Step 2 must synthesize them; do not infer them from y changes.
 
 ### Step 1: Add a conservative reflow predicate
 
@@ -161,9 +173,12 @@ nested-box fixtures are `reflowable=false`.
 2. Use the **target box width** (`maxLength` / the resolved used width) for the
    root background, borders, and `text-align` anchoring, not
    `backgroundWidth * scaleX`. Preserve each run's font, color, and image.
-3. Preserve `lineBreak` and block boundaries from the positioned runs. Inline
-   images are atomic; if an image is wider than the box, scale that image to
-   the box width (log it) rather than overflowing.
+3. Synthesize forced breaks in the positioned-run collection: append a
+   `lineBreak` run for `RenderBR` and for block-level boundaries. Do **not**
+   infer breaks from y changes — those also encode the original soft wrapping,
+   and freezing them would defeat reflow. Inline images are atomic; if an image
+   is wider than the box, scale that image to the box width (log it) rather
+   than overflowing.
 4. Compute the reflowed block height from the line model. If it exceeds the
    available band height, scale the reflowed block **uniformly only to fit the
    height** and log it; never scale to fit the width, since the width already
@@ -207,7 +222,8 @@ no line exceeds the box; the gradient/nested-box fixtures still paint exactly.
   text order and spaces preserved.
 - `element() reflow keeps inline images` — image present on the reflowed line
   (scaled to the box if wider).
-- `element() keeps line breaks while reflowing` — `<br>` still forces a break.
+- `element() keeps forced breaks while reflowing` — `<br>` and block
+  boundaries still break lines; original soft wrapping does not.
 - `element() wide gradient still scales exactly` — the non-reflowable path is
   unchanged.
 - `element() wide nested boxes still scale exactly` — fidelity guard.
@@ -224,6 +240,7 @@ Falsifiability bar:
 | reflowable predicate (reflow the gradient) | `element() wide gradient still scales exactly` | |
 | height fit | `element() reflowed block taller than the band is bounded` | |
 | run order/spaces normalization | `element() reflows wide text ...` (order/spaces) | |
+| forced-break synthesis | `element() keeps forced breaks while reflowing` | |
 | inline-image handling | `element() reflow keeps inline images` | |
 
 ## Code review
@@ -246,7 +263,8 @@ Falsifiability bar:
 
 ## Done criteria
 
-- [ ] Step 0 verified the positioned-run flow path (or STOP recorded).
+- [x] Step 0 passed with a lineBreak-normalization requirement.
+- [ ] Forced breaks are synthesized for `<br>` and block boundaries.
 - [ ] Wide reflowable text wraps at the box width with unscaled font height.
 - [ ] Root background/border geometry follows the reflowed box.
 - [ ] Line breaks, spaces, and inline images survive reflow.
@@ -276,4 +294,6 @@ Falsifiability bar:
   from the document layout.
 - Keep the height-only scaling fallback and the oversized-image policy
   documented and tested.
+- Forced breaks must come from the render tree (`RenderBR`, block boundaries),
+  not from y changes; y changes encode soft wrapping.
 - Series count must track 51; aggregate unique files stay 50.

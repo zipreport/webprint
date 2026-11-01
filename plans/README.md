@@ -41,7 +41,7 @@ otherwise.
 | 006  | Fix merged-review footnote defects | P1 | M | — | BLOCKED — second merged review REVISE: fallback margin docs/tests, non-convergence test, fixture/pitch gaps; commit `042d60f`, not merged | — |
 | 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01; committed `429a0d3`/`4c7c0a3`; scoped 31/31 at the time (34/34 after 008), full 13/13; not merged | — |
 | 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; committed `2bd29db`/`cac3fbf`; scoped 34/34, full 13/13; merged to `master` | — |
-| 009  | Reflow wide running content at the margin-box width | P1 | M | — | PLANNED — Step 0 must verify positioned runs feed the existing flow-wrap path | — |
+| 009  | Reflow wide running content at the margin-box width | P1 | M | — | READY — Step 0 passed 2026-11-01 (runs feed the flow path; add lineBreak normalization + height fit) | — |
 
 ## Dependency notes
 
