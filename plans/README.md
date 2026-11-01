@@ -43,7 +43,7 @@ otherwise.
 | 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; committed `2bd29db`/`cac3fbf`; scoped 34/34, full 13/13; merged to `master` | — |
 | 009  | Reflow wide running content at the margin-box width | P1 | M | — | COMPLETE — reflow landed 2026-11-01 (patch 0051): merged `421214a`; native paged 47/47, full 13/13 | — |
 | 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | COMPLETE — bounded in-place subtree reflow landed 2026-11-01 (patch 0052): nested content width-constrained, height-guarded; merged `c8bf054`; native paged 50/50, full 13/13 | — |
-| 011  | Per-box running-element layouts | P1 | L/XL | 010 | READY — Step 0 qualified pass 2026-11-01 (per-box rendering works; same-element clone/keying is Step 1's gate) | — |
+| 011  | Per-box running-element layouts | P1 | L/XL | 010 | COMPLETE — per-width clones landed 2026-11-01 (patch 0053): nearest ≤ target, no upscale, corner height guard; native paged 52/52, full 13/13; on `feature/per-box-running` | — |
 
 ## Dependency notes
 

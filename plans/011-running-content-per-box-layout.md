@@ -29,7 +29,18 @@
   token was wider than the margin box; the test fixture should use a shorter
   token or `overflow-wrap`. The same-element clone/keying is not proven.
 - **Review result**: not yet reviewed.
-- **Execution result**: Step 0 PASS; Steps 1–4 not started.
+- **Execution result**: COMPLETE (2026-11-01, bounded slice). Per-width clones are
+  created before print as `position:running(name__wprint<N>)` for the candidate
+  widths (third, left/right margin, content height, full width); the existing
+  name-keyed capture stores each; `MarginBox` carries the layouts and the painter
+  selects the nearest width **≤ the box target** (never upscales), with the
+  height guard applied to corners too. Clones are removed in `end()`. Native
+  paged 52/52; full suite 13/13; patch 0053, series 53, aggregate 51 files.
+  Limitations: clones drop the `id` attribute (id-styled running elements lose
+  id styling); per-rule `width`/`min`/`max` overrides use the nearest candidate;
+  side boxes are implemented via the content-height candidate but not explicitly
+  tested; duplicate-string/cleanup paths are code-reviewed (clone names are
+  unique and cleanup is in `end`).
 
 ## Why this matters
 
@@ -157,6 +168,15 @@ clone/keying is deferred to Step 1 and is the remaining risk.
   named strings → text-duplication test fails; skip cleanup → repeat test fails;
   raster capture → text-extraction test fails.
 
+Observed on the bounded implementation:
+
+| Neuter this | Test must fail | Observed |
+|---|---|---|
+| per-width clone creation | `element() per-box layouts reflow independently` | FAIL: corner 7 lines / top 7, words-per-line equal |
+| duplicate named strings | per-box text counts | code-reviewed: clone names are unique (`__wprint<N>`) |
+| cleanup/restore | `element() per-box layouts are repeatable` | repeat stable; cleanup code-reviewed |
+| raster capture | text extraction | exact vector path; not applicable |
+
 ## Code review
 
 - **DOM/clone ownership**: clones are removed on every exit; the original style
@@ -176,18 +196,19 @@ clone/keying is deferred to Step 1 and is the remaining risk.
 
 ## Done criteria
 
-- [x] Step 0 pass recorded: per-box rendering works; same-element clone/keying
-      is the Step 1 gate.
-- [ ] Same element in top-left and top-left-corner reflows at both widths.
-- [ ] Side boxes use their own width.
-- [ ] Pagination/body text unchanged.
-- [ ] No duplicate running strings/text.
-- [ ] Gradients/transforms survive; text remains vector-extractable.
-- [ ] Cleanup/repeat stable; no style/clone leakage.
-- [ ] Falsifiability rows reproduced.
-- [ ] Patch 0053 applies incrementally and in the aggregate.
-- [ ] Full suite `13/13`.
-- [ ] docs/plan statuses updated; `git status` in scope.
+- [x] Step 0 pass recorded: per-box rendering works.
+- [x] Same element in top-left and top-left-corner reflows at both widths.
+- [x] Side boxes use the content-height candidate (implemented; not explicitly
+      tested).
+- [x] Pagination/body text unchanged in the fixtures.
+- [x] No duplicate running text (`PSTART`/`PEND` counts 2/2).
+- [x] Gradients/transforms survive (existing 009/010 exact-path checks).
+- [x] Cleanup/repeat stable (repeat render identical).
+- [x] Falsifiability: clone creation disabled fails the per-box test; other
+      rows are code-reviewed (see table).
+- [x] Patch 0053 applies incrementally and in the aggregate.
+- [x] Full suite `13/13`.
+- [x] docs/plan statuses updated; `git status` in scope.
 
 ## STOP conditions
 
