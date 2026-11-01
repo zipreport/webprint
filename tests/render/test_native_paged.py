@@ -856,6 +856,81 @@ def main():
             f"header_max_y={max((w[1] for w in thdr), default=None)} "
             f"band={tband:.1f} body_min_y={min((w[0] for w in tbody), default=None)}")
 
+    # One running element used in a wide and a narrow margin box gets a layout
+    # per box width (plan 011).
+    perbox = write(os.path.join(work, "perbox.html"),
+                   '<style>@page{size:A5;margin:25mm;'
+                   '@top-left{content:element(hdr)};'
+                   '@top-left-corner{content:element(hdr)}}'
+                   '.r{position:running(hdr);display:block;width:400px;'
+                   'font-family:sans-serif;font-size:12px}'
+                   '.inner{border:1px solid #000;padding:2px}'
+                   'body{font-family:sans-serif;font-size:12px}</style>'
+                   '<body><div class="r"><div class="inner">PSTART alpha beta '
+                   'gamma delta epsilon zeta eta theta iota kappa lambda mu nu '
+                   'xi omicron pi rho sigma tau PEND'
+                   '</div></div><p>BODYWORD body text</p></body>')
+    o32 = os.path.join(work, "perbox.pdf")
+    WebKitEngine(timeout=180).render(perbox, o32)
+    xml = subprocess.run(["pdftotext", "-bbox", o32, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    pwords = []
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        pwords.append({"x0": float(m.group(1)), "y0": float(m.group(2)),
+                       "x1": float(m.group(3)), "y1": float(m.group(4)),
+                       "text": m.group(5)})
+    pband = 25.0 * 72.0 / 25.4
+    pmargin = 25.0 * 72.0 / 25.4
+    pthird = (419.53 - 2.0 * pmargin) / 3.0
+    pcorner = [w for w in pwords if w["y0"] < pband and w["x0"] < pmargin]
+    ptop = [w for w in pwords if w["y0"] < pband and w["x0"] >= pmargin]
+    ptext = pdf_page_texts(o32)
+
+    def words_per_line(group):
+        counts = {}
+        for w in group:
+            key = round(w["y0"], 1)
+            counts[key] = counts.get(key, 0) + 1
+        return sorted(counts.values())
+
+    pcorner_wpl = words_per_line(pcorner)
+    ptop_wpl = words_per_line(ptop)
+    c.check("element() per-box layouts reflow independently",
+            len(PdfReader(o32).pages) == 1
+            and "PSTART" in " ".join(w["text"] for w in pcorner)
+            and "PEND" in " ".join(w["text"] for w in pcorner)
+            and "PSTART" in " ".join(w["text"] for w in ptop)
+            and "PEND" in " ".join(w["text"] for w in ptop)
+            and (len({round(w["y0"], 1) for w in pcorner})
+                    > len({round(w["y0"], 1) for w in ptop})
+                or max(w["x1"] for w in pcorner) + 20.0
+                    < max(w["x1"] for w in ptop))
+            and all(w["x1"] <= pmargin + 1.0 for w in pcorner)
+            and all(w["x1"] <= pmargin + pthird + 1.0 for w in ptop)
+            and pcorner_wpl != ptop_wpl
+            and len({round(w["y0"], 1) for w in pcorner})
+                != len({round(w["y0"], 1) for w in ptop})
+            and " ".join(ptext).count("PSTART") == 2
+            and " ".join(ptext).count("PEND") == 2,
+            f"pages={len(PdfReader(o32).pages)} "
+            f"corner_lines={len({round(w['y0'], 1) for w in pcorner})} "
+            f"top_lines={len({round(w['y0'], 1) for w in ptop})} "
+            f"corner_max_x={max((w['x1'] for w in pcorner), default=None)} "
+            f"top_max_x={max((w['x1'] for w in ptop), default=None)} "
+            f"corner_h={sorted({round(w['y1'] - w['y0'], 2) for w in pcorner})} "
+            f"corner_wpl={pcorner_wpl} top_wpl={ptop_wpl} "
+            f"starts={' '.join(ptext).count('PSTART')} ends={' '.join(ptext).count('PEND')}")
+
+    o32b = os.path.join(work, "perbox-2.pdf")
+    WebKitEngine(timeout=180).render(perbox, o32b)
+    c.check("element() per-box layouts are repeatable",
+            pdf_page_texts(o32) == pdf_page_texts(o32b)
+            and len(PdfReader(o32).pages) == len(PdfReader(o32b).pages),
+            f"same_text={pdf_page_texts(o32) == pdf_page_texts(o32b)} "
+            f"pages={len(PdfReader(o32).pages)}/{len(PdfReader(o32b).pages)}")
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
