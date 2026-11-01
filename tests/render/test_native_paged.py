@@ -595,22 +595,126 @@ def main():
     c.check("element() paints a narrow subtree with gradients", red and blue,
             f"ppm={gppm[:1]} red={red} blue={blue}")
 
-    # A running element wider than its margin box is scaled to fit instead of
-    # falling back to lossy flow (or painting nothing for a text-less box).
-    wide = write(os.path.join(work, "wide.html"),
-                 '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
-                 '.w{position:running(hdr);display:block;width:300px;height:12px;'
-                 'background:#ff0000}'
-                 'body{font-family:sans-serif}</style>'
-                 '<body><div class="w">WIDEHDR</div><p>Body</p></body>')
-    o26 = os.path.join(work, "wide.pdf")
-    WebKitEngine().render(wide, o26)
+    # Wide, plain running text reflows at the margin-box width: the font is not
+    # shrunk, lines wrap inside the box, and the subtree keeps its text/images.
+    reflow = write(os.path.join(work, "reflow.html"),
+                   '<style>@page{size:A5;margin:25mm;@top-left{content:element(hdr)}}'
+                   '.r{position:running(hdr);display:block;width:400px;background:#ffcc00;'
+                   'font-family:sans-serif;font-size:12px}'
+                   'body{font-family:sans-serif;font-size:12px}</style>'
+                   '<body><div class="r">HEADERSTART alpha beta gamma delta epsilon '
+                   '<b>BOLDWORD</b> <i>ITALWORD</i><br>SECONDLINE nu xi omicron '
+                   '<img src="logo.png"> IMGEND</div><p>BODYWORD body text</p></body>')
+    o26 = os.path.join(work, "reflow.pdf")
+    WebKitEngine(timeout=180).render(reflow, o26)
+    xml = subprocess.run(["pdftotext", "-bbox", o26, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    words = []
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        words.append({"x0": float(m.group(1)), "y0": float(m.group(2)),
+                      "x1": float(m.group(3)), "y1": float(m.group(4)),
+                      "text": m.group(5)})
+    band = 25.0 * 72.0 / 25.4
+    header = [w for w in words if w["y0"] < band]
+    htext = " ".join(w["text"] for w in header).split()
+    hlines = sorted({round(w["y0"], 1) for w in header})
+    hheights = sorted({round(w["y1"] - w["y0"], 2) for w in header})
+    hright = band + (419.53 - 2.0 * band) / 3.0
+    expected = ["HEADERSTART", "alpha", "beta", "gamma", "delta", "epsilon",
+                "BOLDWORD", "ITALWORD", "SECONDLINE", "nu", "xi", "omicron",
+                "IMGEND"]
     subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
-                    o26, os.path.join(work, "wd")], check=False, timeout=30)
-    wppm = [f for f in os.listdir(work) if f.startswith("wd") and f.endswith(".ppm")]
-    red_xs = []
-    if wppm:
-        with open(os.path.join(work, wppm[0]), "rb") as f:
+                    o26, os.path.join(work, "rf")], check=False, timeout=30)
+    rfppm = [f for f in os.listdir(work) if f.startswith("rf") and f.endswith(".ppm")]
+    has_logo = False
+    if rfppm:
+        with open(os.path.join(work, rfppm[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        band_px = int(25.0 / 210.0 * height)
+        for y in range(0, max(1, band_px)):
+            for x in range(width):
+                i = (y * width + x) * 3
+                if pixels[i] > 180 and pixels[i + 1] < 100 and pixels[i + 2] < 100:
+                    has_logo = True
+                    break
+            if has_logo:
+                break
+    c.check("element() reflows wide text at the box width",
+            htext == expected
+            and len(hlines) >= 2
+            and min(hheights) >= 7.0
+            and all(w["x1"] <= hright + 1.0 for w in header)
+            and has_logo,
+            f"lines={len(hlines)} heights={hheights} right={hright:.1f} "
+            f"max_x={max((w['x1'] for w in header), default=None)} logo={has_logo}")
+
+    # Forced breaks survive reflow even when the text before them fits one line.
+    brk = write(os.path.join(work, "reflow-br.html"),
+                '<style>@page{size:A5;margin:25mm;@top-left{content:element(hdr)}}'
+                '.r{position:running(hdr);display:block;width:400px;'
+                'font-family:sans-serif;font-size:12px}'
+                'body{font-family:sans-serif;font-size:12px}</style>'
+                '<body><div class="r">AAA <b>BBB</b><br>CCC DDD</div>'
+                '<p>Body</p></body>')
+    o27 = os.path.join(work, "reflow-br.pdf")
+    WebKitEngine(timeout=180).render(brk, o27)
+    xml = subprocess.run(["pdftotext", "-bbox", o27, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    bwords = {}
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        if float(m.group(2)) < 25.0 * 72.0 / 25.4:
+            bwords[m.group(5)] = float(m.group(2))
+    c.check("element() keeps forced breaks while reflowing",
+            all(k in bwords for k in ("AAA", "BBB", "CCC", "DDD"))
+            and abs(bwords.get("AAA", 0) - bwords.get("BBB", 0)) < 1.0
+            and bwords.get("CCC", 0) > bwords.get("BBB", 0) + 5.0,
+            f"y={bwords}")
+
+    # Block boundaries also force a break during reflow.
+    blk = write(os.path.join(work, "reflow-block.html"),
+                '<style>@page{size:A5;margin:25mm;@top-left{content:element(hdr)}}'
+                '.r{position:running(hdr);display:block;width:400px;'
+                'font-family:sans-serif;font-size:12px}'
+                'body{font-family:sans-serif;font-size:12px}</style>'
+                '<body><div class="r"><h1>AAA</h1><p>BBB</p></div>'
+                '<p>Body</p></body>')
+    o27b = os.path.join(work, "reflow-block.pdf")
+    WebKitEngine(timeout=180).render(blk, o27b)
+    xml = subprocess.run(["pdftotext", "-bbox", o27b, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    bly = {}
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        if float(m.group(2)) < 25.0 * 72.0 / 25.4:
+            bly[m.group(5)] = float(m.group(2))
+    c.check("element() keeps block boundaries while reflowing",
+            "AAA" in bly and "BBB" in bly and bly["BBB"] > bly["AAA"] + 5.0,
+            f"y={bly}")
+
+    # A wide gradient is not reflowable: it keeps the exact-scaling path and
+    # must still paint both gradient colours.
+    wgrad = write(os.path.join(work, "wide-gradient.html"),
+                  '<style>@page{size:A5;margin:25mm;@top-left{content:element(hdr)}}'
+                  '.g{position:running(hdr);display:inline-block;width:400px;height:12px;'
+                  'background:linear-gradient(90deg,#ff0000,#0000ff);'
+                  'font-family:sans-serif}</style>'
+                  '<body><div class="g">WIDEGRAD</div><p>Body</p></body>')
+    o28 = os.path.join(work, "wide-gradient.pdf")
+    WebKitEngine(timeout=180).render(wgrad, o28)
+    subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                    o28, os.path.join(work, "wg")], check=False, timeout=30)
+    wgppm = [f for f in os.listdir(work) if f.startswith("wg") and f.endswith(".ppm")]
+    wred = wblue = False
+    if wgppm:
+        with open(os.path.join(work, wgppm[0]), "rb") as f:
             data = f.read()
         head = data.split(b"\n", 3)
         width, height = map(int, head[1].split())
@@ -618,12 +722,42 @@ def main():
         for y in range(0, max(1, height // 4)):
             for x in range(width):
                 i = (y * width + x) * 3
-                if pixels[i] > 180 and pixels[i + 1] < 100 and pixels[i + 2] < 100:
-                    red_xs.append(x)
-    span = (max(red_xs) - min(red_xs)) if red_xs else 0
-    c.check("element() scales wide content into the margin box",
-            bool(red_xs) and span <= 70,
-            f"ppm={wppm[:1]} width={span} xs={len(red_xs)}")
+                r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+                if r > 180 and g < 100 and b < 100:
+                    wred = True
+                if b > 180 and r < 100 and g < 100:
+                    wblue = True
+    c.check("element() wide gradient still scales exactly", wred and wblue,
+            f"ppm={wgppm[:1]} red={wred} blue={wblue}")
+
+    # A reflowed block taller than the margin band is bounded: it must not
+    # spill into the page content.
+    tall = write(os.path.join(work, "reflow-tall.html"),
+                 '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                 '.r{position:running(hdr);display:block;width:400px;'
+                 'font-family:sans-serif;font-size:12px}'
+                 'body{font-family:sans-serif;font-size:12px}</style>'
+                 '<body><div class="r">HEADERSTART alpha beta gamma delta epsilon '
+                 'zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau'
+                 '</div><p>BODYWORD body text</p></body>')
+    o29 = os.path.join(work, "reflow-tall.pdf")
+    WebKitEngine(timeout=180).render(tall, o29)
+    xml = subprocess.run(["pdftotext", "-bbox", o29, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    tband = 15.0 * 72.0 / 25.4
+    theader = []
+    tbody = []
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        item = (float(m.group(2)), float(m.group(4)), m.group(5))
+        (theader if item[0] < tband else tbody).append(item)
+    c.check("element() reflowed block taller than the band is bounded",
+            any(w[2] == "HEADERSTART" for w in theader)
+            and theader and max(w[1] for w in theader) <= tband + 1.0
+            and tbody and min(w[0] for w in tbody) >= tband - 1.0,
+            f"header_max_y={max((w[1] for w in theader), default=None)} "
+            f"band={tband:.1f} body_min_y={min((w[0] for w in tbody), default=None)}")
 
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
