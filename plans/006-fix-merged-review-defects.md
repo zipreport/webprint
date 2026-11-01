@@ -3,14 +3,22 @@
 > **Executor instructions**: Follow the steps in order. Run every verification
 > and confirm the expected result before moving on. If a STOP condition occurs,
 > stop and report. This plan builds on `feature/gcpm-footnotes` at commit
-> `7ff5485` and fixes the merged-review findings against plans 004+005.
+> `7ff5485` (branch HEAD `37375d6`) and fixes the merged-review findings against
+> plans 004+005.
+>
+> **Drift check (run first)**: `git diff --stat 7ff5485..HEAD -- tests/render/test_footnotes.py engine/webkit-fork/patches` — expected empty for source/test state. The WebKit build tree is untracked; read the Current state excerpts against the live files anyway.
+>
+> **Execution mode (operator override, 2026-11-01):** run directly in the main
+> checkout `.` against the existing
+> `engine/webkit-fork/build` tree. Do **not** create a worktree. Do **not**
+> commit or push; leave changes in the working tree for the reviewer.
 
 ## Status
 
 - **Priority**: P1
 - **Effort**: M
 - **Risk**: MED
-- **Depends on**: — (builds on `feature/gcpm-footnotes` @ `7ff5485`)
+- **Depends on**: — (builds on source state `7ff5485`; branch HEAD `37375d6`)
 - **Category**: bug
 - **Planned at**: commit `7ff5485`, 2026-10-31
 - **Issue**: —
