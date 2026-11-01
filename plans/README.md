@@ -40,7 +40,8 @@ otherwise.
 | 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | SUPERSEDED — merged-review defects fixed by 006 | — |
 | 006  | Fix merged-review footnote defects | P1 | M | — | BLOCKED — second merged review REVISE: fallback margin docs/tests, non-convergence test, fixture/pitch gaps; commit `042d60f`, not merged | — |
 | 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01; committed `429a0d3`/`4c7c0a3`; scoped 31/31 at the time (34/34 after 008), full 13/13; not merged | — |
-| 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; committed `2bd29db`/`cac3fbf`; scoped 34/34, full 13/13; not merged | — |
+| 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; committed `2bd29db`/`cac3fbf`; scoped 34/34, full 13/13; merged to `master` | — |
+| 009  | Reflow wide running content at the margin-box width | P1 | M | — | PLANNED — Step 0 must verify positioned runs feed the existing flow-wrap path | — |
 
 ## Dependency notes
 
@@ -50,6 +51,10 @@ otherwise.
 - 008 implements GCPM `footnote-policy: auto` continuation inside the existing
   line model. It does not port the footnote subtree; `line|block` policies and
   true GCPM remain a separate XL plan (see 001/003).
+- 009 reflows wide `content: element()` text at the margin-box width. It is a
+  bounded refinement of the existing subtree paint; gradients, transforms and
+  nested boxes keep the exact-scaling path, and full detached-subtree layout
+  remains out of scope.
 - 003 is superseded: Route A1a requires an XL render-tree/layout port.
 - A2 (pagination reflow + policies) and A3 (vertical/selectors/
   `target-counter`/WPT) are not planned; they depend on A1's model.
