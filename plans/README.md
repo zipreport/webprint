@@ -36,7 +36,7 @@ otherwise.
 | 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | REJECTED — Route A XL scope not authorized; Route B selected | — |
 | 004  | Contain the approximate footnote path (Route B) | P1 | M | — | SUPERSEDED — post-review fixes moved to 005 | — |
 | 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | SUPERSEDED — merged-review defects fixed by 006 | — |
-| 006  | Fix merged-review footnote defects | P1 | M | — | DONE — `feature/gcpm-footnotes`, uncommitted working tree (approved 2026-11-01; commit/merge pending) | — |
+| 006  | Fix merged-review footnote defects | P1 | M | — | DONE — `feature/gcpm-footnotes` @ `042d60f`, not merged | — |
 
 ## Dependency notes
 
