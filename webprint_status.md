@@ -62,9 +62,10 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   `Style::NamedStrings`, per-page resolution from element `content()`, with
   `first`/`start`/`last` modes.
 - **`content: element(name)`** — running elements paint their render subtree
-  (backgrounds, gradients, borders, text, inline images, transforms). Plain
-  wide text/images reflow at the margin-box width and are height-bounded;
-  gradients, transforms and nested boxes still scale exactly.
+  (backgrounds, gradients, borders, text, inline images, transforms). Wide
+  running elements, including nested blocks, are width-constrained to the
+  top/bottom margin-box third before print and reflow, with a height guard;
+  narrow content and corners/side boxes keep the exact/scaling path.
 - **`target-counter()`** — typed content plus a per-page element map for the
   engine's two-pass resolution.
 - **Approximate footnotes (horizontal single-column)** — `float: footnote`,
@@ -119,8 +120,8 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**51 patches**) and the aggregated
-  `patches/webprint-paged-media-2.54.patch` (**50 files**) are kept as portable
+  tarball patch series `patches/series/` (**52 patches**) and the aggregated
+  `patches/webprint-paged-media-2.54.patch` (**51 files**) are kept as portable
   artifacts equivalent to the commits.
 
 ## 4. Upstream merge strategy (proposed)
@@ -154,7 +155,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 51-patch series is grouped by concern rather than as one blob:
+The 52-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
@@ -170,9 +171,10 @@ The 51-patch series is grouped by concern rather than as one blob:
 
 - **`content: element()` box transplant** — a running element is painted as its
   real render subtree (backgrounds, gradients, background images, borders,
-  text, inline images, transforms). Plain wide text/images now reflow at the
-  margin-box width and are height-bounded; gradients, transforms and nested
-  boxes still scale exactly. Full detached-subtree re-layout remains open.
+  text, inline images, transforms). Wide content, including nested blocks, is
+  width-constrained before print and reflows with a height guard. The slice
+  uses one third-width for all top/bottom boxes; corners/side boxes still scale,
+  and per-box layouts/full detached re-layout remain open.
 - **Warm workers** re-apply per-render page sizes and render overlay bands
   in-session (no dedicated process). `--paged` works with an explicit
   `base_uri`; inline `style=` multicol heights are normalised.

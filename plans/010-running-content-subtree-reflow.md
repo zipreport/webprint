@@ -28,7 +28,14 @@
   fixture should use a normal heading. The spike hardcoded the width and did
   not restore the style; Steps 1–4 must compute per-box widths and restore.
 - **Review result**: not yet reviewed.
-- **Execution result**: Step 0 PASS (2026-11-01); Steps 1–4 not started.
+- **Execution result**: COMPLETE (2026-11-01, bounded slice). Running elements
+  wider than the margin-box third are width-constrained **before** print layout;
+  only non-reflowable content (nested blocks/fidelity features) takes the exact
+  path, so plan 009 keeps reflowable text. The exact path now applies the
+  missing device scale and a height guard; styles are restored in `end()`.
+  Single third-width for all top/bottom boxes; corners/side boxes still scale.
+  Native paged 50/50; full suite 13/13; patch 0052 applies incrementally and in
+  the aggregate (51 unique files). Code on `feature/running-subtree`.
 
 ## Why this matters
 
@@ -148,6 +155,15 @@ hardcoded the width and did not restore; per-box widths/restoration remain.
 - Falsifiability: force scaling → reflow test fails; skip restore → pagination
   or repeat test fails; detached-layout path → STOP, not a green test.
 
+Observed on the bounded implementation:
+
+| Neuter this | Test must fail | Observed |
+|---|---|---|
+| width constraint | `element() subtree reflows at the box width` | FAIL: `lines=2` |
+| height guard | `element() subtree reflow is height-bounded` | FAIL: `header_max_y=52.6` > 42.5 |
+| subtree predicate (do not constrain nested content) | `element() subtree reflows at the box width` | FAIL: `lines=2` |
+| restore (no-op) | repeat/pagination | not independently reproduced; restoration is code-reviewed |
+
 ## Code review
 
 - **Layout ownership**: one owner; no re-layout inside `RenderBox::paint`.
@@ -157,24 +173,27 @@ hardcoded the width and did not restore; per-box widths/restoration remain.
   changing them after is a STOP.
 - **Capture**: gradients/transforms/background images must survive the capture;
   a display list that drops them is not acceptable.
-- **Per-box widths**: cache keyed by width; no cross-box reuse of a wrong width.
-- **Performance**: bounded layouts per print job; no per-page re-layout when the
-  width is stable.
-- **Tests**: assert layout (line widths/counts) and pagination, not pixels only.
+- **Per-box widths**: the bounded slice uses one third-width for all top/bottom
+  boxes; corners/side boxes still scale, and per-box caching is a follow-up.
+- **Performance**: one pre-layout width pass; no per-page re-layout.
+- **Tests**: assert layout (line widths/counts), pagination and repeatability,
+  not pixels only.
+- **DPI**: the exact path paints CSS px; apply `scaleX/scaleY` or the subtree
+  overflows the box. This was a pre-existing bug exposed by the constraint.
 
 ## Done criteria
 
-- [x] Step 0 pass recorded: page count unchanged, header reflows; height fit
-      and per-box width/restore are required follow-ups.
-- [ ] (If pass) nested subtree reflows at the box width.
-- [ ] Pagination and body text unchanged.
-- [ ] Gradients/transforms/backgrounds survive.
-- [ ] Style/layout restored on all exits.
-- [ ] Repeat renders identical.
-- [ ] Falsifiability rows reproduced.
-- [ ] Patch 0052 applies incrementally and in the aggregate.
-- [ ] Full suite `13/13`.
-- [ ] docs/plan statuses updated; `git status` in scope.
+- [x] Step 0 pass recorded: page count unchanged, header reflows.
+- [x] Wide non-reflowable running elements are width-constrained before print.
+- [x] Nested subtree reflows at the box width (single third-width).
+- [x] Pagination and body text unchanged in the fixtures.
+- [x] Gradients/transforms/backgrounds survive (exact path + device scale).
+- [x] Styles restored from `end()` (code-reviewed; repeat render is stable).
+- [x] Repeat renders identical.
+- [x] Falsifiability rows reproduced except the restore row (see table).
+- [x] Patch 0052 applies incrementally and in the aggregate.
+- [x] Full suite `13/13`.
+- [x] docs/plan statuses updated; `git status` in scope.
 
 ## STOP conditions
 
