@@ -6,12 +6,14 @@ Runs `runtime/worker.py` as a subprocess (as the supervisor would).
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from _common import Checker, pdf_text  # noqa: E402
+from pypdf import PdfReader  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -66,6 +68,41 @@ def main():
               {"input": os.path.join(work, "missing.html"), "output": og}])
     c.check("bad job reported", p.returncode == 1, f"rc={p.returncode}")
     c.check("good job still produced", os.path.exists(oe))
+
+    # A warm session must re-apply page size/margins per job, not reuse the
+    # first job's page setup.
+    a5 = os.path.join(work, "a5.html")
+    a4 = os.path.join(work, "a4.html")
+    _doc(a5, "PAGEA5")
+    _doc(a4, "PAGEA4")
+    o5, o4 = os.path.join(work, "page_a5.pdf"), os.path.join(work, "page_a4.pdf")
+    p = _run([{"input": a5, "output": o5, "page_size": "A5", "margin": 10},
+              {"input": a4, "output": o4, "page_size": "A4", "margin": 25}])
+    try:
+        b5 = PdfReader(o5).pages[0].mediabox
+        b4 = PdfReader(o4).pages[0].mediabox
+        m5 = float(b5.width)
+        m4 = float(b4.width)
+        h5 = float(b5.height)
+        h4 = float(b4.height)
+
+        def first_word_y(pdf):
+            xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
+                                 text=True, timeout=30).stdout
+            m = re.search(r'<word[^>]*yMin="([\d.]+)"', xml)
+            return float(m.group(1)) if m else None
+
+        y5 = first_word_y(o5)
+        y4 = first_word_y(o4)
+        c.check("warm worker re-applies per-job page size",
+                p.returncode == 0 and abs(m5 - 419.5) < 2 and abs(h5 - 595.3) < 2
+                and abs(m4 - 595.3) < 2 and abs(h4 - 841.9) < 2,
+                f"rc={p.returncode} A5={m5:.1f}x{h5:.1f} A4={m4:.1f}x{h4:.1f}")
+        c.check("warm worker re-applies per-job margins",
+                y5 is not None and y4 is not None and y5 + 20.0 < y4,
+                f"A5_y={y5} A4_y={y4}")
+    except Exception as e:  # noqa: BLE001
+        c.check("warm worker re-applies per-job page size", False, str(e))
 
     # Overlay bands render in the warm session (no dedicated process) and merge.
     hdr = os.path.join(work, "hdr.html")
