@@ -17,13 +17,19 @@
 - **Category**: feature
 - **Planned at**: commit `c8bf054`, 2026-11-01
 - **Issue**: —
-- **Premise verified**: partially. Plan 010 ships a single third-width constraint
-  (`PrintContext::setRunningElementWidth`, `WebPage::beginPrinting`) and scales
-  corners/side boxes. The used widths differ per box, so a single layout cannot
-  serve all of them. Whether per-width clones or per-width display-list captures
-  are viable is Step 0's gate.
+- **Premise verified**: yes (Step 0, 2026-11-01) — qualified. Per-box rendering
+  works: two running elements with nested blocks at the third and corner widths
+  painted independently (6 vs 7 lines, each within its box, page count 1, no
+  duplicate text). The proxy used two distinct names; the same-element
+  clone/keying mechanism is the remaining risk and Step 1's gate.
+- **Step 0 result**: qualified PASS. A5 25 mm, `@top-left` third (123.5 px) and
+  `@top-left-corner` margin width (94.5 px author): pages 1; top-left 6 lines,
+  max x 158.4/163.5; corner 7 lines, max x 66.3/70.9; `NESTEDSTART`/`NESTEDEND`
+  counts 2/2. A long unbreakable start word overflowed the corner because the
+  token was wider than the margin box; the test fixture should use a shorter
+  token or `overflow-wrap`. The same-element clone/keying is not proven.
 - **Review result**: not yet reviewed.
-- **Execution result**: not yet executed.
+- **Execution result**: Step 0 PASS; Steps 1–4 not started.
 
 ## Why this matters
 
@@ -108,6 +114,12 @@ This plan makes the layout match the box.
 **Verify**: both boxes paint their own reflow; pagination and body text are
 unchanged; two renders are identical; the original/clone DOM is clean.
 
+**Step 0 observed** (2026-11-01, two distinct names at third and corner
+widths): page count 1; top-left 6 lines, max x 158.4/163.5; corner 7 lines,
+max x 66.3/70.9; two starts/two ends; no duplicate text. A long unbreakable
+token overflowed the corner (fixture issue). The same-element per-width
+clone/keying is deferred to Step 1 and is the remaining risk.
+
 ### If Step 0 passes
 
 1. **Width registry**: parse the `@page` margin rules that use
@@ -164,7 +176,8 @@ unchanged; two renders are identical; the original/clone DOM is clean.
 
 ## Done criteria
 
-- [ ] Step 0 pass/STOP recorded with per-box evidence.
+- [x] Step 0 pass recorded: per-box rendering works; same-element clone/keying
+      is the Step 1 gate.
 - [ ] Same element in top-left and top-left-corner reflows at both widths.
 - [ ] Side boxes use their own width.
 - [ ] Pagination/body text unchanged.
