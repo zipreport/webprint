@@ -862,11 +862,11 @@ def main():
                    '<style>@page{size:A5;margin:25mm;'
                    '@top-left{content:element(hdr)};'
                    '@top-left-corner{content:element(hdr)}}'
-                   '.r{position:running(hdr);display:block;width:400px;'
-                   'font-family:sans-serif;font-size:12px}'
+                   '#hdr{position:running(hdr);display:block;width:400px;'
+                   'font-family:sans-serif;font-size:12px;background:#00ffff}'
                    '.inner{border:1px solid #000;padding:2px}'
                    'body{font-family:sans-serif;font-size:12px}</style>'
-                   '<body><div class="r"><div class="inner">PSTART alpha beta '
+                   '<body><div id="hdr"><div class="inner">PSTART alpha beta '
                    'gamma delta epsilon zeta eta theta iota kappa lambda mu nu '
                    'xi omicron pi rho sigma tau PEND'
                    '</div></div><p>BODYWORD body text</p></body>')
@@ -887,6 +887,25 @@ def main():
     pcorner = [w for w in pwords if w["y0"] < pband and w["x0"] < pmargin]
     ptop = [w for w in pwords if w["y0"] < pband and w["x0"] >= pmargin]
     ptext = pdf_page_texts(o32)
+    subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                    o32, os.path.join(work, "pb")], check=False, timeout=30)
+    pbppm = [f for f in os.listdir(work) if f.startswith("pb") and f.endswith(".ppm")]
+    corner_cyan = False
+    if pbppm:
+        with open(os.path.join(work, pbppm[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        margin_px = int(25.0 / 25.4 * 40)
+        for y in range(0, max(1, margin_px)):
+            for x in range(0, max(1, margin_px)):
+                i = (y * width + x) * 3
+                if pixels[i] < 100 and pixels[i + 1] > 180 and pixels[i + 2] > 180:
+                    corner_cyan = True
+                    break
+            if corner_cyan:
+                break
 
     def words_per_line(group):
         counts = {}
@@ -912,6 +931,7 @@ def main():
             and pcorner_wpl != ptop_wpl
             and len({round(w["y0"], 1) for w in pcorner})
                 != len({round(w["y0"], 1) for w in ptop})
+            and corner_cyan
             and " ".join(ptext).count("PSTART") == 2
             and " ".join(ptext).count("PEND") == 2,
             f"pages={len(PdfReader(o32).pages)} "
@@ -921,6 +941,7 @@ def main():
             f"top_max_x={max((w['x1'] for w in ptop), default=None)} "
             f"corner_h={sorted({round(w['y1'] - w['y0'], 2) for w in pcorner})} "
             f"corner_wpl={pcorner_wpl} top_wpl={ptop_wpl} "
+            f"cyan={corner_cyan} "
             f"starts={' '.join(ptext).count('PSTART')} ends={' '.join(ptext).count('PEND')}")
 
     o32b = os.path.join(work, "perbox-2.pdf")
@@ -930,6 +951,60 @@ def main():
             and len(PdfReader(o32).pages) == len(PdfReader(o32b).pages),
             f"same_text={pdf_page_texts(o32) == pdf_page_texts(o32b)} "
             f"pages={len(PdfReader(o32).pages)}/{len(PdfReader(o32b).pages)}")
+
+    # A margin-rule width override gets its own capture.
+    wrule = write(os.path.join(work, "widthrule.html"),
+                  '<style>@page{size:A5;margin:25mm;'
+                  '@top-left{content:element(hdr);width:200px}}'
+                  '.r{position:running(hdr);display:block;width:400px;'
+                  'font-family:sans-serif;font-size:12px}'
+                  '.inner{border:1px solid #000;padding:2px}'
+                  'body{font-family:sans-serif;font-size:12px}</style>'
+                  '<body><div class="r"><div class="inner">WRSTART alpha beta '
+                  'gamma delta epsilon zeta eta theta iota kappa lambda WREND'
+                  '</div></div><p>BODYWORD</p></body>')
+    o33 = os.path.join(work, "widthrule.pdf")
+    WebKitEngine(timeout=180).render(wrule, o33)
+    xml = subprocess.run(["pdftotext", "-bbox", o33, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    rwords = []
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        rwords.append({"x0": float(m.group(1)), "y0": float(m.group(2)),
+                       "x1": float(m.group(3)), "y1": float(m.group(4)),
+                       "text": m.group(5)})
+    rband = 25.0 * 72.0 / 25.4
+    rhdr = [w for w in rwords if w["y0"] < rband]
+    rtext = " ".join(w["text"] for w in rhdr)
+    rmax = max((w["x1"] for w in rhdr), default=None)
+    c.check("element() per-rule width gets its own layout",
+            len(PdfReader(o33).pages) == 1
+            and "WRSTART" in rtext and "WREND" in rtext
+            and rmax is not None and rmax > rband + 130.0
+            and rmax <= rband + 200.0 + 1.0,
+            f"pages={len(PdfReader(o33).pages)} max_x={rmax} "
+            f"left={rband:.1f} text={rtext[:80]}")
+
+    # A side box uses the content-height candidate.
+    side = write(os.path.join(work, "sidebox.html"),
+                 '<style>@page{size:A5;margin:25mm;'
+                 '@left-middle{content:element(hdr)}}'
+                 '.r{position:running(hdr);display:block;width:400px;'
+                 'font-family:sans-serif;font-size:12px}'
+                 '.inner{border:1px solid #000;padding:2px}'
+                 'body{font-family:sans-serif;font-size:12px}</style>'
+                 '<body><div class="r"><div class="inner">SIDESTART alpha beta '
+                 'gamma delta epsilon zeta eta theta SIDEEND</div></div>'
+                 '<p>BODYWORD</p></body>')
+    o34 = os.path.join(work, "sidebox.pdf")
+    WebKitEngine(timeout=180).render(side, o34)
+    stext = " ".join(pdf_page_texts(o34))
+    c.check("element() side box uses its own layout",
+            len(PdfReader(o34).pages) == 1
+            and "SIDESTART" in stext and "SIDEEND" in stext,
+            f"pages={len(PdfReader(o34).pages)} "
+            f"start={'SIDESTART' in stext} end={'SIDEEND' in stext}")
 
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
