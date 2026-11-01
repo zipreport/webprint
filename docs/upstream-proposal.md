@@ -84,9 +84,9 @@ Each step can land with tests and no behaviour change until the paint step.
   note content, overflow/continuation and clip-window line cuts are unsupported;
   the real footnote subtree and vertical reflow are still outstanding.
 - `content: element()` paints the running element's render subtree. Wide
-  content, including nested blocks, gets a per-box layout before print and
-  reflows; per-rule width overrides and id-styled clones are approximate, and
-  full detached re-layout remains outstanding.
+  content, including nested blocks, per-rule widths and id-scoped styles, gets a
+  per-box layout before print and reflows; full detached re-layout remains
+  outstanding.
 - Tiled/fixed-height multicol is normalised in the engine, not upstream.
 - Vertical margin boxes wrap as rotated lines rather than full vertical
   typography (`text-orientation`).
