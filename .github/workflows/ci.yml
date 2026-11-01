@@ -15,7 +15,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install PDF test deps
-        run: pip install pypdf reportlab
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          pip install pypdf reportlab
       - name: Compile Python
         run: python -m compileall -q api engine pdf runtime tests
       - name: Shell syntax
