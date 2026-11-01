@@ -40,12 +40,16 @@ otherwise.
 | 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | SUPERSEDED — merged-review defects fixed by 006 | — |
 | 006  | Fix merged-review footnote defects | P1 | M | — | BLOCKED — second merged review REVISE: fallback margin docs/tests, non-convergence test, fixture/pitch gaps; commit `042d60f`, not merged | — |
 | 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01 (8.5 mm note kept; 8.4 mm keeps first line; later notes not skipped); scoped 31/31, full 13/13; uncommitted | — |
+| 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | PLANNED — Step 0 must prove the spill fixed point is bounded | — |
 
 ## Dependency notes
 
 - 005 fixes the issues found by the post-execution branch review: blank trailing
   pages, dangling calls for dropped notes, fallback shrink, and hollow tests.
   It builds on `feature/gcpm-footnotes` @ `a685586`.
+- 008 implements GCPM `footnote-policy: auto` continuation inside the existing
+  line model. It does not port the footnote subtree; `line|block` policies and
+  true GCPM remain a separate XL plan (see 001/003).
 - 003 is superseded: Route A1a requires an XL render-tree/layout port.
 - A2 (pagination reflow + policies) and A3 (vertical/selectors/
   `target-counter`/WPT) are not planned; they depend on A1's model.

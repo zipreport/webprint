@@ -1,0 +1,273 @@
+# Plan 008: Footnote continuation across pages (auto policy)
+
+> **Executor instructions**: Follow the steps in order. Run every verification
+> and confirm the expected result before moving on. If a STOP condition occurs,
+> stop and report. This plan builds on `feature/gcpm-footnotes` at `4c7c0a3`
+> (series 0049) and implements GCPM `footnote-policy: auto` continuation inside
+> the existing line-model approximation. It does **not** port the footnote
+> subtree into layout; that remains a separate, operator-authorized XL plan.
+>
+> **Drift check (run first)**: `git diff --stat 4c7c0a3..HEAD -- tests/render/test_footnotes.py engine/webkit-fork/patches` — expected empty. The WebKit build tree is untracked; read the Current state excerpts against the live files anyway.
+
+## Status
+
+- **Priority**: P1
+- **Effort**: L
+- **Risk**: HIGH
+- **Depends on**: 007 (series 0049, commit `4c7c0a3`)
+- **Category**: feature
+- **Planned at**: commit `4c7c0a3`, 2026-11-01
+- **Issue**: —
+- **Premise verified**: partially, 2026-11-01. The current truncation and the
+  spec's `auto` semantics are verified from the tree and
+  `css-gcpm-3 §2.8`; whether the spill fixed point can be bounded without
+  re-layout is **not** verified and is Step 0's gate.
+- **Review result**: not yet reviewed.
+- **Execution result**: not yet executed.
+
+## Why this matters
+
+The current model measures one line list per footnote and truncates the list to
+the reserved band (`PrintContext.cpp:1296-1320`). A note longer than the band
+loses its tail; the painter then enforces the same cut at `footerTop`. GCPM
+`footnote-policy: auto` explicitly allows a footnote body to be placed on a
+later page than its call, as long as it is never placed earlier. Implementing
+that split closes the largest remaining content-loss gap for the supported
+horizontal single-column shape **without** the render-tree/parser port that
+plans 001 and 003 showed to be XL.
+
+This plan is Route B+ (line-model continuation), not true GCPM. It keeps the
+parser rewrite, the hidden note box, and the clip-window solver. True subtree
+layout, a real inline call box, `footnote-policy: line|block`, vertical/RTL,
+multi-column, `footnote-display`, and `@footnote` styling stay out of scope.
+
+## Current state
+
+Repository `.`, branch
+`feature/gcpm-footnotes`, HEAD `4c7c0a3`. WebKit source is untracked under
+`engine/webkit-fork/build/`; tracked deliverables are the patch series.
+
+- `PrintContext.h:156-178` — `Footnote`: one `lines` vector, `reservedHeight`,
+  `dropped`; `number` identifies the note but there is no part/continuation
+  identity.
+- `PrintContext.cpp:1173-1244` — `collectFootnoteData()`: one entry per note,
+  page 0 placeholder; `reservedHeight` is the full measured height.
+- `PrintContext.cpp:1252-1295` — `computeFootnotes()`: assigns exactly one page
+  per note from `callY`, makes `callX/callY` page-local.
+- `PrintContext.cpp:1296-1320` — cumulative truncation: `remainingByPage`
+  shrinks each note's `lines` to the band, sets `dropped` when no line fits.
+- `PrintContext.cpp:290-370` — 4-pass slice solver; on non-convergence it
+  publishes bounded uniform slices and sets `m_nonconverged`.
+- `WebPrintOperationGtk.cpp:1111-1170` — painter draws the stored lines and
+  truncates at `footerTop`; `:1188-1207` draws one call marker per footnote
+  that still has lines.
+- `CSSParser.cpp:2064-2082` — `float: footnote` rewrite to `string-set`,
+  `position:absolute`, `visibility:hidden` (out of scope; plan 009).
+- No `footnote-policy` parser exists (`grep -r footnote-policy Source/WebCore`
+  is empty). `auto` is therefore the only behavior this plan needs.
+- `tests/render/test_footnotes.py` — 31 checks; the `two notes share the
+  reserved band` and `fallback ... truncates` checks pin today's truncation.
+- Series is 49 patches; 0049 is latest; aggregate touches 50 unique files.
+
+## Commands you will need
+
+| Purpose | Command | Expected |
+|---|---|---|
+| Snapshot | `rm -rf /tmp/wk-pre-008 && cp -a engine/webkit-fork/build/webkitgtk-2.54.1 /tmp/wk-pre-008` | `/tmp/wk-pre-008/Source` exists |
+| Rebuild | `CONTAINER="$(docker ps -a --format '{{.Names}}' \| grep '^webkit-dev' \| head -1)"; docker start "$CONTAINER" >/dev/null; docker exec -w /build/build254 "$CONTAINER" ninja -j8` | exit 0 |
+| Scoped | `./scripts/webprint-test.sh tests/render/test_footnotes.py` | all checks pass |
+| Full | `./scripts/webprint-test.sh` | `13/13 test modules passed` |
+| Incremental patch | `rm -rf /tmp/wk-check && cp -a /tmp/wk-pre-008 /tmp/wk-check && cd /tmp/wk-check && git apply --check /tmp/0050.patch` | exit 0 |
+| Aggregate patch | extract `/tmp/webkitgtk-2.54.1.tar.xz`, `patch -p1 <` the aggregate in a scratch tree | exit 0 |
+
+## Scope
+
+**In scope**:
+
+- `.../Source/WebCore/page/PrintContext.cpp` / `.h`
+- `.../Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp`
+- `tests/render/test_footnotes.py`
+- `engine/webkit-fork/patches/series/0050-*.patch`,
+  `patches/MANIFEST.txt`, `patches/webprint-paged-media-2.54.patch`,
+  `engine/webkit-fork/UPSTREAM.md`
+- `plans/`, `footnote_plan.md`, `webprint_status.md`, `README.md`
+
+**Out of scope**:
+
+- Removing the `CSSParser.cpp` rewrite; `Float::Footnote` model;
+  `RenderObject`/`LayoutBox` state; real inline call box.
+- `footnote-policy: line|block` (they require forced breaks/re-layout).
+- `footnote-display`, `@footnote` styling, `max-height`.
+- Vertical/flipped, RTL anchoring, multi-column, tiled, rich note content.
+- `content: element()` reflow and the upstream WPT submission.
+
+## Steps
+
+### Step 0: Snapshot, reproduce, and gate the fixed point
+
+1. Snapshot and build at `4c7c0a3`.
+2. Add a failing fixture first: A5, 20 mm margin, one note long enough to need
+   roughly two footnote bands (e.g. 120 words). Render at HEAD and record that
+   the tail word is absent from `pdftotext` and the note ends at `footerTop`.
+3. Spike the allocation: with a scratch change (not committed), build a
+   per-page band allocator that splits `fn.lines` at line boundaries and spills
+   the remainder to the next page, then feeds the spilled height back into
+   `footnoteEntries` as an explicit page reservation. Run the fixture plus a
+   two-note and a body-push fixture for 4 passes.
+4. **STOP** if the spill assignment oscillates across passes, requires moving
+   body content/re-layout, or cannot be bounded by a constant cap. Record the
+   observed pass heights in the plan before proceeding.
+
+**Verify**: tail absent at HEAD; the spike converges deterministically for all
+three fixtures (same page counts and same line split on a repeat run).
+
+### Step 1: Extend the footnote model with parts
+
+1. Add continuation identity to `Footnote`: `part` (0 = first), `continued`,
+   and `firstLine`/`lineCount` (or an equivalent line-range slice). Keep
+   `number` stable across parts and keep `callX/callY/call` only on part 0.
+2. Make `footnotesForPage()` return the parts assigned to that page in document
+   order, with the concatenation of `lines` across parts exactly equal to the
+   original model.
+3. Preserve `dropped`: a part is dropped only when not even one line fits and
+   no later page can take it.
+
+**Verify**: a unit-style dump/assert shows part 0 + part 1 line ranges partition
+the original list; `number` is identical.
+
+### Step 2: Spill in the solver
+
+1. Build per-page note groups from `callY` as today.
+2. For each page in order, allocate `pageLogicalHeight - minimumPageHeight`
+   to that page's first parts and incoming continuations in document order.
+   Split at line boundaries; carry leftover lines to the next page as a
+   continuation part. A line that cannot fit on an empty page falls back to the
+   current truncation/`dropped` behavior and logs it.
+3. Feed every part's height into the next solver pass with an explicit target
+   page (not a `callY` membership test), so continuation reservation really
+   shortens the destination page. Keep the existing bounded pass loop.
+4. On non-convergence, disable continuation for the fallback path: keep the
+   bounded slices, set `m_nonconverged`, and let the painter use the existing
+   bottom-margin fallback. Continuation must never place a note part before its
+   call.
+5. Cap total continuation pages (constant, e.g. 4) so a pathological note
+   cannot grow the document without bound; on cap, truncate and log.
+
+**Verify**: the Step 0 fixtures stay stable; the call's page is `<=` every
+part's page; the destination page's content is pushed, not overlapped.
+
+### Step 3: Painter
+
+1. Draw each part's lines in its page's band with the existing scale/truncation
+   rules; only part 0 draws the call marker and the separator belongs to the
+   page that has notes.
+2. A `continued` part must not draw a call marker (the call already exists on
+   the first part's page).
+3. Keep the unsupported-shape and non-converged paths unchanged: no
+   continuation, bottom-margin fallback, no duplicated calls.
+
+**Verify**: the call marker appears exactly once for a continued note; the
+continuation pages show the remaining words; no page paints a call for a part
+with `continued = true`.
+
+### Step 4: Document the policy and limits
+
+1. `footnote_plan.md` / `webprint_status.md`: `auto` continues a body across
+   pages; `line|block` are not parsed and remain unsupported; a note longer
+   than the cap is truncated with a logged warning; non-convergence disables
+   continuation.
+2. State the fixed-point cap and the single-line-fit fallback so the limits are
+   testable, not folklore.
+
+**Verify**: docs contain the `auto`-only statement, the cap, and the
+non-convergence behavior; no claim of true GCPM or `line|block` support.
+
+### Step 5: Tests, series 0050, and full suite
+
+1. Add the tests in "Test plan & coverage" and run them against the mutation
+   rows; record each failure.
+2. Emit `/tmp/0050.patch` with GNU `diff -u --label a/... --label b/...` (three
+   source files), save as
+   `engine/webkit-fork/patches/series/0050-footnote-continuation.patch`, append
+   to the aggregate, bump series 49→50 in `patches/MANIFEST.txt` (aggregate
+   unique files stay 50).
+3. Incremental apply check; aggregate apply against a pristine 2.54.1 tarball;
+   full-tree diff (excluding `__pycache__` and the broken `Cargo.toml` symlink).
+4. Update plan statuses, `plans/README.md`, and the 49→50 strings.
+
+**Verify**: apply checks exit 0; full suite `13/13`; `git status` only
+in-scope plus the new patch.
+
+## Test plan & coverage
+
+- `long note continues on the next page` — tail word present; part 1 on page 1,
+  part 2 on page 2; no blank page.
+- `continuation reserves space on the next page` — body content on page 2 is
+  pushed, not overlapped; the last body word survives.
+- `continuation keeps the call on the first part` — exactly one call marker;
+  no call on the continuation page.
+- `multiple notes spill in document order` — first note's parts precede the
+  second note's parts; numbering unchanged.
+- `note longer than the cap is truncated deterministically` — bounded page
+  count; logged; no hang.
+- `non-convergent spill falls back` — `meta nonconverged` set; body text kept;
+  no duplicate call.
+- Existing 31 footnote checks unchanged.
+
+Falsifiability bar:
+
+| Neuter this | Test must fail | Observed |
+|---|---|---|
+| spill (keep truncating at the band) | `long note continues on the next page` | |
+| continuation call suppression | `continuation keeps the call on the first part` | |
+| continuation reservation feedback | `continuation reserves space on the next page` | |
+| continuation-page cap | `note longer than the cap is truncated deterministically` | |
+| non-convergence disable | `non-convergent spill falls back` | |
+
+## Code review
+
+- **Fixed point**: the spill height changes the destination slice, which can
+  move the call and the spill again. The pass loop must be bounded and
+  deterministic; record the pass count.
+- **Reservation accounting**: a part's height is reserved on exactly its target
+  page; no double count with the first part.
+- **Ordering**: parts are document order; a part is never before its call.
+- **Numbering/counter**: `counter(footnote)` uses the original `number`, not
+  the part index.
+- **Painter**: continuation must not draw a call; the separator is per page.
+- **Fallbacks**: unsupported shapes and non-convergence keep today's behavior
+  and must not gain continuation.
+- **Test shape**: assert text presence/order and page membership, not exact
+  line counts; keep the 8.5 mm/8.4 mm tests.
+
+## Done criteria
+
+- [ ] Step 0 fixed point converges for the three fixtures; pass count recorded.
+- [ ] A long note keeps every word, split across pages at line boundaries.
+- [ ] Continuation reserves space on the destination page; no overlap.
+- [ ] Call marker appears once; no call on continuation parts.
+- [ ] Multi-note order and numbering unchanged.
+- [ ] Page-long note is capped and truncated deterministically.
+- [ ] Non-convergence disables continuation and keeps the fallback.
+- [ ] All falsifiability rows reproduced.
+- [ ] Patch 0050 applies incrementally and in the aggregate.
+- [ ] Full suite `13/13`.
+- [ ] docs/plan statuses updated; `git status` in scope.
+
+## STOP conditions
+
+- Step 0 cannot bound the spill fixed point deterministically.
+- Continuation requires moving body content or re-layout (that is plan 009,
+  Route A, and needs operator authorization).
+- A note part can land before its call.
+- A page-long note cannot be capped without hanging or blank pages.
+- A step needs files outside Scope.
+
+## Maintenance notes
+
+- `auto` is the only implemented policy; do not claim `line|block`.
+- Continuation parts must never draw a call marker.
+- Non-convergence and unsupported shapes disable continuation.
+- Keep the continuation cap and the single-line-fit fallback documented and
+  tested; do not let a pathological note grow the document without bound.
+- Series count must track 50; aggregate unique files stay 50.
