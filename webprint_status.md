@@ -44,6 +44,8 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
 ### 2.4 Warm worker (`runtime/worker.py`)
 - Reused WebKit view, warmup, whole-process-tree RSS, recycling by count/memory;
   integrates post-processing (outline/PDF-A) and the styled-HTML overlay.
+- Per-job page size/margins and overlay bands are re-applied in the warm
+  session; covered by `tests/runtime/test_worker.py` (10/10).
 
 ### 2.5 PDF post-processing + validation (`pdf/`)
 - `outline.py`, `postprocess.py` (Info metadata, nested bookmarks, **PDF/A-2b/3b**
@@ -171,22 +173,12 @@ The 54-patch series is grouped by concern rather than as one blob:
 
 ## 5. Remaining work
 
-- **`content: element()` box transplant** — a running element is painted as its
-  real render subtree (backgrounds, gradients, background images, borders,
-  text, inline images, transforms). Wide content, including nested blocks, gets
-  a per-box layout before print (third, corners, content-height side boxes) and
-  reflows with a height guard; the nearest width at or below the box is used and
-  never upscaled. Per-rule `width`/`min`/`max` overrides are captured as
-  candidates; clones keep the original `id` (duplicate ids are print-only);
-  side boxes are tested. Full detached re-layout remains open.
-- **Warm workers** re-apply per-render page sizes and render overlay bands
-  in-session (no dedicated process). `--paged` works with an explicit
-  `base_uri`; inline `style=` multicol heights are normalised.
-- **`target-counter()`** stays two-pass: forward references make a true
+- **Full detached `content: element()` re-layout** — per-box layouts are in
+  place (plans 010–012); a detached subtree re-layout remains open.
+- **`target-counter()`** stays two-pass by design: forward references make a
   single-pass resolution circular.
-- **Upstream submission** — WPT skeletons are prepared in `docs/wpt/`; filing
-  the WebKit bugzilla entry and running the WPT lint/harness is the next step.
-  **Licensing sign-off** needs human legal review before a public release.
+- **Upstreaming is not a deliverable for this fork.** `docs/upstream-proposal.md`
+  is kept as an optional artifact; licensing sign-off remains internal.
 
 ### Known limitations (deferred)
 
