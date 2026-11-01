@@ -23,6 +23,13 @@
 - **Planned at**: commit `7ff5485`, 2026-10-31
 - **Issue**: —
 - **Premise verified**: 2026-11-01, by manual premise review (review-plan skill unavailable).
+- **Review result**: APPROVED (2026-11-01) — full suite 13/13; all five falsifiability rows failed for the stated reason; patch 0048 applies incrementally and to the aggregate. Changes remain uncommitted in `feature/gcpm-footnotes`; commit/merge is the operator's decision.
+- **Execution result**: COMPLETE (2026-11-01, operator-authorized non-isolated
+  run): page-height and background-only wrappers render one page; fallback >2x
+  notes stay on paper with all words; non-convergence publishes bounded slices;
+  scoped footnotes suite 25/25; full suite 13/13; every falsifiability row
+  reproduced; patch 0048 applies incrementally and in the aggregate to pristine
+  2.54.1.
 
 ## Why this matters
 
@@ -250,14 +257,14 @@ Falsifiability bar:
 
 ## Done criteria
 
-- [ ] page-height wrapper fixture renders 1 page.
-- [ ] full-page last word present; no blank page.
-- [ ] fallback >2x note stays on paper with all words.
-- [ ] weak tests fail under their named mutations.
-- [ ] patch 0048 applies incrementally and aggregate.
-- [ ] full suite `13/13`.
-- [ ] docs/plan statuses updated.
-- [ ] `git status` only in-scope + new patch.
+- [x] page-height wrapper fixture renders 1 page.
+- [x] full-page last word present; no blank page.
+- [x] fallback >2x note stays on paper with all words.
+- [x] weak tests fail under their named mutations.
+- [x] patch 0048 applies incrementally and aggregate.
+- [x] full suite `13/13`.
+- [x] docs/plan statuses updated.
+- [x] `git status` only in-scope + new patch.
 
 ## STOP conditions
 

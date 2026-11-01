@@ -35,6 +35,9 @@
   and has two weak tests (shared-line-model and two-note cumulative are not
   reliably falsifiable). See the merged-review findings in the index. Commit
   `a998e72` remains on `feature/gcpm-footnotes`; not merged.
+- **Follow-up**: plan 006 fixes the merged-review defects and ships series
+  patch 0048 (COMPLETE 2026-11-01: scoped footnotes suite 25/25, full suite
+  13/13, patch 0048 applies incrementally and in the aggregate).
 
 ## Why this matters
 
