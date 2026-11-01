@@ -41,7 +41,8 @@ otherwise.
 | 006  | Fix merged-review footnote defects | P1 | M | — | BLOCKED — second merged review REVISE: fallback margin docs/tests, non-convergence test, fixture/pitch gaps; commit `042d60f`, not merged | — |
 | 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01; committed `429a0d3`/`4c7c0a3`; scoped 31/31 at the time (34/34 after 008), full 13/13; not merged | — |
 | 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; committed `2bd29db`/`cac3fbf`; scoped 34/34, full 13/13; merged to `master` | — |
-| 009  | Reflow wide running content at the margin-box width | P1 | M | — | COMPLETE — reflow landed 2026-11-01 (patch 0051): committed `245bce1`; native paged 47/47, full 13/13; on `feature/running-reflow` | — |
+| 009  | Reflow wide running content at the margin-box width | P1 | M | — | COMPLETE — reflow landed 2026-11-01 (patch 0051): merged `421214a`; native paged 47/47, full 13/13 | — |
+| 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | PLANNED — Step 0 feasibility gate: in-place width-constrained layout; STOP if pagination changes or detached FrameView/LayoutContext is required | — |
 
 ## Dependency notes
 
@@ -53,8 +54,11 @@ otherwise.
   true GCPM remain a separate XL plan (see 001/003).
 - 009 reflows wide `content: element()` text at the margin-box width. It is a
   bounded refinement of the existing subtree paint; gradients, transforms and
-  nested boxes keep the exact-scaling path, and full detached-subtree layout
-  remains out of scope.
+  nested boxes keep the exact-scaling path, and full subtree layout is plan 010.
+- 010 is XL and feasibility-gated: Step 0 must prove the out-of-flow running
+  element can be laid out at the box width without changing pagination or
+  requiring a detached `FrameView`/`LayoutContext`. A STOP keeps the 009
+  exact-scaling fallback.
 - 003 is superseded: Route A1a requires an XL render-tree/layout port.
 - A2 (pagination reflow + policies) and A3 (vertical/selectors/
   `target-counter`/WPT) are not planned; they depend on A1's model.
