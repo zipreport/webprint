@@ -19,6 +19,8 @@ otherwise.
 - **Branch review**: run 2026-10-31 at `2c7068b` vs `origin/master`; findings in
   plan 004. Not a merged review.
 - **Plan 006**: written for the merged-review fixes (ink-extent bound, fallback on-paper, non-convergence, weak tests, patch 0048).
+- **Second merged review**: run 2026-11-01 over `615562c..7edd24c`; findings in plan 006.
+- **Plan 007**: written for the second merged-review gaps (fallback margin limit, non-convergence observability, fixture isolation, pitch/height units, margin-box clearance, patch 0049).
 - **Merged review**: run 2026-10-31 over `615562c..7ff5485`
   (`feature/gcpm-footnotes`), no merge conflicts (plans stacked on one branch).
   Findings: MED/HIGH blank trailing page for page-height wrappers; MED fallback
@@ -36,7 +38,8 @@ otherwise.
 | 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | REJECTED — Route A XL scope not authorized; Route B selected | — |
 | 004  | Contain the approximate footnote path (Route B) | P1 | M | — | SUPERSEDED — post-review fixes moved to 005 | — |
 | 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | SUPERSEDED — merged-review defects fixed by 006 | — |
-| 006  | Fix merged-review footnote defects | P1 | M | — | DONE — `feature/gcpm-footnotes` @ `042d60f`, not merged | — |
+| 006  | Fix merged-review footnote defects | P1 | M | — | BLOCKED — second merged review REVISE: fallback margin docs/tests, non-convergence test, fixture/pitch gaps; commit `042d60f`, not merged | — |
+| 007  | Close the second merged-review footnote gaps | P1 | M | — | TODO — premise verified 2026-11-01; ready for dispatch | — |
 
 ## Dependency notes
 

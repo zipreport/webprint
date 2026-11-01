@@ -23,7 +23,14 @@
 - **Planned at**: commit `7ff5485`, 2026-10-31
 - **Issue**: —
 - **Premise verified**: 2026-11-01, by manual premise review (review-plan skill unavailable).
-- **Review result**: APPROVED (2026-11-01) — full suite 13/13; all five falsifiability rows failed for the stated reason; patch 0048 applies incrementally and to the aggregate. Changes remain uncommitted in `feature/gcpm-footnotes`; commit/merge is the operator's decision.
+- **Review result**: BLOCKED by the second merged review (2026-11-01, base
+  `615562c`, tip `7edd24c`). The per-plan review approved, but the combined
+  review found: fallback docs/tests still claim "all words kept" below the
+  8.5 mm supported margin; the non-convergence test is not reliably falsifiable
+  (0.008 pt margin, branch not asserted); the background/image fixtures contain
+  text that supplies ink; the pitch tolerance is looser than the stated
+  mutation; and a long fallback note can overprint bottom margin boxes.
+  Commit `042d60f` remains on `feature/gcpm-footnotes`; not merged.
 - **Execution result**: COMPLETE (2026-11-01, operator-authorized non-isolated
   run): page-height and background-only wrappers render one page; fallback >2x
   notes stay on paper with all words; non-convergence publishes bounded slices;
