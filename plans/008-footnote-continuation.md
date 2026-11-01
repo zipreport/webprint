@@ -32,7 +32,15 @@
   carried part with no body page is lost unless Step 2 budgets continuation
   pages explicitly. Scoped 31/31 after revert.
 - **Review result**: not yet reviewed.
-- **Execution result**: not yet executed.
+- **Execution result**: COMPLETE (2026-11-01). Continuation parts, a five-part
+  per-note cap, continuation-page reservation, and the boundary-call fallback
+  are implemented. The dispatcher keeps the canonical line model for the dump
+  and returns per-page parts to the painter; continuation parts carry no call
+  geometry and are skipped by the call loop. Scoped footnotes 34/34; full suite
+  13/13; patch 0050 applies incrementally and in the aggregate, and the
+  aggregate reproduces the build tree. Three existing checks that encoded
+  truncation were updated to continuation semantics. Changes left uncommitted
+  for review.
 
 ## Why this matters
 
@@ -225,25 +233,31 @@ in-scope plus the new patch.
   part 2 on page 2; no blank page.
 - `continuation reserves space on the next page` — body content on page 2 is
   pushed, not overlapped; the last body word survives.
-- `continuation keeps the call on the first part` — exactly one call marker;
-  no call on the continuation page.
-- `multiple notes spill in document order` — first note's parts precede the
-  second note's parts; numbering unchanged.
-- `note longer than the cap is truncated deterministically` — bounded page
-  count; logged; no hang.
-- `non-convergent spill falls back` — `meta nonconverged` set; body text kept;
-  no duplicate call.
-- Existing 31 footnote checks unchanged.
+- `continuation keeps the call on the first part` — the continuation page has
+  no standalone call token or note marker.
+- `two notes continue in document order` — the first note's parts precede the
+  second note's; numbering unchanged.
+- `note stays inside content box` — the five-part cap truncates the tail and
+  every painted part stays inside its page's content box.
+- `non-convergent spill falls back` — `meta nonconverged` set, one page, body
+  and note words kept by the fallback, no duplicate call.
+- Three existing checks that encoded truncation were updated to continuation
+  semantics (`note stays inside content box`, `zero-line note has no call
+  marker`, `two notes ...`); the rest are unchanged. Suite 34/34.
 
 Falsifiability bar:
 
 | Neuter this | Test must fail | Observed |
 |---|---|---|
-| spill (keep truncating at the band) | `long note continues on the next page` | |
-| continuation call suppression | `continuation keeps the call on the first part` | |
-| continuation reservation feedback | `continuation reserves space on the next page` | |
-| continuation-page cap | `note longer than the cap is truncated deterministically` | |
-| non-convergence disable | `non-convergent spill falls back` | |
+| spill (keep truncating at the band) | `long note continues on the next page` | FAIL: `pages=1 tail=False` |
+| continuation call suppression | `long note continues on the next page` | FAIL: `call_on_cont=True` |
+| continuation reservation feedback | `continuation reserves space on the next page` | FAIL: `tail=False note2=0` |
+| continuation-page cap | `note stays inside content box` | FAIL: `pages=7 tail=True` |
+| non-convergence disable | `non-convergent spill falls back` | FAIL: `start=False tail=False` |
+
+The call-suppression row was reproduced by giving a continuation part page
+geometry and dropping the `fn.continued` guard; the guard alone is masked by
+the zeroed call geometry, so both are kept.
 
 ## Code review
 
@@ -256,6 +270,9 @@ Falsifiability bar:
 - **Numbering/counter**: `counter(footnote)` uses the original `number`, not
   the part index.
 - **Painter**: continuation must not draw a call; the separator is per page.
+  Two guards exist: `continued` is checked in the call loop, and continuation
+  parts have zeroed call geometry. Keep both; either alone is easy to remove
+  without a visible failure until the other changes.
 - **Fallbacks**: unsupported shapes and non-convergence keep today's behavior
   and must not gain continuation.
 - **Test shape**: assert text presence/order and page membership, not exact
@@ -265,17 +282,17 @@ Falsifiability bar:
 
 - [x] Step 0 passed: stable-call fixtures converge in 2 passes; boundary calls
       are classified as the existing non-convergence fallback.
-- [ ] Continuation pages are budgeted beyond the body ink end and capped.
-- [ ] A long note keeps every word, split across pages at line boundaries.
-- [ ] Continuation reserves space on the destination page; no overlap.
-- [ ] Call marker appears once; no call on continuation parts.
-- [ ] Multi-note order and numbering unchanged.
-- [ ] Page-long note is capped and truncated deterministically.
-- [ ] Non-convergence disables continuation and keeps the fallback.
-- [ ] All falsifiability rows reproduced.
-- [ ] Patch 0050 applies incrementally and in the aggregate.
-- [ ] Full suite `13/13`.
-- [ ] docs/plan statuses updated; `git status` in scope.
+- [x] Continuation pages are budgeted beyond the body ink end and capped.
+- [x] A long note keeps every word, split across pages at line boundaries.
+- [x] Continuation reserves space on the destination page; no overlap.
+- [x] Call marker appears once; no call on continuation parts.
+- [x] Multi-note order and numbering unchanged.
+- [x] Page-long note is capped and truncated deterministically.
+- [x] Non-convergence disables continuation and keeps the fallback.
+- [x] All falsifiability rows reproduced.
+- [x] Patch 0050 applies incrementally and in the aggregate.
+- [x] Full suite `13/13`.
+- [x] docs/plan statuses updated; `git status` in scope.
 
 ## STOP conditions
 
@@ -292,8 +309,9 @@ Falsifiability bar:
 ## Maintenance notes
 
 - `auto` is the only implemented policy; do not claim `line|block`.
-- Continuation parts must never draw a call marker.
+- Continuation parts must never draw a call marker; both the `continued` guard
+  and the zeroed call geometry are load-bearing.
 - Non-convergence and unsupported shapes disable continuation.
-- Keep the continuation cap and the single-line-fit fallback documented and
-  tested; do not let a pathological note grow the document without bound.
+- Keep the five-part per-note cap and the single-line-fit fallback documented
+  and tested; do not let a pathological note grow the document without bound.
 - Series count must track 50; aggregate unique files stay 50.

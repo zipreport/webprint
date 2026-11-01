@@ -40,7 +40,7 @@ otherwise.
 | 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | SUPERSEDED — merged-review defects fixed by 006 | — |
 | 006  | Fix merged-review footnote defects | P1 | M | — | BLOCKED — second merged review REVISE: fallback margin docs/tests, non-convergence test, fixture/pitch gaps; commit `042d60f`, not merged | — |
 | 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01 (8.5 mm note kept; 8.4 mm keeps first line; later notes not skipped); scoped 31/31, full 13/13; uncommitted | — |
-| 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | READY — Step 0 qualified pass 2026-11-01: stable-call fixtures converge in 2 passes; boundary calls keep the fallback; Step 2 must budget continuation pages | — |
+| 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; scoped 34/34, full 13/13; uncommitted | — |
 
 ## Dependency notes
 

@@ -119,7 +119,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**49 patches**) and the aggregated
+  tarball patch series `patches/series/` (**50 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**50 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -154,7 +154,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 49-patch series is grouped by concern rather than as one blob:
+The 50-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
@@ -198,8 +198,13 @@ The 49-patch series is grouped by concern rather than as one blob:
   all words are kept (a very long note may become unreadably small; the applied
   scale is logged). Below it the painter scales the first line into the band
   and truncates the trailing lines at the footer instead of relying on a clip
-  (so those words are absent from the PDF text, not merely hidden). Truncating
-  one note does not skip the remaining notes on the page. Fallback notes are
+  (so those words are absent from the PDF text, not merely hidden). A supported
+  note that exceeds its reserved band continues on later pages
+  (`footnote-policy: auto`), up to four continuation parts, with the call on the
+  first part only. A call that reservation pushes across a page boundary is
+  non-convergent and keeps the fallback. `footnote-policy: line|block` is not
+  implemented. Truncating one note does not skip the remaining notes on the
+  page. Fallback notes are
   painted in the bottom margin and may overprint bottom margin boxes. Tiled and multi-column
   fallbacks are untested limitations: print forces one column
   (`RenderBlockFlow.cpp`) and wide content is clipped to one tile

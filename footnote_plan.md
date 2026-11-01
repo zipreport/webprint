@@ -48,6 +48,12 @@ lines (never re-wraps) inside the freed content band. If the slices do not
 converge, the solver publishes bounded uniform slices and sets an observable
 non-convergence flag; the painter then uses the bottom-margin fallback.
 
+A supported note that exceeds the reserved band continues on later pages
+(`footnote-policy: auto`), up to four continuation parts, with the call marker
+only on the first part. A call that reservation pushes across a page boundary is
+the existing non-convergence case: continuation is disabled and the fallback
+paints the note. `footnote-policy: line|block` is not implemented.
+
 The bottom-margin fallback keeps all words at or above the supported 8.5 mm
 bottom margin. Below that the painter scales the first line into the available
 band and drops trailing lines at the footer top (a clip path is not enough
@@ -57,12 +63,11 @@ the fallback paints in the bottom margin, it may overprint bottom margin boxes.
 Unsupported shapes fall back to the bottom-margin path: vertical/flipped
 writing, RTL call anchoring, tiled pages, multi-column, block-level notes,
 author `left`/`right` insets, rich note content (images/bold runs),
-overflow/continuation, and clip-window line cuts. Multi-column and tiled
+`footnote-policy: line|block`, and clip-window line cuts. Multi-column and tiled
 fallbacks are recorded as untested limitations: print forces one column
 (`RenderBlockFlow.cpp`) and wide content is clipped to one tile
-(`LocalFrameView.cpp`). Remaining: true footnote subtree
-layout/continuation, overflow policy, vertical reflow, and removal of the
-parser rewrite. (Original plan:)
+(`LocalFrameView.cpp`). Remaining: true footnote subtree layout, `line|block`
+policies, vertical reflow, and removal of the parser rewrite. (Original plan:)
 1. During print layout, collect elements with `float: footnote` per page.
 2. Reserve a bottom area on each page (a `FootnoteArea` child of the page's
    block), place the footnote content there in order, and draw a separator.
