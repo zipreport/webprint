@@ -36,7 +36,7 @@ otherwise.
 | 003  | RFC for a native footnote render state (A1a) | P1 | XL | operator authorization | REJECTED — Route A XL scope not authorized; Route B selected | — |
 | 004  | Contain the approximate footnote path (Route B) | P1 | M | — | SUPERSEDED — post-review fixes moved to 005 | — |
 | 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | BLOCKED — merged review: page-height wrappers still blank-page; fallback >2x paints off-paper; test gaps. Commit `a998e72`, not merged | — |
-| 006  | Fix merged-review footnote defects | P1 | M | — | TODO — premise verification pending | — |
+| 006  | Fix merged-review footnote defects | P1 | M | — | TODO — premise verified 2026-11-01; ready for dispatch | — |
 
 ## Dependency notes
 

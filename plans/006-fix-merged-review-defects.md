@@ -14,7 +14,7 @@
 - **Category**: bug
 - **Planned at**: commit `7ff5485`, 2026-10-31
 - **Issue**: —
-- **Premise verified**: pending — needs review-plan before dispatch.
+- **Premise verified**: 2026-11-01, by manual premise review (review-plan skill unavailable).
 
 ## Why this matters
 
@@ -97,25 +97,31 @@ continuation, Paged.js.
      coordinates (reuse the conversion pattern used by `marginBoxesForPage`’s
      positioned-run walk);
    - also handle legacy inline layout and `RenderText`: use
-     `absoluteBoundingBoxRect().maxY()` for text renderers and `RenderImage` /
-     replaced content;
-   - include boxes with a visible background or border that are **not**
-     page-height containers; exclude `html`/`body` and boxes whose height is
-     within 1px of the viewport height and have no text/image descendant;
-   - if no ink rect is found, fall back to `measuredContentBlockEnd()`;
+     `absoluteBoundingBoxRect().maxY()` for text renderers and generic
+     `is<RenderReplaced>` content (images, canvas, SVG, video), not only
+     `RenderImage`;
+   - **do not** fall back to `measuredContentBlockEnd`: it re-includes
+     page-height wrapper boxes. If no ink rect is found, return
+     `blockDirectionStart` (a document with no text/image content is one page);
    - skip hidden footnote renderers (`isFootnoteStyle`) and `RenderView`.
+   - Background/border-only boxes are **not** ink: a page-height background
+     wrapper must not add a page.
 2. In the solver, use
    `solverContentEnd = min(blockDirectionEnd, measuredContentInkEnd(*view))`;
    if `solverContentEnd <= blockDirectionStart`, use `blockDirectionEnd`.
-   Ensure the final slice reaches the **line bottom** containing
-   `solverContentEnd`: after the loop, if the last slice top is below the ink
-   end, extend its height to `solverContentEnd - top` (never shrink it).
+   Do **not** clamp or shrink the final slice. The loop bound is enough: a
+   one-page footnote slice is `{top, pageLogicalHeight - reserved}`, and
+   shrinking it to the ink line bottom would make `computeFootnotes` think the
+   reserved band is huge and paint the note under the body. The last glyph is
+   preserved because `solverContentEnd` is a line bottom and the slice already
+   extends past it.
 3. Add the page-height wrapper test: assert **1 page** and the note on page 1.
 4. Add a full-page text fixture with a footnote; assert no blank page and the
    last word is present.
-5. Add a background-only wrapper fixture and an image-only page fixture; the
-   wrapper with no text/image/background must not count as ink, and the image
-   page must be preserved.
+5. Add a background-only page-height wrapper fixture with a footnote call/text
+   (so the solver runs): the wrapper background is not ink, the call text is,
+   and the document stays **1 page**. Image-only pages must preserve their
+   image and page count.
 
 **Verify**: wrapper fixture 1 page; full-page last word present; scoped suite
 passes.
@@ -127,27 +133,33 @@ passes.
    page and all words remain. Log the scale.
 2. Keep `startY = contentBottom`; advance by `lineSpacing * scale *
    layoutToDevice`.
-3. Add a hard clip to `footerTop` for the fallback path (in addition to the
-   scaled fit), so arithmetic rounding cannot leave the paper.
+3. Add only a 1px rounding clip at `footerTop`; the scale is expected to fit.
+   Do not use a larger clip — it could hide the text instead of shrinking it.
 4. Add the >2x fixture: assert all note words are present and
-   `yMax <= footerTop + 1`, and painted pitch < unshrunk pitch.
+   `yMax <= footerTop + 1`, and painted pitch < unshrunk pitch. A note whose
+   scale is very small must still contain its last word.
+   Supported fallback requires a bottom margin of at least 8.5 mm; below that
+   `available` is floored by `lineH` and the 1px clip can cut the last line.
+   STOP and record the limitation for smaller margins.
 5. Keep the 1x–2x fallback test.
 
 **Verify**: >2x test passes; forcing `scale = 1` fails `yMax` and pitch.
 
 ### Step 3: Keep bounded slices on non-convergence
 
-1. Track `lastSlices` on every pass. If four passes end without stability,
-   publish `lastSlices` (bounded by `solverContentEnd`) and log; do **not**
-   restore `basePageRects` and do **not** set `m_footnoteReflowFallback` — the
-   painter must keep using the shortened-band path, or the fallback painter
-   would combine full-margin painting with shortened slices and create a dead
-   band.
+1. On non-convergence, do **not** publish the unstable `lastSlices` and do
+   **not** restore page-rounded `basePageRects`. Instead build bounded uniform
+   slices from `blockDirectionStart` to `solverContentEnd` with full page
+   height (no reservation), set `m_footnoteReflowFallback = true`, and log.
+   This avoids both the blank page and the dead-band mismatch.
 2. Keep the base copy only for the case where no slice was produced.
+3. The fallback painter then uses the bottom margin, consistent with no
+   shortened band.
 3. Add a fixture or unit-style probe that invokes the solver with a deliberately
    unstable reservation (e.g. a note whose call sits exactly on a boundary) and
-   asserts no blank page and a log-free or logged fallback. If a stable fixture
-   cannot be produced, record it as untested and STOP rather than faking it.
+   asserts no blank page, no dead band, and fallback painting. If a stable
+   fixture cannot be produced, record it as untested and STOP rather than
+   faking it.
 
 **Verify**: scoped suite; the non-convergence path is exercised or recorded.
 
@@ -156,14 +168,16 @@ passes.
 1. `measured lines match painted lines`: also assert the painted baseline pitch
    equals `rec["line_spacing"] * 72/96` within 1.5 pt. The old `countLines()`
    pitch (14) differs from `lineSpacing` (~15.2) and must fail.
-2. `two notes share the reserved band cumulatively`: target the second note at
-   ~45 lines (not 42/50) so a non-cumulative allocator would keep the tail; or
-   assert the retained second-note height against `reserved`. Add a comment
-   recording the measured window.
+2. `two notes share the reserved band cumulatively`: for A5/15 mm the band is
+   ~33 lines; use a 1–2 line first note and a second note around 32–33 lines so
+   cumulative and non-cumulative allocation differ. Verify the window from the
+   dump and record it; or assert the retained second-note height against
+   `reserved`.
 3. `fallback long note shrinks inside the margin`: assert painted word height
    (not only pitch) is below the unshrunk word height.
-4. `footnote area does not overlap body content`: add a two-line body fixture
-   and compare to the lower line.
+4. `footnote area does not overlap body content`: make the body fill most of
+   the page so its last line sits near the note area, then compare note `y0`
+   to the max body `y1`. A top-of-page two-line fixture would pass regardless.
 5. `counter(pages)` on a footnote document: add the footer counter to the
    40-note fixture and assert it equals `pf`, not only the footnote-free doc.
 
@@ -171,7 +185,9 @@ passes.
 
 ### Step 5: Regenerate series 0048 and run the full suite
 
-1. Snapshot diff; STOP on added/deleted files.
+1. Verify the snapshot is post-0047 by extracting a pristine 2.54.1 tarball,
+   applying series 0001–0047, and comparing it with `/tmp/wk-pre-006`
+   (`diff -qr`); then diff; STOP on added/deleted files.
 2. Emit per-file diff with `diff --git`/`--label a/...` to `/tmp/0048.patch`
    (same loop as plan 005 Step 6), save as
    `engine/webkit-fork/patches/series/0048-footnote-ink-bound-and-fallback.patch`;
@@ -197,7 +213,7 @@ new patch.
 - `fallback 1x–2x note shrinks` — pitch and word height.
 - `measured lines match painted lines` — pitch assertion.
 - `two notes share the reserved band cumulatively` — mid-window fixture.
-- `footnote area does not overlap body content` — two-line body.
+- `footnote area does not overlap body content` — body fills most of the page.
 - `counter(pages) matches page count on a footnote document`.
 - Existing tests unchanged.
 
@@ -205,23 +221,23 @@ Falsifiability bar:
 
 | Neuter this | Test must fail | Observed |
 |---|---|---|
-| `measuredContentInkEnd` → block-box bound | `page-height wrapper stays one page` | |
-| fallback scale floor restored to 0.5, clip removed | `fallback >2x note stays on paper` | |
+| remove ink-only rule / restore block-box fallback | `page-height wrapper stays one page` | |
+| fallback scale floor restored to 0.5 | `fallback >2x note stays on paper` | |
 | painter pitch diverges from `lineSpacing` | `measured lines match painted lines` | |
 | non-cumulative allocation | `two notes share the reserved band cumulatively` | |
 | counter(pages) forced to `pf-1` | `counter(pages) matches page count on a footnote document` | |
 
 ## Code review
 
-- **Ink extent**: text display boxes may miss background-only/replaced content;
-  the fallback to block boxes must not reintroduce the page-height wrapper bug.
-  Check a background-only div and an image-only page.
+- **Ink extent**: text display boxes may miss inline/replaced content. There is
+  no block-box fallback; background-only content is deliberately not ink. Check
+  a background-only page-height wrapper (1 page) and an image-only page.
 - **Solver termination**: ink end can be inside a line; ensure the final slice
   still includes the line’s bottom and the last word.
 - **Fallback scaling**: sub-0.25 text is unreadable; log and document. Hard clip
   must not hide the call marker.
-- **Non-convergence**: publishing last slices can leave unstable membership; the
-  fallback painter must be used.
+- **Non-convergence**: bounded uniform slices plus fallback must not leave a
+  dead band or a blank page; membership is recomputed from those slices.
 - **What green tests miss**: vertical/RTL/tiled, rich notes, floats.
 
 ## Done criteria
