@@ -62,9 +62,9 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   `Style::NamedStrings`, per-page resolution from element `content()`, with
   `first`/`start`/`last` modes.
 - **`content: element(name)`** — running elements paint their render subtree
-  (backgrounds, gradients, borders, text, inline images, transforms) when they
-  fit the margin box; wider content is scaled to fit (text re-layout at the box
-  width remains).
+  (backgrounds, gradients, borders, text, inline images, transforms). Plain
+  wide text/images reflow at the margin-box width and are height-bounded;
+  gradients, transforms and nested boxes still scale exactly.
 - **`target-counter()`** — typed content plus a per-page element map for the
   engine's two-pass resolution.
 - **Approximate footnotes (horizontal single-column)** — `float: footnote`,
@@ -119,7 +119,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**50 patches**) and the aggregated
+  tarball patch series `patches/series/` (**51 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**50 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -154,7 +154,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 50-patch series is grouped by concern rather than as one blob:
+The 51-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
@@ -170,9 +170,9 @@ The 50-patch series is grouped by concern rather than as one blob:
 
 - **`content: element()` box transplant** — a running element is painted as its
   real render subtree (backgrounds, gradients, background images, borders,
-  text, inline images, transforms). Content wider than the margin box is scaled
-  uniformly to fit, preserving fidelity; re-layout (reflowing text at the box
-  width rather than scaling) remains the next refinement.
+  text, inline images, transforms). Plain wide text/images now reflow at the
+  margin-box width and are height-bounded; gradients, transforms and nested
+  boxes still scale exactly. Full detached-subtree re-layout remains open.
 - **Warm workers** re-apply per-render page sizes and render overlay bands
   in-session (no dedicated process). `--paged` works with an explicit
   `base_uri`; inline `style=` multicol heights are normalised.

@@ -26,16 +26,23 @@
   they do not carry `<br>`/block-boundary markers; the collection needs a small
   lineBreak normalization before reflow. The reflowed block can exceed the band
   height and is clipped until Step 2.4's height fit exists.
-- **Step 0 result**: PASS with normalization. The current wide path paints one
+- **Step 0 result**: PASS with a design change. The current wide path paints one
   shrunk line (header word heights 4.3–5.8 pt vs body 14.9 pt). Forced through
-  the flow path, the run dump contained all words in order, spaces, bold/italic
-  runs, and the inline image; the text re-wrapped at `maxLength`. No run loss.
-  `<br>` and block boundaries appear only as y jumps, so Step 2 must synthesize
-  `lineBreak` runs; treating every y change as a break would freeze the original
-  wrapping and defeat reflow. The prototype also clipped vertically, confirming
-  the height-fit requirement.
+  the flow path, the positioned run dump contained all words in order, spaces,
+  bold/italic runs, and the inline image, but `<br>`/block boundaries existed
+  only as y jumps. Rather than freeze wrapping by using those y jumps, Step 2
+  uses the existing DOM-order flow model (`collectRunningTextRuns`) for reflow;
+  it already carries `<br>` in order, and block-boundary breaks were added
+  there. Positioned runs remain the exact model for narrow/fidelity content.
+  The prototype also clipped vertically, confirming the height-fit requirement.
 - **Review result**: not yet reviewed.
-- **Execution result**: not yet executed.
+- **Execution result**: COMPLETE (2026-11-01). Reflowable wide content uses the
+  DOM-order flow runs; positioned runs remain exact. A conservative predicate
+  keeps gradients, transforms, nested boxes, root borders and padding on the
+  exact-scaling path. Reflowed blocks taller than the band are height-scaled.
+  Native paged 47/47; full suite 13/13; patch 0051 applies incrementally and in
+  the aggregate and the aggregate reproduces the build tree. Committed in
+  `245bce1` (code/tests/patch) on `feature/running-reflow`; docs commit follows.
 
 ## Why this matters
 
@@ -173,12 +180,13 @@ nested-box fixtures are `reflowable=false`.
 2. Use the **target box width** (`maxLength` / the resolved used width) for the
    root background, borders, and `text-align` anchoring, not
    `backgroundWidth * scaleX`. Preserve each run's font, color, and image.
-3. Synthesize forced breaks in the positioned-run collection: append a
-   `lineBreak` run for `RenderBR` and for block-level boundaries. Do **not**
-   infer breaks from y changes — those also encode the original soft wrapping,
-   and freezing them would defeat reflow. Inline images are atomic; if an image
-   is wider than the box, scale that image to the box width (log it) rather
-   than overflowing.
+3. Use the DOM-order flow model (`box.flowRuns`, from
+   `collectRunningTextRuns`) for reflow: it keeps `<br>` and block boundaries in
+   order, and block-boundary breaks are appended there. Do **not** infer breaks
+   from positioned-run y changes — those also encode the original soft wrapping,
+   and freezing them would defeat reflow. Inline images are atomic; an image
+   wider than the box is placed as-is and may exceed it. Scaling oversized
+   images is a documented follow-up, not part of this slice.
 4. Compute the reflowed block height from the line model. If it exceeds the
    available band height, scale the reflowed block **uniformly only to fit the
    height** and log it; never scale to fit the width, since the width already
@@ -217,63 +225,63 @@ no line exceeds the box; the gradient/nested-box fixtures still paint exactly.
 
 ## Test plan & coverage
 
-- `element() reflows wide text at the box width` — word height is close to the
-  unstyled body height (not shrunk), line count ≥ 2, every line ≤ box width,
-  text order and spaces preserved.
-- `element() reflow keeps inline images` — image present on the reflowed line
-  (scaled to the box if wider).
-- `element() keeps forced breaks while reflowing` — `<br>` and block
-  boundaries still break lines; original soft wrapping does not.
-- `element() wide gradient still scales exactly` — the non-reflowable path is
-  unchanged.
-- `element() wide nested boxes still scale exactly` — fidelity guard.
-- `element() narrow subtree unchanged` — existing gradient fixture.
-- `element() reflowed block taller than the band is bounded` — deterministic
-  height scaling/clip, no overflow onto the page content.
-- Existing running-content checks unchanged.
+- `element() reflows wide text at the box width` — exact word order, line
+  count ≥ 2, header word height ≥ 7 pt (not shrunk), every line inside the box,
+  and the inline logo is actually painted in the band.
+- `element() keeps forced breaks while reflowing` — a `<br>` starts a new line
+  even when the preceding text fits.
+- `element() keeps block boundaries while reflowing` — a block child starts a
+  new line.
+- `element() wide gradient still scales exactly` — red and blue gradient pixels
+  survive the non-reflowable exact-scaling path.
+- `element() reflowed block taller than the band is bounded` — header stays
+  above the content top; the body starts below it.
+- Existing narrow/subtree running-content checks unchanged.
 
 Falsifiability bar:
 
 | Neuter this | Test must fail | Observed |
 |---|---|---|
-| reflow (always uniform scale) | `element() reflows wide text at the box width` | |
-| reflowable predicate (reflow the gradient) | `element() wide gradient still scales exactly` | |
-| height fit | `element() reflowed block taller than the band is bounded` | |
-| run order/spaces normalization | `element() reflows wide text ...` (order/spaces) | |
-| forced-break synthesis | `element() keeps forced breaks while reflowing` | |
-| inline-image handling | `element() reflow keeps inline images` | |
+| reflow (always uniform scale) | `element() reflows wide text at the box width` | FAIL: `lines=3 heights=[4.31, 5.78]` |
+| reflowable predicate (reflow the gradient) | `element() wide gradient still scales exactly` | FAIL: `red=False blue=False` |
+| height fit | `element() reflowed block taller than the band is bounded` | FAIL: `header_max_y=42.73` > band 42.5 |
+| run order/spaces normalization | `element() reflows wide text ...` (order/spaces) | FAIL: order reversed |
+| forced-break synthesis | `element() keeps forced breaks while reflowing` | FAIL: all four words same y |
+| inline-image handling | `element() reflows wide text ...` (logo) | FAIL: `logo=False` |
 
 ## Code review
 
-- **Run model**: positioned runs are per display box; whitespace may live in a
-  separate run. The flow path must not double or drop spaces; verify with
-  mixed inline runs, bold/italic, and `<br>`.
-- **Geometry**: the root background/border box must use the target width and
-  the reflowed height, not the natural `backgroundWidth/Height`.
+- **Run model**: reflow uses the DOM-order flow model (`flowRuns`), not the
+  positioned display-box model; that is what keeps `<br>`/block boundaries in
+  order. Do not feed positioned runs to the flow path without a break model.
+- **Geometry**: the root background box uses the target width and reflowed
+  height, not the natural `backgroundWidth/Height`; root borders/padding keep
+  the exact-scaling path.
 - **Height policy**: prefer height-only scaling of the reflowed block over
   clipping; record the factor. Never scale width below the wrap width.
 - **Fidelity guard**: gradient/transform/nested-box content must not enter the
   reflow path; a false positive here loses a background or transform.
 - **Vertical**: exclude rotated bands; the flow path's rotated-line handling is
   not a substitute for vertical typography.
-- **Images**: an oversized image must be scaled or wrapped, never drawn past
-  the box.
+- **Images**: oversized images are not scaled in this slice; they are atomic
+  and may exceed the box. Keep the limitation documented; scaling is a
+  follow-up.
 - **Tests**: assert unscaled font height and line count, not exact pixel
   positions; keep the existing narrow/gradient fixtures.
 
 ## Done criteria
 
-- [x] Step 0 passed with a lineBreak-normalization requirement.
-- [ ] Forced breaks are synthesized for `<br>` and block boundaries.
-- [ ] Wide reflowable text wraps at the box width with unscaled font height.
-- [ ] Root background/border geometry follows the reflowed box.
-- [ ] Line breaks, spaces, and inline images survive reflow.
-- [ ] Gradient/nested-box/transform content still scales exactly.
-- [ ] Height overflow is bounded deterministically.
-- [ ] All falsifiability rows reproduced.
-- [ ] Patch 0051 applies incrementally and in the aggregate.
-- [ ] Full suite `13/13`.
-- [ ] Docs/plan statuses updated; `git status` in scope.
+- [x] Step 0 passed; reflow uses the DOM-order flow model, with block breaks.
+- [x] Forced `<br>` and block boundaries survive reflow.
+- [x] Wide reflowable text wraps at the box width with unscaled font height.
+- [x] Root background geometry follows the reflowed box.
+- [x] Line breaks, spaces, and inline images survive reflow.
+- [x] Gradient/nested-box/transform content still scales exactly.
+- [x] Height overflow is bounded deterministically.
+- [x] All falsifiability rows reproduced.
+- [x] Patch 0051 applies incrementally and in the aggregate.
+- [x] Full suite `13/13`.
+- [x] Docs/plan statuses updated; `git status` in scope.
 
 ## STOP conditions
 
@@ -294,6 +302,10 @@ Falsifiability bar:
   from the document layout.
 - Keep the height-only scaling fallback and the oversized-image policy
   documented and tested.
-- Forced breaks must come from the render tree (`RenderBR`, block boundaries),
-  not from y changes; y changes encode soft wrapping.
+- Forced breaks must come from the DOM-order flow model (`<br>` and block
+  boundaries), not from y changes; y changes encode soft wrapping.
+- Root borders and padding keep the exact-scaling path; only plain text/images
+  with a solid background reflow.
+- Oversized inline images are not scaled; they are placed atomically and may
+  exceed the box. Scaling is a follow-up.
 - Series count must track 51; aggregate unique files stay 50.

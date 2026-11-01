@@ -83,10 +83,9 @@ Each step can land with tests and no behaviour change until the paint step.
   call anchoring, tiled, multi-column, block-level notes, author insets, rich
   note content, overflow/continuation and clip-window line cuts are unsupported;
   the real footnote subtree and vertical reflow are still outstanding.
-- `content: element()` paints the running element's render subtree
-  (gradients, background images, transforms, exact text) and scales content that
-  is wider than the margin box to fit; re-layout at the box width is still
-  outstanding.
+- `content: element()` paints the running element's render subtree. Plain wide
+  text/images reflow at the box width; gradients, transforms and nested boxes
+  still scale, and full detached-subtree re-layout is outstanding.
 - Tiled/fixed-height multicol is normalised in the engine, not upstream.
 - Vertical margin boxes wrap as rotated lines rather than full vertical
   typography (`text-orientation`).
