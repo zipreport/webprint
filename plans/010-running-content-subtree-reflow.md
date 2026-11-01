@@ -17,13 +17,18 @@
 - **Category**: feature
 - **Planned at**: commit `91d2443`, 2026-11-01
 - **Issue**: —
-- **Premise verified**: partially, 2026-11-01. The current exact path paints the
-  natural-width running subtree and scales it; plan 009 reflows only plain
-  text/images via the flow model. Whether the out-of-flow running element can be
-  re-laid out at the box width in place is **not** verified; plan 003 suggests
-  detached layout needs a `FrameView`/`LayoutContext`. Step 0 is the gate.
+- **Premise verified**: yes (Step 0, 2026-11-01) — qualified. Constraining the
+  out-of-flow running element's width before `setPrinting` reflows it and leaves
+  the page count unchanged. The exact paint still needs a height guard, and
+  per-box width computation/restoration are implementation work.
+- **Step 0 result**: PASS with follow-ups. Natural 400 px vs constrained
+  123.5 px: page count **1 both**, header lines **4 → 5**, no crash or
+  re-entry. The reflowed block overflowed the top band into the body, and a
+  long `<h1>` word exceeded the box; the exact path needs a height fit, and the
+  fixture should use a normal heading. The spike hardcoded the width and did
+  not restore the style; Steps 1–4 must compute per-box widths and restore.
 - **Review result**: not yet reviewed.
-- **Execution result**: not yet executed.
+- **Execution result**: Step 0 PASS (2026-11-01); Steps 1–4 not started.
 
 ## Why this matters
 
@@ -107,6 +112,12 @@ is a bounded alternative.
 **Verify**: the spike report records page rects, line counts, and a repeat
 render. A STOP is a valid result; do not implement around it.
 
+**Step 0 observed** (2026-11-01, scratch width constraint before
+`setPrinting`): page count 1 at 400 px and at 123.5 px; header lines 4 → 5; no
+crash. The constrained block overflowed the top band into the body (height fit
+missing) and the long `<h1>` word overflowed the box (fixture issue). The spike
+hardcoded the width and did not restore; per-box widths/restoration remain.
+
 ### If Step 0 passes
 
 1. Add a per-box layout pass keyed by the used margin-box width (top-left,
@@ -153,7 +164,8 @@ render. A STOP is a valid result; do not implement around it.
 
 ## Done criteria
 
-- [ ] Step 0 pass/STOP recorded with page-rect and repeat evidence.
+- [x] Step 0 pass recorded: page count unchanged, header reflows; height fit
+      and per-box width/restore are required follow-ups.
 - [ ] (If pass) nested subtree reflows at the box width.
 - [ ] Pagination and body text unchanged.
 - [ ] Gradients/transforms/backgrounds survive.

@@ -42,7 +42,7 @@ otherwise.
 | 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01; committed `429a0d3`/`4c7c0a3`; scoped 31/31 at the time (34/34 after 008), full 13/13; not merged | — |
 | 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; committed `2bd29db`/`cac3fbf`; scoped 34/34, full 13/13; merged to `master` | — |
 | 009  | Reflow wide running content at the margin-box width | P1 | M | — | COMPLETE — reflow landed 2026-11-01 (patch 0051): merged `421214a`; native paged 47/47, full 13/13 | — |
-| 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | PLANNED — Step 0 feasibility gate: in-place width-constrained layout; STOP if pagination changes or detached FrameView/LayoutContext is required | — |
+| 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | READY — Step 0 qualified pass 2026-11-01 (page count unchanged, header reflows; add height fit + per-box width/restore) | — |
 
 ## Dependency notes
 
