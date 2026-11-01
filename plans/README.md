@@ -39,7 +39,7 @@ otherwise.
 | 004  | Contain the approximate footnote path (Route B) | P1 | M | — | SUPERSEDED — post-review fixes moved to 005 | — |
 | 005  | Fix footnote blank pages, dangling calls and hollow tests | P1 | M | — | SUPERSEDED — merged-review defects fixed by 006 | — |
 | 006  | Fix merged-review footnote defects | P1 | M | — | BLOCKED — second merged review REVISE: fallback margin docs/tests, non-convergence test, fixture/pitch gaps; commit `042d60f`, not merged | — |
-| 007  | Close the second merged-review footnote gaps | P1 | M | — | IN PROGRESS — non-isolated execution authorized 2026-11-01; premise verified 2026-11-01 | — |
+| 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01 (8.5 mm note kept; 8.4 mm keeps first line; later notes not skipped); scoped 31/31, full 13/13; uncommitted | — |
 
 ## Dependency notes
 

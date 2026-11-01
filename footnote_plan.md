@@ -44,8 +44,16 @@ one line model (marker font + text, wrapped at the layout width) and shares it
 with the painter. It maps notes to pages, shrinks each page's usable height by
 the measured note area, iterates until the slices converge, and truncates each
 page's notes cumulatively to the reserved band. The GTK paint draws the stored
-lines (never re-wraps) inside the freed content band.
+lines (never re-wraps) inside the freed content band. If the slices do not
+converge, the solver publishes bounded uniform slices and sets an observable
+non-convergence flag; the painter then uses the bottom-margin fallback.
 
+The bottom-margin fallback keeps all words at or above the supported 8.5 mm
+bottom margin. Below that the painter scales the first line into the available
+band and drops trailing lines at the footer top (a clip path is not enough
+because extracted text ignores it), logging the truncation. Truncating one note
+does not skip the remaining notes on the page. Because
+the fallback paints in the bottom margin, it may overprint bottom margin boxes.
 Unsupported shapes fall back to the bottom-margin path: vertical/flipped
 writing, RTL call anchoring, tiled pages, multi-column, block-level notes,
 author `left`/`right` insets, rich note content (images/bold runs),

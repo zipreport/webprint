@@ -22,6 +22,35 @@
 - **Planned at**: commit `7edd24c`, 2026-11-01
 - **Issue**: —
 - **Premise verified**: 2026-11-01, by manual premise review (review-plan skill unavailable).
+- **Review result**: BLOCKED by execution review (2026-11-01). Full suite 13/13
+  and the new tests pass, but a fallback note at the documented 8.5 mm margin is
+  dropped entirely: `available = max(lineH, footerTop - contentBottom)` floors
+  the band above the real margin, then the line-truncation check drops the first
+  line. A manual render at 8.5 mm produced `Body\n1` with no note text. Also,
+  truncating one note uses `break`, skipping later notes on the same page.
+  Files remain uncommitted.
+  **Fixed 2026-11-01** in the same non-isolated checkout: `available` is the
+  real band for supported margins (the `lineH` floor now applies only below
+  8.5 mm), so an exact 8.5 mm note is scaled to fit instead of being dropped;
+  truncation no longer breaks the footnote loop, so a later note with a smaller
+  line advance is still painted. Two regression checks were added
+  (`fallback 8.5 mm margin keeps the note`, `truncating a note does not skip
+  later notes`); both fail when the respective defect is reinstated, and the
+  skip check also pins that the first note really was truncated (`BIGEND`
+  absent) and that both notes stay on one page. A third check
+  (`fallback just below the limit keeps the first line`) closes the 8.4 mm
+  cliff: below the limit the first line is now scaled into the band instead of
+  being dropped with the whole note. All falsifiability rows were reproduced
+  against the fixed build. Scoped 31/31, full 13/13; patch 0049 reapplied
+  incrementally and in the aggregate. Awaiting re-review; still uncommitted.
+- **Execution result**: COMPLETE (2026-11-01, operator-authorized non-isolated
+  run against the existing build tree). 5 mm fallback truncates at the footer;
+  non-convergence publishes an observable `meta nonconverged` flag and bounded
+  slices; background/image/hidden-text fixtures isolate their ink rules; pitch
+  and cumulative height use the painter's dumped points-per-layout-unit; a
+  call-only final line keeps its call and note together. Scoped footnotes suite
+  31/31; full suite 13/13; patch 0049 applies incrementally and in the
+  aggregate to pristine 2.54.1. Changes left uncommitted for review.
 
 ## Why this matters
 
@@ -177,6 +206,9 @@ new patch.
 ## Test plan & coverage
 
 - `fallback 5 mm margin truncates explicitly` — no note word has `y1 > footerTop`; tail absent.
+- `fallback 8.5 mm margin keeps the note` — the note and every word survive at the documented limit.
+- `fallback just below the limit keeps the first line` — an 8.4 mm single-line note is scaled into the band, not dropped.
+- `truncating a note does not skip later notes` — a later small-font note is still painted, on the same page.
 - `non-convergence is observable` — meta flag + no blank page; fails on
   `basePageRects` revert.
 - `background-only wrapper isolates ink` — no text inside wrapper.
@@ -191,13 +223,18 @@ Falsifiability bar:
 
 | Neuter this | Test must fail | Observed |
 |---|---|---|
-| fallback truncation | `fallback 5 mm margin truncates explicitly` | |
-| bounded-slice non-convergence branch | `non-convergence is observable` | |
-| ink-only rule | `background-only wrapper isolates ink` | |
-| `RenderReplaced` ink | `image-only later page isolates RenderReplaced` | |
-| visibility skip | `hidden text is not ink` | |
-| pitch `layout_to_device` | `pitch uses layout_to_device` | |
-| cumulative reservation | `two-note painted height ≤ reserved + 2 pt` | |
+| fallback truncation | `fallback 5 mm margin truncates explicitly` | FAIL: `max_y=588.4` > footerTop 585.9 |
+| `lineH` floor on the supported band | `fallback 8.5 mm margin keeps the note` | FAIL: note absent, `words=5` |
+| outer `break` after a truncated note | `truncating a note does not skip later notes` | FAIL: `small=False` |
+| bounded-slice non-convergence branch | `non-convergence is observable` | FAIL: `pages=2 nonempty=1` |
+| ink-only rule (block boxes count) | `background-only page-height wrapper stays one page` | FAIL: `pages=2` |
+| `RenderReplaced` ink | `image-only later page isolates RenderReplaced` | FAIL: `pages=1` |
+| visibility skip | `hidden text is not ink` | FAIL: `pages=2` |
+| pitch `layout_to_device` | `measured lines match painted lines` | FAIL: pitch 19.00 vs expected 15.20 |
+| cumulative reservation | `two notes share the reserved band cumulatively` | FAIL: `second_retained=149` (>140) |
+
+All rows reproduced 2026-11-01 against the fixed build: each mutation was
+rebuilt and the named test failed; the restored tree is 31/31.
 
 ## Code review
 
@@ -216,14 +253,17 @@ Falsifiability bar:
 
 ## Done criteria
 
-- [ ] 5 mm fallback fixture stays on paper; tail is absent and no word exceeds `footerTop`.
-- [ ] non-convergence test fails on `basePageRects` revert.
-- [ ] background/image/hidden-text fixtures fail when their ink rule is removed.
-- [ ] pitch and two-note assertions use device units; mutations fail.
-- [ ] patch 0049 applies incrementally and aggregate.
-- [ ] full suite `13/13`.
-- [ ] docs/plan statuses updated.
-- [ ] `git status` only in-scope + new patch.
+- [x] 5 mm fallback fixture stays on paper; tail is absent and no word exceeds `footerTop`.
+- [x] 8.5 mm margin keeps the note (fails with the `lineH` floor reinstated).
+- [x] Below-limit short note keeps its first line (8.4 mm fixture).
+- [x] Truncating one note does not skip later notes (fails with the outer `break` reinstated).
+- [x] non-convergence test fails on `basePageRects` revert.
+- [x] background/image/hidden-text fixtures fail when their ink rule is removed.
+- [x] pitch and two-note assertions use device units; mutations fail.
+- [x] patch 0049 applies incrementally and aggregate.
+- [x] full suite `13/13`.
+- [x] docs/plan statuses updated.
+- [x] `git status` only in-scope + new patch.
 
 ## STOP conditions
 
@@ -236,6 +276,11 @@ Falsifiability bar:
 ## Maintenance notes
 
 - Supported fallback margin is ≥8.5 mm; document it and keep the clip honest.
+  The `lineH` floor must stay scoped to unsupported margins, or the documented
+  limit regresses to a dropped note. Below the limit, scale the first line to
+  the real band so the floor cannot drop the whole note.
+- After truncating one note, keep iterating: a later note with a smaller line
+  advance may still fit above `footerTop`.
 - Fallback notes may overprint bottom margin boxes; recorded as a limitation.
 - Non-convergence must remain observable; do not remove the meta record.
 - Ink is text/replaced content only; background-only is deliberately not ink.

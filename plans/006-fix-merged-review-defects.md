@@ -31,6 +31,9 @@
   text that supplies ink; the pitch tolerance is looser than the stated
   mutation; and a long fallback note can overprint bottom margin boxes.
   Commit `042d60f` remains on `feature/gcpm-footnotes`; not merged.
+  **Superseded for the remaining gaps by plan 007** (2026-11-01): the fallback
+  margin limit, non-convergence observability, fixture isolation, and
+  device-unit pitch/height tests are closed there; 0048 stays as shipped.
 - **Execution result**: COMPLETE (2026-11-01, operator-authorized non-isolated
   run): page-height and background-only wrappers render one page; fallback >2x
   notes stay on paper with all words; non-convergence publishes bounded slices;
