@@ -759,6 +759,103 @@ def main():
             f"header_max_y={max((w[1] for w in theader), default=None)} "
             f"band={tband:.1f} body_min_y={min((w[0] for w in tbody), default=None)}")
 
+    # A wide running element with a nested block is laid out at the margin-box
+    # width before print, so the block reflows instead of being uniformly
+    # scaled. The nested block keeps its background/border.
+    subtree = write(os.path.join(work, "subtree.html"),
+                    '<style>@page{size:A5;margin:25mm;@top-left{content:element(hdr)}}'
+                    '.r{position:running(hdr);display:block;width:400px;'
+                    'font-family:sans-serif;font-size:12px}'
+                    '.inner{background:#00ffff;border:1px solid #000;padding:2px}'
+                    'body{font-family:sans-serif;font-size:12px}</style>'
+                    '<body><div class="r"><div class="inner">NESTEDSTART alpha beta '
+                    'gamma delta epsilon zeta eta theta iota kappa lambda mu '
+                    'NESTEDEND</div></div><p>BODYWORD body text</p></body>')
+    o30 = os.path.join(work, "subtree.pdf")
+    WebKitEngine(timeout=180).render(subtree, o30)
+    xml = subprocess.run(["pdftotext", "-bbox", o30, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    swords = []
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        swords.append({"x0": float(m.group(1)), "y0": float(m.group(2)),
+                       "x1": float(m.group(3)), "y1": float(m.group(4)),
+                       "text": m.group(5)})
+    sband = 25.0 * 72.0 / 25.4
+    shdr = [w for w in swords if w["y0"] < sband]
+    sright = sband + (419.53 - 2.0 * sband) / 3.0
+    ssubprocess = subprocess.run(["pdftoppm", "-r", "40", "-f", "1", "-l", "1",
+                                  o30, os.path.join(work, "st")],
+                                 check=False, timeout=30)
+    stppm = [f for f in os.listdir(work) if f.startswith("st") and f.endswith(".ppm")]
+    cyan = False
+    if stppm:
+        with open(os.path.join(work, stppm[0]), "rb") as f:
+            data = f.read()
+        head = data.split(b"\n", 3)
+        width, height = map(int, head[1].split())
+        pixels = head[3]
+        band_px = int(25.0 / 210.0 * height)
+        for y in range(0, max(1, band_px)):
+            for x in range(width):
+                i = (y * width + x) * 3
+                if pixels[i] < 100 and pixels[i + 1] > 180 and pixels[i + 2] > 180:
+                    cyan = True
+                    break
+            if cyan:
+                break
+    c.check("element() subtree reflows at the box width",
+            len(PdfReader(o30).pages) == 1
+            and "NESTEDSTART" in " ".join(w["text"] for w in shdr)
+            and "NESTEDEND" in " ".join(w["text"] for w in shdr)
+            and len({round(w["y0"], 1) for w in shdr}) >= 3
+            and all(w["x1"] <= sright + 1.0 for w in shdr)
+            and min(w["y1"] - w["y0"] for w in shdr) >= 7.0
+            and cyan,
+            f"pages={len(PdfReader(o30).pages)} lines="
+            f"{len({round(w['y0'], 1) for w in shdr})} right={sright:.1f} "
+            f"max_x={max((w['x1'] for w in shdr), default=None)} cyan={cyan}")
+
+    o30b = os.path.join(work, "subtree-2.pdf")
+    WebKitEngine(timeout=180).render(subtree, o30b)
+    c.check("element() subtree reflow is repeatable",
+            pdf_page_texts(o30) == pdf_page_texts(o30b)
+            and len(PdfReader(o30).pages) == len(PdfReader(o30b).pages),
+            f"pages={len(PdfReader(o30).pages)}/"
+            f"{len(PdfReader(o30b).pages)} "
+            f"same_text={pdf_page_texts(o30) == pdf_page_texts(o30b)}")
+
+    # A tall nested subtree is height-bounded instead of spilling into the page.
+    tall_sub = write(os.path.join(work, "subtree-tall.html"),
+                     '<style>@page{size:A5;margin:15mm;@top-left{content:element(hdr)}}'
+                     '.r{position:running(hdr);display:block;width:400px;'
+                     'font-family:sans-serif;font-size:12px}'
+                     '.inner{border:1px solid #000;padding:2px}'
+                     'body{font-family:sans-serif;font-size:12px}</style>'
+                     '<body><div class="r"><div class="inner">NESTEDSTART alpha beta '
+                     'gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi '
+                     'omicron pi rho sigma tau NESTEDEND</div></div>'
+                     '<p>BODYWORD body text</p></body>')
+    o31 = os.path.join(work, "subtree-tall.pdf")
+    WebKitEngine(timeout=180).render(tall_sub, o31)
+    xml = subprocess.run(["pdftotext", "-bbox", o31, "-"], capture_output=True,
+                         text=True, timeout=30).stdout.split("</page>", 1)[0]
+    tband = 15.0 * 72.0 / 25.4
+    thdr = []
+    tbody = []
+    for m in re.finditer(
+            r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"[^>]*>([^<]+)</word>',
+            xml):
+        item = (float(m.group(2)), float(m.group(4)), m.group(5))
+        (thdr if item[0] < tband else tbody).append(item)
+    c.check("element() subtree reflow is height-bounded",
+            any(w[2] == "NESTEDSTART" for w in thdr)
+            and thdr and max(w[1] for w in thdr) <= tband + 1.0
+            and tbody and min(w[0] for w in tbody) >= tband - 1.0,
+            f"header_max_y={max((w[1] for w in thdr), default=None)} "
+            f"band={tband:.1f} body_min_y={min((w[0] for w in tbody), default=None)}")
+
     # P10: running/footnote elements must not occupy flow space.
     def word_y(pdf, word):
         xml = subprocess.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
