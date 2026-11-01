@@ -22,12 +22,19 @@ def main():
     # The WebProcess reads this at spawn time; set it before the first render.
     os.environ["WEBPRINT_FOOTNOTE_DUMP"] = dump_path
     c = Checker("footnotes")
+    meta = {}
 
     def read_dump():
         records = []
+        meta.clear()
         try:
             with open(dump_path, encoding="utf-8", errors="replace") as f:
                 for line in f:
+                    if line.startswith("meta "):
+                        parts = line.split()
+                        if len(parts) >= 3:
+                            meta[parts[1]] = parts[2]
+                        continue
                     parts = line.rstrip("\n").split(" ", 4)
                     if len(parts) < 5:
                         continue
@@ -118,80 +125,113 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("full-page document with footnote keeps last word and no blank page", False, str(e))
 
-    # A background-only page-height wrapper is not ink. The footnote call text
-    # keeps the solver running; the document stays one page.
+    # A background-only page-height wrapper is not ink. The footnote call/text
+    # is a sibling outside the wrapper, so the wrapper supplies no ink at all;
+    # the document stays one page only because backgrounds are not ink.
     bgwrap = write(os.path.join(work, "bgwrap.html"),
                    '<style>@page{size:A4;margin:20mm}'
                    'html,body{height:100%;margin:0}'
                    '.wrap{height:100%;background:#dddddd}'
                    'body{font-family:sans-serif}</style>'
-                   '<body><div class="wrap">Body call'
-                   '<span style="float:footnote">BGWRAPNOTE</span></div></body>')
+                   '<body><div class="wrap"></div>'
+                   '<p style="position:absolute;top:10px">Body call'
+                   '<span style="float:footnote">BGWRAPNOTE</span></p></body>')
     bgwrap_out = os.path.join(work, "bgwrap.pdf")
     try:
         WebKitEngine().render(bgwrap, bgwrap_out)
         reader = PdfReader(bgwrap_out)
         bg_text = pdf_text(bgwrap_out)
         c.check("background-only page-height wrapper stays one page",
-                len(reader.pages) == 1 and "BGWRAPNOTE" in bg_text,
+                len(reader.pages) == 1 and "BGWRAPNOTE" in bg_text
+                and "Body call" in bg_text,
                 f"pages={len(reader.pages)} note={'BGWRAPNOTE' in bg_text}")
     except Exception as e:  # noqa: BLE001
         c.check("background-only page-height wrapper stays one page", False, str(e))
 
-    # A footnote call sitting just inside the initial page boundary oscillates
-    # between reserved and unreserved slices (the solver cannot converge). The
-    # bounded full-height slices must keep both pages non-empty, and the painter
-    # must use the bottom-margin fallback (its text starts at contentBottom, not
-    # inside a shortened band).
+    # Hidden text in a page-height wrapper must not count as ink. The hidden
+    # block is absolute at the wrapper bottom, so counting it would add a page.
+    hidden = write(os.path.join(work, "hidden.html"),
+                   '<style>@page{size:A4;margin:20mm}'
+                   'html,body{height:100%;margin:0}'
+                   'body{font-family:sans-serif}</style>'
+                   '<body><div style="height:100%;position:relative">'
+                   '<p>Visible call<span style="float:footnote">HIDDENNOTE</span></p>'
+                   '<div style="visibility:hidden;position:absolute;bottom:0">'
+                   'HIDDENTEXT</div></div></body>')
+    hidden_out = os.path.join(work, "hidden.pdf")
+    try:
+        WebKitEngine().render(hidden, hidden_out)
+        reader = PdfReader(hidden_out)
+        hidden_text = pdf_text(hidden_out)
+        c.check("hidden text is not ink",
+                len(reader.pages) == 1 and "HIDDENNOTE" in hidden_text
+                and "HIDDENTEXT" not in hidden_text,
+                f"pages={len(reader.pages)} hidden={'HIDDENTEXT' in hidden_text}")
+    except Exception as e:  # noqa: BLE001
+        c.check("hidden text is not ink", False, str(e))
+
+    # A footnote call just inside the initial page boundary oscillates between
+    # reserved and unreserved slices (the solver cannot converge). The tall
+    # empty block makes the page-rounded base rects two pages while the ink
+    # bound is under one page, so the bounded-slice branch must win. The meta
+    # flag makes the branch itself observable.
     ncpage = write(os.path.join(work, "nonconverge.html"),
-                   '<style>@page{size:A4;margin:20mm}body{font-family:sans-serif}</style>'
-                   '<body><p>FIRSTPAGE</p>'
-                   '<div style="position:absolute;top:900px">BOUNDARYCALL'
-                   '<span style="float:footnote">BOUNDARYNOTE</span></div></body>')
+                   '<style>@page{size:A4;margin:20mm}'
+                   'html,body{height:100%;margin:0}body{font-family:sans-serif}</style>'
+                   '<body><p>FIRSTPAGE</p><div style="height:840px"></div>'
+                   '<p>BOUNDARYCALL<span style="float:footnote">BOUNDARYNOTE '
+                   + " ".join(f"NONCONVWORD{i}" for i in range(1, 41))
+                   + '</span></p><div style="height:400px"></div></body>')
     ncpage_out = os.path.join(work, "nonconverge.pdf")
     try:
         WebKitEngine(timeout=120).render(ncpage, ncpage_out)
+        records = read_dump()
         reader = PdfReader(ncpage_out)
         pages = [p for p in pdf_text(ncpage_out).split("\f") if p.strip()]
         page_h = float(reader.pages[0].mediabox.height)
         content_bottom = page_h - 20.0 * 72.0 / 25.4
-        footer_top = page_h - 20.0 * 72.0 / 25.4 * 0.5 - 2.0 * 72.0 / 96.0
+        footer_top = page_h - 20.0 * 72.0 / 25.4 * 0.5 - 2.0
         note_words = [w for w in first_page_words(ncpage_out) if w["text"] == "BOUNDARYNOTE"]
-        c.check("non-convergence keeps bounded slices and fallback painting",
-                len(reader.pages) == 2 and len(pages) == 2
-                and "FIRSTPAGE" in pages[0]
+        c.check("non-convergence is observable",
+                meta.get("nonconverged") == "1"
+                and len(reader.pages) == 1 and len(pages) == 1
+                and "FIRSTPAGE" in pages[0] and "BOUNDARYCALL" in pages[0]
                 and pdf_text(ncpage_out).count("BOUNDARYNOTE") == 1
+                and records and records[0]["page"] == 1
                 and note_words
-                and min(w["y0"] for w in note_words) >= content_bottom - 0.5
+                and min(w["y0"] for w in note_words) >= content_bottom - 1.0
                 and max(w["y1"] for w in note_words) <= footer_top + 1.0,
-                f"pages={len(reader.pages)} nonempty={len(pages)} "
+                f"meta={meta} pages={len(reader.pages)} nonempty={len(pages)} "
                 f"note_y0={min((w['y0'] for w in note_words), default=None)} "
                 f"content_bottom={content_bottom:.1f} "
                 f"note_y1={max((w['y1'] for w in note_words), default=None)} footer_top={footer_top:.1f}")
     except Exception as e:  # noqa: BLE001
-        c.check("non-convergence keeps bounded slices and fallback painting", False, str(e))
+        c.check("non-convergence is observable", False, str(e))
 
-    # Replaced content is ink: an image-only page plus a footnote call must keep
-    # the image (and its page count) rather than treating the page as empty.
+    # Replaced content is ink: the image is on a later page and the call text is
+    # on the first page. Removing RenderReplaced handling must collapse the
+    # document to one page (the image page would no longer count as ink).
     img_png = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhK"
                "mMIQAAAABJRU5ErkJggg==")
     imgdoc = write(os.path.join(work, "image.html"),
                    '<style>@page{size:A4;margin:20mm}body{margin:0;font-family:sans-serif}</style>'
-                   f'<body><img src="data:image/png;base64,{img_png}" '
-                   'style="width:400px;height:400px">'
-                   '<p>Image call<span style="float:footnote">IMAGENOTE</span></p></body>')
+                   f'<body><p>Image call<span style="float:footnote">IMAGENOTE</span></p>'
+                   f'<img src="data:image/png;base64,{img_png}" '
+                   'style="display:block;margin-top:1100px;width:400px;height:400px"></body>')
     img_out = os.path.join(work, "image.pdf")
     try:
-        WebKitEngine().render(imgdoc, img_out)
+        WebKitEngine(timeout=120).render(imgdoc, img_out)
         reader = PdfReader(img_out)
         with open(img_out, "rb") as f:
             has_image = b"/Image" in f.read()
-        c.check("image-only page preserves the image and page count",
-                len(reader.pages) == 1 and has_image and "IMAGENOTE" in pdf_text(img_out),
+        img_pages = [p for p in pdf_text(img_out).split("\f") if p.strip()]
+        c.check("image-only later page isolates RenderReplaced",
+                len(reader.pages) == 2 and has_image
+                and img_pages and "IMAGENOTE" in img_pages[0],
                 f"pages={len(reader.pages)} image={has_image} "
-                f"note={'IMAGENOTE' in pdf_text(img_out)}")
+                f"page1={img_pages[0][:40] if img_pages else None}")
     except Exception as e:  # noqa: BLE001
-        c.check("image-only page preserves the image and page count", False, str(e))
+        c.check("image-only later page isolates RenderReplaced", False, str(e))
 
     # A positioned box after the first page is content too. Bounding the solver
     # to normal flow would drop it, so the footnote call makes the solver run
@@ -295,15 +335,16 @@ def main():
         painted_pitch = sorted(pitches)[len(pitches) // 2] if pitches else 0.0
         records = read_dump()
         rec = records[0] if records else None
-        expected_pitch = rec["line_spacing"] * 72.0 / 96.0 if rec else 0.0
+        ppu = float(meta.get("points_per_layout_unit", 0.0))
+        expected_pitch = rec["line_spacing"] * ppu if rec else 0.0
         dump_words = set(re.findall(r"[A-Za-z0-9]+", rec["text"])) if rec else set()
         painted_words = set(re.findall(r"[A-Za-z0-9]+", " ".join(w["text"] for w in note_words)))
         c.check("measured lines match painted lines",
-                rec is not None and rec["lines"] == painted_lines and dump_words
+                rec is not None and ppu > 0.0 and rec["lines"] == painted_lines and dump_words
                 and dump_words <= painted_words
-                and abs(painted_pitch - expected_pitch) <= 1.5
+                and abs(painted_pitch - expected_pitch) <= 0.5
                 and rec["lines"] * rec["line_spacing"] <= rec["reserved"] + 0.5,
-                f"dump={rec} painted={painted_lines} pitch={painted_pitch:.2f} "
+                f"dump={rec} ppu={ppu} painted={painted_lines} pitch={painted_pitch:.2f} "
                 f"expected_pitch={expected_pitch:.2f} missing_words={sorted(dump_words - painted_words)[:5]}")
     except Exception as e:  # noqa: BLE001
         c.check("measured lines match painted lines", False, str(e))
@@ -468,6 +509,113 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("fallback >2x note stays on paper", False, str(e))
 
+    # Below the supported 8.5 mm bottom margin the fallback band is narrower
+    # than one line: the painter must truncate the line list at footerTop, not
+    # rely on a clip path (pdftotext ignores clips). The tail word must vanish.
+    fall3_words = " ".join(f"FALL3{i}w" for i in range(1, 31))
+    fallback3 = write(os.path.join(work, "fallback3.html"),
+                      '<style>@page{size:A5;margin:5mm}body{font-family:sans-serif}</style>'
+                      f'<body><p>Body</p><div style="float:footnote">FALLBACK3START '
+                      f'{fall3_words} FALLBACK3END</div></body>')
+    fallback3_out = os.path.join(work, "fallback3.pdf")
+    try:
+        WebKitEngine(timeout=180).render(fallback3, fallback3_out)
+        reader = PdfReader(fallback3_out)
+        page_h = float(reader.pages[0].mediabox.height)
+        footer_top = page_h - 5.0 * 72.0 / 25.4 * 0.5 - 2.0
+        note_words = [w for w in first_page_words(fallback3_out) if w["text"].startswith("FALL")]
+        note_text = pdf_text(fallback3_out)
+        c.check("fallback 5 mm margin truncates explicitly",
+                len(reader.pages) == 1 and note_words
+                and max(w["y1"] for w in note_words) <= footer_top + 1.0
+                and max(w["y1"] for w in note_words) <= page_h
+                and "FALLBACK3END" not in note_text,
+                f"pages={len(reader.pages)} "
+                f"max_y={max((w['y1'] for w in note_words), default=None):.1f} "
+                f"footer_top={footer_top:.1f} tail={'FALLBACK3END' in note_text} "
+                f"words={len(note_words)}")
+    except Exception as e:  # noqa: BLE001
+        c.check("fallback 5 mm margin truncates explicitly", False, str(e))
+
+    # At exactly the documented supported margin (8.5 mm) the note must still be
+    # painted: `available` must be the real band, not floored to lineH, or the
+    # footerTop check drops the note's only line.
+    fall4_words = " ".join(f"FALL4{i}w" for i in range(1, 9))
+    fallback4 = write(os.path.join(work, "fallback4.html"),
+                      '<style>@page{size:A5;margin:8.5mm}body{font-family:sans-serif}</style>'
+                      f'<body><p>Body</p><div style="float:footnote">FALLBACK4START '
+                      f'{fall4_words} FALLBACK4END</div></body>')
+    fallback4_out = os.path.join(work, "fallback4.pdf")
+    try:
+        WebKitEngine(timeout=180).render(fallback4, fallback4_out)
+        reader = PdfReader(fallback4_out)
+        page_h = float(reader.pages[0].mediabox.height)
+        footer_top = page_h - 8.5 * 72.0 / 25.4 * 0.5 - 2.0
+        note_words = [w for w in first_page_words(fallback4_out) if w["text"].startswith("FALL")]
+        note_text = pdf_text(fallback4_out)
+        c.check("fallback 8.5 mm margin keeps the note",
+                len(reader.pages) == 1 and note_words
+                and "FALLBACK4START" in note_text and "FALLBACK4END" in note_text
+                and all(w in note_text for w in fall4_words.split())
+                and max(w["y1"] for w in note_words) <= footer_top + 1.0,
+                f"pages={len(reader.pages)} "
+                f"max_y={max((w['y1'] for w in note_words), default=None):.1f} "
+                f"footer_top={footer_top:.1f} tail={'FALLBACK4END' in note_text} "
+                f"words={len(note_words)}")
+    except Exception as e:  # noqa: BLE001
+        c.check("fallback 8.5 mm margin keeps the note", False, str(e))
+
+    # Just below the supported limit the band is narrower than an unshrunk
+    # line. The first line must still be scaled into the band; the old lineH
+    # floor dropped a short note entirely at 8.4 mm.
+    short = write(os.path.join(work, "fallback-short.html"),
+                  '<style>@page{size:A5;margin:8.4mm}body{font-family:sans-serif}</style>'
+                  '<body><p>Body</p><div style="float:footnote">SHORTNOTE</div></body>')
+    short_out = os.path.join(work, "fallback-short.pdf")
+    try:
+        WebKitEngine(timeout=180).render(short, short_out)
+        reader = PdfReader(short_out)
+        page_h = float(reader.pages[0].mediabox.height)
+        footer_top = page_h - 8.4 * 72.0 / 25.4 * 0.5 - 2.0
+        short_words = [w for w in first_page_words(short_out) if w["text"] == "SHORTNOTE"]
+        c.check("fallback just below the limit keeps the first line",
+                len(reader.pages) == 1 and short_words
+                and max(w["y1"] for w in short_words) <= footer_top + 1.0,
+                f"pages={len(reader.pages)} present={'SHORTNOTE' in pdf_text(short_out)} "
+                f"y1={max((w['y1'] for w in short_words), default=None)} "
+                f"footer_top={footer_top:.1f}")
+    except Exception as e:  # noqa: BLE001
+        c.check("fallback just below the limit keeps the first line", False, str(e))
+
+    # Truncating one note must not abort the remaining notes on the page: a
+    # later note with a smaller line advance can still fit above footerTop.
+    big_note = " ".join(f"BIGNOTE{i}w" for i in range(1, 9))
+    skip = write(os.path.join(work, "fallback-skip.html"),
+                 '<style>@page{size:A5;margin:5mm}body{font-family:sans-serif}</style>'
+                 '<body><p>Body</p>'
+                 f'<div style="float:footnote;font-size:20px">BIGSTART {big_note} BIGEND</div>'
+                 '<div style="float:footnote;font-size:8px">SMALLNOTE</div>'
+                 '</body>')
+    skip_out = os.path.join(work, "fallback-skip.pdf")
+    try:
+        WebKitEngine(timeout=180).render(skip, skip_out)
+        reader = PdfReader(skip_out)
+        page_h = float(reader.pages[0].mediabox.height)
+        footer_top = page_h - 5.0 * 72.0 / 25.4 * 0.5 - 2.0
+        skip_text = pdf_text(skip_out)
+        small_words = [w for w in first_page_words(skip_out) if w["text"] == "SMALLNOTE"]
+        c.check("truncating a note does not skip later notes",
+                len(reader.pages) == 1
+                and "BIGSTART" in skip_text and "BIGEND" not in skip_text
+                and small_words
+                and max(w["y1"] for w in small_words) <= footer_top + 1.0,
+                f"pages={len(reader.pages)} big={'BIGSTART' in skip_text} "
+                f"big_tail={'BIGEND' in skip_text} small={'SMALLNOTE' in skip_text} "
+                f"small_y1={max((w['y1'] for w in small_words), default=None)} "
+                f"footer_top={footer_top:.1f}")
+    except Exception as e:  # noqa: BLE001
+        c.check("truncating a note does not skip later notes", False, str(e))
+
     # Two notes share the page's remaining band cumulatively: the first note
     # fits (about a third of the band), the second gets at least one line and
     # its tail is dropped.
@@ -490,21 +638,52 @@ def main():
         second_boxes = [w for w in word_boxes if w["text"].startswith("SECOND")]
         first_h = (max(w["y1"] for w in first_boxes) - min(w["y0"] for w in first_boxes)) if first_boxes else 0.0
         second_h = (max(w["y1"] for w in second_boxes) - min(w["y0"] for w in second_boxes)) if second_boxes else 0.0
-        # The dump's reserved band is layout px; convert to the PDF's points.
-        reserved_pt = rec["reserved"] * 72.0 / 96.0 if rec else 0.0
+        # The dump's reserved band is layout px; convert with the painter's own
+        # points-per-layout-unit factor, not the unrelated 72/96 CSS conversion.
+        ppu = float(meta.get("points_per_layout_unit", 0.0))
+        reserved_pt = rec["reserved"] * ppu if rec else 0.0
         second_retained = len([t for t in text.split() if t.startswith("SECOND")])
         c.check("two notes share the reserved band cumulatively",
                 "FIRSTNOTE" in text and "FIRSTTAIL" in text
                 and "SECONDNOTE" in text and "SECONDTAIL" not in text
                 and first_boxes and second_boxes
                 and second_retained <= 140
-                and first_h + second_h <= reserved_pt + 25.0,
+                and ppu > 0.0
+                and first_h + second_h <= reserved_pt + 2.0,
                 f"first_tail={'FIRSTTAIL' in text} second_start={'SECONDNOTE' in text} "
                 f"second_tail={'SECONDTAIL' in text} lines={[r['lines'] for r in records]} "
-                f"second_retained={second_retained} "
+                f"second_retained={second_retained} ppu={ppu} "
                 f"first_h={first_h:.1f} second_h={second_h:.1f} reserved_pt={reserved_pt:.1f}")
     except Exception as e:  # noqa: BLE001
         c.check("two notes share the reserved band cumulatively", False, str(e))
+
+    # A footnote call on a line with no other text: the call's reference line is
+    # the only ink there. measuredContentInkEnd must include that line, or the
+    # solver ends before it and the note is painted at the top of the page
+    # instead of in the band below the call.
+    callonly = write(os.path.join(work, "callonly.html"),
+                     '<style>@page{size:A4;margin:20mm}body{font-family:sans-serif}</style>'
+                     '<body><p>TEXTFIRST</p><div style="height:800px"></div>'
+                     '<p><span style="float:footnote">CALLONLYNOTE</span></p></body>')
+    callonly_out = os.path.join(work, "callonly.pdf")
+    try:
+        WebKitEngine(timeout=120).render(callonly, callonly_out)
+        reader = PdfReader(callonly_out)
+        page_h = float(reader.pages[0].mediabox.height)
+        words = first_page_words(callonly_out)
+        note_words = [w for w in words if w["text"] == "CALLONLYNOTE"]
+        call_words = [w for w in words if w["text"] == "1"]
+        c.check("call-only final line keeps call and note together",
+                len(reader.pages) == 1 and "CALLONLYNOTE" in pdf_text(callonly_out)
+                and note_words and call_words
+                and min(w["y0"] for w in note_words) > max(w["y1"] for w in call_words)
+                and min(w["y0"] for w in note_words) > page_h * 0.8,
+                f"pages={len(reader.pages)} "
+                f"note_y0={min((w['y0'] for w in note_words), default=None)} "
+                f"call_y1={max((w['y1'] for w in call_words), default=None)} "
+                f"page_h={page_h:.1f}")
+    except Exception as e:  # noqa: BLE001
+        c.check("call-only final line keeps call and note together", False, str(e))
 
     # Footnotes reserve space in the page content box, so a document with
     # footnotes needs at least as many pages as the same document without them,
