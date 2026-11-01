@@ -42,7 +42,8 @@ otherwise.
 | 007  | Close the second merged-review footnote gaps | P1 | M | — | REVIEW — execution-review defects fixed 2026-11-01; committed `429a0d3`/`4c7c0a3`; scoped 31/31 at the time (34/34 after 008), full 13/13; not merged | — |
 | 008  | Footnote continuation across pages (auto policy) | P1 | L | 007 | COMPLETE — continuation landed 2026-11-01 (patch 0050): five-part cap, boundary calls keep the fallback; committed `2bd29db`/`cac3fbf`; scoped 34/34, full 13/13; merged to `master` | — |
 | 009  | Reflow wide running content at the margin-box width | P1 | M | — | COMPLETE — reflow landed 2026-11-01 (patch 0051): merged `421214a`; native paged 47/47, full 13/13 | — |
-| 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | COMPLETE — bounded in-place subtree reflow landed 2026-11-01 (patch 0052): nested content width-constrained, height-guarded; native paged 50/50, full 13/13; on `feature/running-subtree` | — |
+| 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | COMPLETE — bounded in-place subtree reflow landed 2026-11-01 (patch 0052): nested content width-constrained, height-guarded; merged `c8bf054`; native paged 50/50, full 13/13 | — |
+| 011  | Per-box running-element layouts | P1 | L/XL | 010 | PLANNED — Step 0 gate: per-width clones or captures; STOP on duplicate named strings, pagination change, or raster-only capture | — |
 
 ## Dependency notes
 
@@ -59,6 +60,9 @@ otherwise.
   element can be laid out at the box width without changing pagination or
   requiring a detached `FrameView`/`LayoutContext`. A STOP keeps the 009
   exact-scaling fallback.
+- 011 follows 010: one third-width is not correct for corners, side boxes, or
+  width-overridden margin boxes. It adds per-width captures keyed by
+  `(name, width)`; 010 remains the fallback when a capture is absent.
 - 003 is superseded: Route A1a requires an XL render-tree/layout port.
 - A2 (pagination reflow + policies) and A3 (vertical/selectors/
   `target-counter`/WPT) are not planned; they depend on A1's model.
