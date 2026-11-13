@@ -9,6 +9,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEBKIT="$(cat "$HERE/PIN")"
 TARBALL="cache/webkitgtk-${WEBKIT}.tar.xz"
 GTK4="${GTK4:-OFF}"
+JOBS="${JOBS:-8}"
 
 if [ ! -f "$HERE/$TARBALL" ]; then
   echo "missing $TARBALL; fetching..." >&2
@@ -43,5 +44,6 @@ if [ "${DEBUG:-0}" = "1" ]; then
 fi
 
 docker build -f "$HERE/Dockerfile" --build-arg GTK4="$GTK4" --build-arg WEBKIT="$WEBKIT" \
+  --build-arg JOBS="$JOBS" \
   -t "zwebkitgtk:${WEBKIT}-gtk4-${GTK4}" "$HERE"
 echo "built image zwebkitgtk:${WEBKIT}-gtk4-${GTK4}"

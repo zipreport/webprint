@@ -23,6 +23,9 @@ RUN cd /src && tar xf webkitgtk-${WEBKIT}.tar.xz \
 # GTK4=ON  -> libwebkitgtk-6.0   (GTK4 ABI)
 # GTK4=OFF -> libwebkit2gtk-4.1  (GTK3 ABI, matches the current engine)
 ARG GTK4=OFF
+# Ninja parallelism. Unified WebCore translation units peak at ~1.5-2.5 GB per
+# job, so lower this on memory-constrained builders (JOBS=2 ./build.sh).
+ARG JOBS=8
 ENV CCACHE_DIR=/ccache
 RUN cmake -S /src/webkitgtk-${WEBKIT} -B /build -GNinja -DPORT=GTK \
       -DCMAKE_BUILD_TYPE=Release \
@@ -31,4 +34,4 @@ RUN cmake -S /src/webkitgtk-${WEBKIT} -B /build -GNinja -DPORT=GTK \
       -DENABLE_SPEECH_SYNTHESIS=OFF -DUSE_LIBBACKTRACE=OFF \
       -DUSE_GTK4=${GTK4} \
  && ccache -M 20G \
- && ninja -C /build -j 8    # -j8 avoids OOM on unified WebCore translation units
+ && ninja -C /build -j "${JOBS}"

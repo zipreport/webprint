@@ -3,6 +3,8 @@
 # against the image's own build (no host build tree). Intended for a
 # self-hosted runner with Docker and a cached source tarball in
 # engine/webkit-fork/cache.
+#   GTK4=ON bash scripts/ci-build-test.sh            # default (ninja -j8)
+#   JOBS=2 GTK4=ON bash scripts/ci-build-test.sh     # memory-constrained host
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

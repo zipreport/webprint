@@ -215,6 +215,15 @@ The 54-patch series is grouped by concern rather than as one blob:
 - **Full-suite CI on forks (F-03).** The self-hosted `build-test` job runs on
   pushes, manual runs, same-repository PRs, and fork PRs labelled
   `run-full-suite` (untrusted code is not run automatically on the runner).
+  Until a runner is registered (`vars.WEBKIT_RUNNER_AVAILABLE` unset), the same
+  job runs **manually** with `GTK4=ON ./scripts/ci-build-test.sh`: it builds the
+  pinned image (`zwebkitgtk:2.54.1-gtk4-ON`), starts container `webkit-ci`
+  with the worktree mounted at `/work`, installs the test tooling, and runs
+  `tests/run_all.py` under xvfb. Requirements: Docker, the verified tarball in
+  `engine/webkit-fork/cache`, and headroom for the WebKit build (`ninja -j8`
+  peaks well above 8 GB; set `JOBS=2` on a memory-tight host). The build context
+  must include the tarball — `engine/webkit-fork/.dockerignore` deliberately
+  ignores only `build/`.
 
 ## 6. How to run (quick reference)
 
@@ -235,4 +244,6 @@ WEBPRINT_ENTRY=/work/runtime/worker.py ./scripts/webprint6.sh --jobs jobs.json \
 ./scripts/webprint6-sandbox.sh render page.html -o out.pdf
 # test suite (container + xvfb)
 ./scripts/webprint-test.sh
+# CI job equivalent (pinned image build + full suite in container)
+GTK4=ON ./scripts/ci-build-test.sh          # JOBS=2 on memory-constrained hosts
 ```
