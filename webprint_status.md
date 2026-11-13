@@ -98,8 +98,9 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   (WebKit 6.0 env + xvfb). Modules: `render/` (native margin boxes, string-set,
   `@page` sizes, target pages, footnotes, vertical), `differential/` (native vs
   Paged.js), `security/` (policy, network), `runtime/` (warm worker), `pdf/`
-  (outline, destinations, overlay, postprocess + veraPDF). State: **13/13
-  modules pass** (2026-10-31), plus the coverage added in 2026-11 (below).
+  (outline, destinations, overlay, postprocess + veraPDF). State: **17/17
+  modules pass** (2026-11-13, `WEBPRINT_STRICT_TESTS=1`, rebuilt 2.54.1 GTK4
+  engine), plus the mutation catalogue below.
 - **All 16 margin boxes** are asserted geometrically by
   `tests/render/test_margin_boxes.py`: horizontal boxes and corners via
   `pdftotext -bbox` word coordinates (band, third, corner square, anchor per box
