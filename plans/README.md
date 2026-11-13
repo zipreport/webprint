@@ -45,6 +45,7 @@ otherwise.
 | 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | COMPLETE — bounded in-place subtree reflow landed 2026-11-01 (patch 0052): nested content width-constrained, height-guarded; merged `c8bf054`; native paged 50/50, full 13/13 | — |
 | 011  | Per-box running-element layouts | P1 | L/XL | 010 | COMPLETE — per-width clones landed 2026-11-01 (patch 0053): nearest ≤ target, no upscale, corner height guard; merged `33d55bf`; native paged 52/52, full 13/13 | — |
 | 012  | Running-content finish (id styles, per-rule widths, side boxes) | P1 | M | 011 | COMPLETE — id-scoped clones, width/min/max candidates, side test 2026-11-01 (patch 0054); native paged 54/54, full 13/13; on `feature/running-content-finish` | — |
+| 013  | True GCPM footnote layout (XL track, 5 gated phases) | P1 | XL | 008 | PLANNED — authorized 2026-11-13; P0 (fixtures) ready to start, P1 `footnote-policy: line\|block`, P2 rich notes, P3 notes push body, P4 multi-column/tiled (needs go-ahead), P5 numbering | — |
 
 ## Dependency notes
 

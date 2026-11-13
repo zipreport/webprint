@@ -200,6 +200,11 @@ The 56-patch series is grouped by concern rather than as one blob:
 
 ## 5. Remaining work
 
+- **True GCPM footnotes (XL track, `plans/013`).** Authorized 2026-11-13 and
+  split into five gated phases: P0 gap fixtures, P1 `footnote-policy:
+  line|block`, P2 rich note content, P3 notes that push body content, P4
+  multi-column/tiled (needs its own go-ahead), P5 numbering/markers. Today's
+  contract is the approximation documented under "Known limitations" below.
 - **Full detached `content: element()` re-layout** — per-box layouts are in
   place (plans 010–012); a detached subtree re-layout remains open.
 - **`target-counter()`** stays two-pass by design: forward references make a
@@ -233,7 +238,9 @@ The 56-patch series is grouped by concern rather than as one blob:
   painted in the bottom margin and may overprint bottom margin boxes. Tiled and multi-column
   fallbacks are untested limitations: print forces one column
   (`RenderBlockFlow.cpp`) and wide content is clipped to one tile
-  (`LocalFrameView.cpp`). See `plans/001-true-gcpm-footnotes.md`.
+  (`LocalFrameView.cpp`). See `plans/001-true-gcpm-footnotes.md`; the XL track
+  that replaces this contract phase by phase is
+  `plans/013-true-footnote-layout.md` (authorized 2026-11-13).
 - **Fixed-height multi-column fragmentation.** The native engine neutralises a
   fixed `height`/`max-height` on multicol rules with visible overflow (inline
   `<style>`, linked CSS, and inline `style=` attributes) so the box fragments
