@@ -38,9 +38,9 @@ def _font(name_hint, path):
     return name
 
 
-def _draw_row(c, segments, y, page_w, margin_pt, color, size):
+def _draw_row(c, segments, y, page_w, margin_pt, color, size, font):
     c.setFillColorRGB(*color)
-    c.setFont(c._stamp_font, size)
+    c.setFont(font, size)
     left, center, right = segments
     if left:
         c.drawString(margin_pt, y, left)
@@ -69,23 +69,23 @@ def stamp_pdf(infile, outfile, header=None, footer=None, sections=None, meta=Non
 
         buf = io.BytesIO()
         c = canvas.Canvas(buf, pagesize=(w, h))
-        c._stamp_font = fname
         # Keep the footer baseline on-page even for very small margins.
         margin_pt = max(margin_mm * MM, 2.0 * size * 0.35 + 1.0)
         top_y = h - margin_pt / 2.0 - size * 0.35
         bot_y = margin_pt / 2.0 - size * 0.35
         if header:
             _draw_row(c, [_fill(s, vars_) if s else s for s in header],
-                      top_y, w, margin_pt, color, size)
+                      top_y, w, margin_pt, color, size, fname)
         if footer:
             _draw_row(c, [_fill(s, vars_) if s else s for s in footer],
-                      bot_y, w, margin_pt, color, size)
+                      bot_y, w, margin_pt, color, size, fname)
         c.showPage()
         c.save()
         buf.seek(0)
         overlay = PdfReader(buf).pages[0]
-        page.merge_page(overlay)
+        # Attach before merging: pypdf >= 7 refuses merge_page() on detached pages.
         writer.add_page(page)
+        writer.pages[-1].merge_page(overlay)
 
     writer.add_metadata({k: v for k, v in (meta or {}).items() if v})
     with open(outfile, "wb") as f:

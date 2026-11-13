@@ -28,6 +28,16 @@ MM2PT = 72.0 / 25.4
 _TOKEN = re.compile(r"\{(page|pages|section|title|date)\}")
 
 
+def _read_text(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def _write_text(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def _geometry(content_pdf):
     """Exact band geometry from the content MediaBox (max over pages).
 
@@ -99,14 +109,14 @@ def build_bands(content_pdf, out_dir, header=None, footer=None, source_html=None
         _check_band_fits("footer", footer_mm, content_margin_mm)
     made = {}
     if header:
-        first = open(first_header).read() if first_header else None
+        first = _read_text(first_header) if first_header else None
         path = os.path.join(out_dir, "header.html")
-        open(path, "w").write(_band_html(open(header).read(), w_mm, header_mm, data, first))
+        _write_text(path, _band_html(_read_text(header), w_mm, header_mm, data, first))
         made["header"] = path
     if footer:
-        first = open(first_footer).read() if first_footer else None
+        first = _read_text(first_footer) if first_footer else None
         path = os.path.join(out_dir, "footer.html")
-        open(path, "w").write(_band_html(open(footer).read(), w_mm, footer_mm, data, first))
+        _write_text(path, _band_html(_read_text(footer), w_mm, footer_mm, data, first))
         made["footer"] = path
     return made
 
@@ -143,18 +153,21 @@ def merge(content_pdf, out_pdf, header_pdf=None, footer_pdf=None,
     for i, page in enumerate(content.pages):
         page_w = float(page.mediabox.width)
         page_h = float(page.mediabox.height)
+        # Attach the page to the writer before merging: pypdf >= 7 refuses
+        # merge_transformed_page() on pages that do not belong to a writer.
+        writer.add_page(page)
+        target = writer.pages[-1]
         if header and i < len(header.pages):
             band = header.pages[i]
             band_w = float(band.mediabox.width) or page_w
             ty = page_h - header_mm * MM2PT
-            page.merge_transformed_page(
+            target.merge_transformed_page(
                 band, Transformation().scale(page_w / band_w, 1).translate(0, ty))
         if footer and i < len(footer.pages):
             band = footer.pages[i]
             band_w = float(band.mediabox.width) or page_w
-            page.merge_transformed_page(
+            target.merge_transformed_page(
                 band, Transformation().scale(page_w / band_w, 1).translate(0, 0))
-        writer.add_page(page)
     # A fresh writer drops the content document's metadata/outline; carry them.
     try:
         if content.metadata:

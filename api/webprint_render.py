@@ -28,7 +28,10 @@ def main(argv=None):
     r.add_argument("--json", action="store_true", help="emit JSON metrics")
     r.add_argument("--bundle-root", default=None,
                    help="directory the document may load assets from (default: its own dir)")
-    r.add_argument("--max-doc-mb", type=float, default=64.0, help="per-document/asset size cap")
+    r.add_argument("--max-doc-mb", type=float, default=64.0,
+                   help="per-document HTML size cap in MB")
+    r.add_argument("--max-asset-mb", type=float, default=None,
+                   help="per-asset (image/CSS/JS) size cap in MB (default: --max-doc-mb)")
     r.add_argument("--max-pages", type=int, default=10000, help="page-count cap (0 = unlimited)")
     r.add_argument("--max-total-mb", type=float, default=256.0,
                    help="aggregate bytes served across a document")
@@ -42,9 +45,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if args.cmd == "render":
+        asset_mb = args.max_asset_mb if args.max_asset_mb is not None else args.max_doc_mb
         policy = SecurityPolicy(js=args.js or args.paged,
                                 max_doc_bytes=int(args.max_doc_mb * 1024 * 1024),
-                                max_asset_bytes=int(args.max_doc_mb * 1024 * 1024),
+                                max_asset_bytes=int(asset_mb * 1024 * 1024),
                                 max_pages=args.max_pages,
                                 max_total_bytes=int(args.max_total_mb * 1024 * 1024))
         engine = WebKitEngine(timeout=args.timeout, page_size=args.page_size,
