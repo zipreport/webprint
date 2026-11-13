@@ -3,7 +3,7 @@ WebPrint WebKit fork — patch
 Base : WebKitGTK 2.54.1 (cache/webkitgtk-2.54.1.tar.xz)
 SHA  : ea0bbb02dbdbc596874a4e7ad35b66645b3e0a232bd0e4081de5ed92eb0a397d (upstream tarball, tag webkitgtk-2.54.1)
 Patch: webprint-paged-media-2.54.patch (51 files, 108 hunks) — squashed diff, equivalent to the series
-Series: patches/series/*.patch (56 patches)
+Series: patches/series/*.patch (57 patches)
 
 Apply:
   tar xJf cache/webkitgtk-2.54.1.tar.xz

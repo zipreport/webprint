@@ -4508,10 +4508,10 @@ index c4f56263..9ee12cb7 100644
  #undef TYPE
  #undef FOR_EACH
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-index 7d968b19..d391f022 100644
+index 7d968b19..ec015f46 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-@@ -6986,6 +6986,29 @@ void WebPage::beginPrinting(FrameIdentifier frameID, const PrintInfo& printInfo)
+@@ -6986,6 +6986,34 @@ void WebPage::beginPrinting(FrameIdentifier frameID, const PrintInfo& printInfo)
  
      auto computedPageSize = printContext->computedPageSize(FloatSize(printInfo.availablePaperWidth, printInfo.availablePaperHeight), printInfo.margin);
  
@@ -4520,6 +4520,11 @@ index 7d968b19..d391f022 100644
 +    {
 +        float css = 96.0f / 72.0f;
 +        float full = printInfo.availablePaperWidth * css;
++        // `availablePaperHeight` is the content height, not the paper height:
++        // PrintInfoGtk already subtracts the top/bottom margins (see
++        // PrintInfoGtk.cpp). Side margin boxes run their text vertically, so
++        // their wrap length is that content height — hence a height among the
++        // width candidates. It is not a paper-size typo.
 +        Vector<float> candidates { full / 3.0f,
 +            printInfo.margin.left() * css, printInfo.margin.right() * css,
 +            printInfo.availablePaperHeight * css, full };
