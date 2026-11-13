@@ -39,6 +39,74 @@ def load_manifest():
         return json.load(f)["mutations"]
 
 
+def cpp_config():
+    """(source root, build command) for C++ mutations, from the environment."""
+    src = os.environ.get("WEBPRINT_FORK_SRC", "")
+    build = os.environ.get("WEBPRINT_BUILD_CMD", "")
+    missing = [n for n, v in (("WEBPRINT_FORK_SRC", src),
+                              ("WEBPRINT_BUILD_CMD", build)) if not v]
+    if missing:
+        sys.exit("--with-cpp needs " + " and ".join(missing) +
+                 " (e.g. WEBPRINT_FORK_SRC=engine/webkit-fork/build/webkitgtk-2.54.1 "
+                 "WEBPRINT_BUILD_CMD='docker exec -w /build/build254 webkit-dev ninja -j3')")
+    if not os.path.isdir(src):
+        sys.exit(f"WEBPRINT_FORK_SRC is not a directory: {src}")
+    return src, build
+
+
+def run_build(cmd, timeout):
+    proc = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+                          timeout=timeout)
+    if proc.returncode != 0:
+        tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-12:])
+        raise SystemExit(f"build failed (rc={proc.returncode}):\n{tail}")
+
+
+def apply_cpp_patch(src, patch_path, reverse=False, dry_run=False):
+    cmd = ["patch", "-p1", "--no-backup-if-mismatch", "-i", patch_path]
+    if reverse:
+        cmd.append("-R")
+    if dry_run:
+        cmd.append("--dry-run")
+    return subprocess.run(cmd, cwd=src, capture_output=True, text=True)
+
+
+def run_cpp_mutation(entry, args):
+    src, build = cpp_config()
+    patch_path = os.path.join(HERE, entry["patch"])
+    if not os.path.exists(patch_path):
+        print(f"    missing patch {patch_path}")
+        return "failed"
+    dry = apply_cpp_patch(src, patch_path, dry_run=True)
+    if dry.returncode != 0:
+        print(f"    patch does not apply cleanly: {dry.stdout.strip()[:160]}")
+        return "failed"
+
+    apply_cpp_patch(src, patch_path)
+    try:
+        print("    rebuilding with the mutation ...")
+        run_build(build, args.build_timeout)
+        rc, out = run_test(os.path.join(ROOT, entry["test"]), args.python,
+                           args.timeout, entry.get("env"))
+    finally:
+        revert = apply_cpp_patch(src, patch_path, reverse=True)
+        if revert.returncode != 0:
+            raise SystemExit(f"failed to revert {patch_path}: {revert.stdout}")
+        check = apply_cpp_patch(src, patch_path, dry_run=True)
+        if check.returncode != 0:
+            raise SystemExit(f"source tree not restored after {entry['name']}")
+        print("    rebuilding clean tree ...")
+        run_build(build, args.build_timeout)
+
+    caught = rc != 0
+    if caught:
+        print(f"    caught by {entry['test']}")
+        return "ok"
+    print(f"    SURVIVED: {entry['test']} still passes")
+    print("\n".join(out.strip().splitlines()[-6:]))
+    return "failed"
+
+
 def run_test(path, python, timeout, extra_env=None):
     env = dict(os.environ)
     env.update(extra_env or {})
@@ -79,6 +147,12 @@ def main(argv=None):
                     help="exit 0 even when a mutation is not caught")
     ap.add_argument("--skip-baseline", action="store_true",
                     help="do not first confirm the test passes unmutated")
+    ap.add_argument("--with-cpp", action="store_true",
+                    help="also run the fork-delta mutations (applies a patch, "
+                         "rebuilds, tests, reverts, rebuilds; needs "
+                         "WEBPRINT_FORK_SRC and WEBPRINT_BUILD_CMD)")
+    ap.add_argument("--build-timeout", type=int, default=7200,
+                    help="per-rebuild timeout for --with-cpp (s)")
     args = ap.parse_args(argv)
 
     entries = load_manifest()
@@ -99,8 +173,13 @@ def main(argv=None):
     for e in entries:
         name = e["name"]
         if e.get("kind") == "cpp":
-            print(f"MANUAL  {name}  (C++: see tests/mutation/cpp/README.md)")
-            results.append((name, "manual"))
+            if not args.with_cpp:
+                print(f"MANUAL  {name}  (C++: --with-cpp, see tests/mutation/cpp/README.md)")
+                results.append((name, "manual"))
+                continue
+            print(f"\n=== {name} (cpp, rebuild) ===")
+            print(f"    {e['file']}: {e.get('note', '')}")
+            results.append((name, run_cpp_mutation(e, args)))
             continue
 
         print(f"\n=== {name} ===")

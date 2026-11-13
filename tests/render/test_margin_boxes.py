@@ -121,6 +121,25 @@ def column_ink_blocks(pixels, width, height, x_mm_range, page_w_mm, page_h_mm,
     return blocks
 
 
+def is_dark(pixels, i, dark=140):
+    luma = (pixels[i] * 299 + pixels[i + 1] * 587 + pixels[i + 2] * 114) // 1000
+    return luma < dark
+
+
+def column_ink_strips(pixels, width, height, x_mm_range, page_w_mm, dark=140):
+    """Number of contiguous ink columns inside one x band (rotated text lines)."""
+    x0 = int(x_mm_range[0] / page_w_mm * width)
+    x1 = max(x0 + 1, int(x_mm_range[1] / page_w_mm * width))
+    strips = 0
+    inked = False
+    for x in range(x0, x1):
+        has_ink = any(is_dark(pixels, (y * width + x) * 3, dark) for y in range(height))
+        if has_ink and not inked:
+            strips += 1
+        inked = has_ink
+    return strips
+
+
 def main():
     gtk_init()
     from webkit_engine import WebKitEngine
@@ -235,6 +254,33 @@ body { font-family: sans-serif; font-size: 10pt }
             "CB" in p2 and "CF" not in p2, f"page2={sorted(p2)}")
     c.check("non-overridden corner is unaffected by :first",
             "CR" in p1 and "CR" in p2)
+
+    # The side-box width candidate is the *content* height (availablePaperHeight
+    # is the paper height minus the top/bottom margins). A single ~190-character
+    # line therefore fits on one rotated line and the painted box stays inside
+    # the content band: if the candidate were the paper height, the box would
+    # spill into the corner bands; if it were a margin width, the text would
+    # wrap into many strips.
+    text = " ".join("word%d" % i for i in range(28))
+    side_html = write(os.path.join(work, "sidebox.html"), (
+        '<style>@page{size:A4;margin:20mm;@left-middle{content:element(hdr)}}'
+        '.r{position:running(hdr);display:block;font-family:sans-serif;'
+        'font-size:10pt}body{font-family:sans-serif;font-size:10pt}</style>'
+        '<body><div class="r">%s</div><p>BODY</p></body>' % text))
+    side_pdf = os.path.join(work, "sidebox.pdf")
+    WebKitEngine(timeout=120).render(side_html, side_pdf)
+    s_px, s_py, s_pixels = ink_raster(side_pdf)
+    strips = column_ink_strips(s_pixels, s_px, s_py, (0.0, m), w_mm)
+    ink_rows = [y for y in range(s_py)
+                if any(is_dark(s_pixels, (y * s_px + x) * 3)
+                       for x in range(0, max(1, int(m / w_mm * s_px))))]
+    top_mm = ink_rows[0] / s_py * h_mm if ink_rows else -1
+    bottom_mm = ink_rows[-1] / s_py * h_mm if ink_rows else -1
+    c.check("side-box running element wraps at the content height",
+            strips == 1, f"{strips} rotated line(s)")
+    c.check("side-box running element stays inside the content band",
+            ink_rows and top_mm >= top - 2 and bottom_mm <= bottom + 2,
+            f"y={top_mm:.1f}-{bottom_mm:.1f}mm band={top:.0f}-{bottom:.0f}")
 
     return c.done()
 

@@ -1,9 +1,22 @@
 # Manual C++ mutations (fork delta)
 
-The Python mutations in `../mutations.json` run automatically. These change the
-fork's C++ delta, so each one needs a rebuild before and after: run them when
-you have the build container available (see `plans/008-footnote-continuation.md`
-for the exec/rebuild recipe), not on every commit.
+These change the fork's C++ delta, so each one needs a rebuild before and after.
+They are stored as patches next to this file, one per mutation, and can be run
+automatically:
+
+```sh
+# inside the build container (two rebuilds per mutation)
+docker exec -w /work -e WEBPRINT_FORK_SRC=/build/webkitgtk-2.54.1 \
+  -e WEBPRINT_BUILD_CMD='ninja -C /build/build254 -j3' <runtime env...> \
+  webkit-dev xvfb-run -a python3 tests/mutation/run_mutations.py --with-cpp
+```
+
+`run_mutations.py --with-cpp` applies `NN-*.patch`, rebuilds, runs the named
+test, reverts, verifies the tree is byte-restored, and rebuilds the clean tree.
+Without `--with-cpp` the runner lists them as MANUAL. The prose below is the
+rationale for each patch; keep it in sync when a patch changes.
+
+Run these when the build container is warm, not on every commit.
 
 Every entry gives the edit, the test that must fail, and why. The point is to
 check that the suite pins the *behaviour* the patch adds — a "caught" mutation

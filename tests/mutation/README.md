@@ -18,6 +18,25 @@ and the test that must fail. The runner restores the file in a `finally` block
 and re-reads it to confirm the restore, so an interrupted run cannot leave a
 mutation behind.
 
+### C++ mutations (`--with-cpp`)
+
+These apply a patch to the fork source, rebuild, run the test, revert the patch,
+verify the tree is restored, and rebuild the clean tree. Two environment
+variables are required because only the operator knows the build:
+
+```sh
+# run inside the build container so the test sees the built engine
+docker exec -w /work \
+  -e WEBPRINT_FORK_SRC=/build/webkitgtk-2.54.1 \
+  -e WEBPRINT_BUILD_CMD='ninja -C /build/build254 -j3' \
+  <runtime env...> webkit-dev xvfb-run -a \
+  python3 tests/mutation/run_mutations.py --with-cpp --only cpp-running-element-reflow
+```
+
+The two rebuilds are the cost: each mutation recompiles the touched translation
+unit and relinks `libwebkitgtk`. Run them when the build container is warm, not
+on every commit.
+
 Exit codes: 0 when every mutation behaved as declared, 1 when one survived or a
 baseline run failed.
 

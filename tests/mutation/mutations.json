@@ -54,35 +54,40 @@
       "kind": "cpp",
       "file": "Source/WebCore/style/PageRuleCollector.cpp",
       "test": "tests/render/test_native_paged.py",
-      "note": "tests/mutation/cpp/README.md #1 - remove the empty page-rule guard."
+      "note": "#1 - remove the empty page-rule guard.",
+      "patch": "cpp/01-page-rule-guard.patch"
     },
     {
       "name": "cpp-footnote-reservation",
       "kind": "cpp",
       "file": "Source/WebCore/page/PrintContext.cpp",
       "test": "tests/render/test_footnotes.py",
-      "note": "tests/mutation/cpp/README.md #2 - solver ignores reserved space."
+      "note": "#2 - solver ignores reserved space.",
+      "patch": "cpp/02-footnote-reservation.patch"
     },
     {
       "name": "cpp-running-element-reflow",
       "kind": "cpp",
       "file": "Source/WebCore/page/PrintContext.cpp",
       "test": "tests/render/test_native_paged.py",
-      "note": "tests/mutation/cpp/README.md #3 - disable the reflow pass."
+      "note": "#3 - disable the reflow pass.",
+      "patch": "cpp/03-running-element-reflow.patch"
     },
     {
       "name": "cpp-per-width-clones",
       "kind": "cpp",
       "file": "Source/WebCore/page/PrintContext.cpp",
       "test": "tests/render/test_native_paged.py",
-      "note": "tests/mutation/cpp/README.md #4 - skip the per-width clone loop."
+      "note": "#4 - skip the per-width clone loop.",
+      "patch": "cpp/04-per-width-clones.patch"
     },
     {
       "name": "cpp-target-page-map",
       "kind": "cpp",
       "file": "Source/WebCore/page/PrintContext.cpp",
       "test": "tests/render/test_target_pages.py",
-      "note": "tests/mutation/cpp/README.md #5 - record every id on page 1."
+      "note": "#5 - record every id on page 1.",
+      "patch": "cpp/05-target-page-map.patch"
     }
   ]
 }
