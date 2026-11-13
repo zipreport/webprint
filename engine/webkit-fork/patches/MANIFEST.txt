@@ -2,8 +2,8 @@ WebPrint WebKit fork — patch
 
 Base : WebKitGTK 2.54.1 (cache/webkitgtk-2.54.1.tar.xz)
 SHA  : ea0bbb02dbdbc596874a4e7ad35b66645b3e0a232bd0e4081de5ed92eb0a397d (upstream tarball, tag webkitgtk-2.54.1)
-Patch: webprint-paged-media-2.54.patch (51 files)
-Series: patches/series/*.patch (54 patches)
+Patch: webprint-paged-media-2.54.patch (51 files, 108 hunks) — squashed diff, equivalent to the series
+Series: patches/series/*.patch (56 patches)
 
 Apply:
   tar xJf cache/webkitgtk-2.54.1.tar.xz
@@ -11,8 +11,6 @@ Apply:
 
 Files touched:
   Source/WebCore/CMakeLists.txt
-  Source/WebCore/Headers.cmake
-  Source/WebCore/Sources.txt
   Source/WebCore/css/CSSMarginRule.cpp
   Source/WebCore/css/CSSMarginRule.h
   Source/WebCore/css/CSSMarginRule.idl
@@ -24,32 +22,36 @@ Files touched:
   Source/WebCore/css/CSSSelector.cpp
   Source/WebCore/css/CSSSelector.h
   Source/WebCore/css/CSSValueKeywords.in
-  Source/WebCore/css/StyleRule.cpp
-  Source/WebCore/css/StyleRule.h
+  Source/WebCore/cssjit/SelectorCompiler.cpp
   Source/WebCore/css/parser/CSSAtRuleID.cpp
   Source/WebCore/css/parser/CSSAtRuleID.h
   Source/WebCore/css/parser/CSSParser.cpp
-  Source/WebCore/css/parser/CSSParser.h
   Source/WebCore/css/parser/CSSParserEnum.h
+  Source/WebCore/css/parser/CSSParser.h
   Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
   Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h
   Source/WebCore/css/parser/MutableCSSSelector.cpp
   Source/WebCore/css/parser/MutableCSSSelector.h
+  Source/WebCore/css/StyleRule.cpp
+  Source/WebCore/css/StyleRule.h
   Source/WebCore/css/values/content/CSSContent.cpp
   Source/WebCore/css/values/content/CSSContent.h
+  Source/WebCore/Headers.cmake
+  Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
   Source/WebCore/page/PrintContext.cpp
   Source/WebCore/page/PrintContext.h
   Source/WebCore/page/Settings.yaml
   Source/WebCore/rendering/style/RenderStyleConstants.cpp
   Source/WebCore/rendering/style/RenderStyleConstants.h
   Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
+  Source/WebCore/Sources.txt
+  Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
+  Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
+  Source/WebCore/style/computed/StyleComputedStyleBase.h
+  Source/WebCore/style/computed/StyleComputedStyle.cpp
   Source/WebCore/style/PageRuleCollector.cpp
   Source/WebCore/style/PageRuleCollector.h
   Source/WebCore/style/StyleBuilderCustom.h
-  Source/WebCore/style/computed/StyleComputedStyle.cpp
-  Source/WebCore/style/computed/StyleComputedStyleBase.h
-  Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
-  Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
   Source/WebCore/style/values/content/StyleContent.cpp
   Source/WebCore/style/values/content/StyleContent.h
   Source/WebCore/style/values/content/StyleNamedStrings.cpp
@@ -57,6 +59,5 @@ Files touched:
   Source/WebCore/style/values/content/StylePageName.cpp
   Source/WebCore/style/values/content/StylePageName.h
   Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
-  Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp\n
-  Source/WebCore/cssjit/SelectorCompiler.cpp
-  Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
+  Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+  Source/WebKit/WebProcess/WebPage/WebPage.cpp
