@@ -27,6 +27,7 @@ jobs:
       - name: WebKit-independent PDF tests
         run: |
           python tests/pdf/test_outline.py
+          python tests/pdf/test_outline_destinations.py
           python tests/pdf/test_overlay.py
 
   # Full build + suite. Needs a self-hosted runner with Docker and the pinned

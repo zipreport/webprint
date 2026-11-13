@@ -149,7 +149,7 @@ def main():
             # rather than moving them to the margin box, so it is not an oracle
             # for this feature in this build.
             c.skip(f"{name}: running element in top margin (paged)",
-                   "vendored Paged.js does not move running elements")
+                   "known limitation: vendored Paged.js does not move running elements")
 
     running_el_html = (
         '<style>@page{size:A5;margin:20mm;'

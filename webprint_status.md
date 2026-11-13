@@ -69,7 +69,10 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   overrides, get per-box layouts (third, corners, content-height side boxes)
   before print and reflow, with a height guard; the painter selects the nearest
   layout and never upscales. Clones keep id-scoped styles (duplicate ids are
-  print-only).
+  print-only). The width-candidate list is per-print: the margin-box widths and
+  the document's per-rule candidates are merged into a local for each
+  `PrintContext::begin()`, so a reused print context cannot accumulate widths
+  from an earlier document (patch 0055).
 - **`target-counter()`** — typed content plus a per-page element map for the
   engine's two-pass resolution.
 - **Approximate footnotes (horizontal single-column)** — `float: footnote`,
@@ -95,8 +98,31 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   (WebKit 6.0 env + xvfb). Modules: `render/` (native margin boxes, string-set,
   `@page` sizes, target pages, footnotes, vertical), `differential/` (native vs
   Paged.js), `security/` (policy, network), `runtime/` (warm worker), `pdf/`
-  (outline, overlay, postprocess + veraPDF). State: **13/13 modules pass**
-  (2026-10-31).
+  (outline, destinations, overlay, postprocess + veraPDF). State: **13/13
+  modules pass** (2026-10-31), plus the coverage added in 2026-11 (below).
+- **All 16 margin boxes** are asserted geometrically by
+  `tests/render/test_margin_boxes.py`: horizontal boxes and corners via
+  `pdftotext -bbox` word coordinates (band, third, corner square, anchor per box
+  name, and a `@page :first` corner override that must not leak to later pages);
+  side boxes from a 100 dpi raster ink profile, because poppler's text extractor
+  drops 90-degree-rotated text — the left/right margins must show exactly their
+  corner blocks plus one block at 1/6, 1/2 and 5/6 of the content height.
+- **Golden page baselines** (`tests/render/test_golden.py`, `tests/_golden.py`)
+  pin whole-page 24x24 ink grids for the margin-box and footnote layouts.
+  Regenerate after an intended visual change with
+  `WEBPRINT_UPDATE_GOLDEN=1 python3 tests/render/test_golden.py` and review the
+  baseline diff. Baselines are per-build (font rendering included).
+- **CSS robustness** (`tests/render/test_css_fuzz.py`): seeded mutations of
+  `@page` selectors, margin at-rule names and declaration values must never
+  crash or hang the renderer, a curated invalid corpus must not paint, and a
+  repeated render must be byte-stable in text. The corpus found a parser gap:
+  `@top-left corner { … }` / `@top-left, @top-right { … }` were accepted and
+  painted as `@top-left`. Patch 0056 rejects a non-empty margin at-rule prelude.
+- **Mutation harness** (`tests/mutation/run_mutations.py`): each entry in
+  `mutations.json` applies a semantic edit and requires the named test to fail;
+  the JSON also lists the manual C++ mutations (`tests/mutation/cpp/README.md`)
+  that need a rebuild. This replaces the ad-hoc plan-time mutation runs with a
+  repeatable command (`--list`, `--only`, `--allow-survivors`).
 - Remaining gaps are gated (shown as SKIP) and tracked in `patch_plan.md`
   (e.g. bwrap sandbox case needs host/CI privileges). `tests/security` and the
   WebKit-independent `tests/pdf` modules also run on GitHub-hosted runners.
@@ -124,7 +150,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**54 patches**) and the aggregated
+  tarball patch series `patches/series/` (**56 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**51 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -159,7 +185,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 54-patch series is grouped by concern rather than as one blob:
+The 56-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
@@ -246,4 +272,6 @@ WEBPRINT_ENTRY=/work/runtime/worker.py ./scripts/webprint6.sh --jobs jobs.json \
 ./scripts/webprint-test.sh
 # CI job equivalent (pinned image build + full suite in container)
 GTK4=ON ./scripts/ci-build-test.sh          # JOBS=2 on memory-constrained hosts
+# mutation check: every listed edit must make its test fail
+python3 tests/mutation/run_mutations.py
 ```

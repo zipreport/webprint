@@ -22,6 +22,10 @@ def make_pdf(path, pages_text, size=(595.0, 842.0)):
     return path
 
 
+def pages_of(items):
+    return {it["title"]: it["page"] for it in items}
+
+
 def main():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                     "..", "..", "pdf"))
@@ -51,7 +55,21 @@ def main():
     items2 = outline_mod.assign_pages(pdf2, [
         {"level": 1, "text": "Alpha Section"}, {"level": 2, "text": "Beta Subsection"}])
     c.check("monotonic even with repeats",
-            items2[0]["page"] <= items2[1]["page"], f"{items2}")
+            pages_of(items2) == {"Alpha Section": 1, "Beta Subsection": 2},
+            f"{items2}")
+
+    # Document order, not "first page that mentions it": page 1 previews the
+    # second heading, so only the monotonic cursor keeps Beta on page 3.
+    pdf3 = make_pdf(os.path.join(work, "order.pdf"), [
+        "Beta Subsection preview\nintro",
+        "Alpha Section\nbody",
+        "Beta Subsection\nbody",
+    ])
+    items3 = outline_mod.assign_pages(pdf3, [
+        {"level": 1, "text": "Alpha Section"}, {"level": 2, "text": "Beta Subsection"}])
+    c.check("later heading ignores an earlier mention (document order)",
+            pages_of(items3) == {"Alpha Section": 2, "Beta Subsection": 3},
+            f"{items3}")
 
     return c.done()
 

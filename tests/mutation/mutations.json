@@ -1,0 +1,88 @@
+{
+  "_comment": "Mutation catalogue for tests/mutation/run_mutations.py. 'find' must appear exactly once in the named file; the runner applies it, runs 'test', and restores the file. expect=caught means the test must fail; expect=survives documents a known coverage gap (kept so the gap is visible). Env per entry is merged into the test environment.",
+  "mutations": [
+    {
+      "name": "outline-document-order-cursor",
+      "file": "pdf/outline.py",
+      "find": "for i in range(cursor - 1, len(pages)):",
+      "replace": "for i in range(0, len(pages)):",
+      "test": "tests/pdf/test_outline.py",
+      "note": "Searching from page 1 lets a table of contents steal heading destinations."
+    },
+    {
+      "name": "outline-toc-exclusion",
+      "file": "pdf/outline.py",
+      "find": "                if i in toc:\n                    continue",
+      "replace": "                if i in toc:\n                    pass",
+      "test": "tests/pdf/test_outline.py",
+      "note": "Disabling the TOC-page exclusion should send both headings to page 1."
+    },
+    {
+      "name": "overlay-band-fits-warning",
+      "file": "pdf/overlay.py",
+      "find": "if content_margin_mm is not None and band_mm > content_margin_mm + 0.1:",
+      "replace": "if False:",
+      "test": "tests/pdf/test_overlay.py",
+      "note": "An oversized band must keep warning the operator."
+    },
+    {
+      "name": "engine-page-budget",
+      "file": "engine/webkit_engine.py",
+      "find": "if self.policy.max_pages and pages > self.policy.max_pages:",
+      "replace": "if self.policy.max_pages and pages > 10000:",
+      "test": "tests/security/test_policy.py",
+      "note": "Ignoring the page cap must be caught by the page-count budget check (the fixture document is ~13 pages)."
+    },
+    {
+      "name": "engine-aggregate-budget",
+      "file": "engine/webkit_engine.py",
+      "find": "if not exempt_budget and self.served_bytes + size > self.policy.max_total_bytes:",
+      "replace": "if not exempt_budget and self.served_bytes + size > self.policy.max_total_bytes * 100:",
+      "test": "tests/security/test_policy.py",
+      "note": "The aggregate byte budget must actually stop serving."
+    },
+    {
+      "name": "postprocess-outline-destinations",
+      "file": "pdf/postprocess.py",
+      "find": "writer.add_outline_item(it[\"title\"], max(it[\"page\"] - 1, 0), parent=parent)",
+      "replace": "writer.add_outline_item(it[\"title\"], 0, parent=parent)",
+      "test": "tests/pdf/test_outline_destinations.py",
+      "note": "Every bookmark pointing at page 1 must be caught by the destination check (added with this harness)."
+    },
+    {
+      "name": "cpp-margin-box-only-page-rule",
+      "kind": "cpp",
+      "file": "Source/WebCore/style/PageRuleCollector.cpp",
+      "test": "tests/render/test_native_paged.py",
+      "note": "tests/mutation/cpp/README.md #1 - remove the empty page-rule guard."
+    },
+    {
+      "name": "cpp-footnote-reservation",
+      "kind": "cpp",
+      "file": "Source/WebCore/page/PrintContext.cpp",
+      "test": "tests/render/test_footnotes.py",
+      "note": "tests/mutation/cpp/README.md #2 - solver ignores reserved space."
+    },
+    {
+      "name": "cpp-running-element-reflow",
+      "kind": "cpp",
+      "file": "Source/WebCore/page/PrintContext.cpp",
+      "test": "tests/render/test_native_paged.py",
+      "note": "tests/mutation/cpp/README.md #3 - disable the reflow pass."
+    },
+    {
+      "name": "cpp-per-width-clones",
+      "kind": "cpp",
+      "file": "Source/WebCore/page/PrintContext.cpp",
+      "test": "tests/render/test_native_paged.py",
+      "note": "tests/mutation/cpp/README.md #4 - skip the per-width clone loop."
+    },
+    {
+      "name": "cpp-target-page-map",
+      "kind": "cpp",
+      "file": "Source/WebCore/page/PrintContext.cpp",
+      "test": "tests/render/test_target_pages.py",
+      "note": "tests/mutation/cpp/README.md #5 - record every id on page 1."
+    }
+  ]
+}

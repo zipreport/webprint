@@ -62,9 +62,13 @@ class Checker:
         return bool(ok)
 
     def skip(self, label, reason):
-        # In CI, an unexpected skip is a failure (environment-limited bwrap
-        # namespace skips are allowed).
-        if os.environ.get("WEBPRINT_STRICT_TESTS") == "1" and "bwrap" not in reason and "namespace" not in reason:
+        # In CI, an unexpected skip is a failure. Two categories are allowed:
+        # environment-limited bwrap/namespace cases, and skips that name a
+        # documented limitation ("known limitation: ..."), which stay visible in
+        # the output instead of silently passing.
+        known = reason.startswith("known limitation:")
+        if os.environ.get("WEBPRINT_STRICT_TESTS") == "1" and not known \
+                and "bwrap" not in reason and "namespace" not in reason:
             self.results.append((label, False))
             print(f"FAIL  {label}  [unexpected skip: {reason}]")
             return
