@@ -222,7 +222,10 @@ The 56-patch series is grouped by concern rather than as one blob:
   the reserved band. Vertical/flipped writing, RTL call anchoring, tiled pages,
   multi-column, block-level notes, author `left`/`right` insets, rich note
   content (images/bold runs), overflow/continuation and clip-window line cuts
-  use the bottom-margin fallback or remain unsupported. The 8.5 mm bottom
+  use the bottom-margin fallback or remain unsupported. Measured in plan 013 P0:
+  a note keeps every word but loses inline styling and images (painted as plain
+  runs), and `left`/`right` insets or RTL call anchoring drop the note to the
+  bottom-margin fallback. The 8.5 mm bottom
   margin is a policy limit, not a geometric equality: at or above it the
   painter scales the whole note into the real band with no minimum scale, so
   all words are kept (a very long note may become unreadably small; the applied

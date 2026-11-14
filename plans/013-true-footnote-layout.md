@@ -75,6 +75,47 @@ pagination and are stable`.
 **Gate**: the module reproduces every listed limitation; the ranking is recorded
 here. No source change, no patch.
 
+#### P0 results (2026-11-14)
+
+Fixture module: `tests/render/test_footnotes_gaps.py` (11 cases, all
+`known limitation:` skips, so strict mode stays green). Probe: render, read the
+`WEBPRINT_FOOTNOTE_DUMP` records, compare note words against the PDF text, and
+(count for rich content) scan the note band for colour pixels. The colour probe
+is itself validated: the same red run paints 170 px in the body and **0 px** in
+a note.
+
+| Case | Observed | Limitation reproduced? |
+|---|---|---|
+| rich inline note content (`<b>`, `<i>`, colour) | reservation, all words present, `red_px=0` | **yes** — words survive, styling is dropped |
+| image inside the note | reservation, words present, `red_px=0` | **yes** — the image is not painted |
+| author left/right insets | bottom-margin fallback (no reservation) | **yes** — whole note leaves the strict path |
+| RTL call anchoring | bottom-margin fallback | **yes** |
+| block-level note body (`<p>`, `<ul>`) | reservation, all words present | no — fixture too weak |
+| multi-column body | reservation (21 pt) | no — print forces one column, note unaffected |
+| tiled wide content | reservation (21 pt) | no — needs a tile-crossing case |
+| note > four continuation parts | reservation, 462 pt, 1 page | no — note fits one page here |
+| sub-8.5 mm bottom margin | reservation, 190 pt | no — the note did not need the clip path |
+| `footnote-policy: line` | reservation | no — the policy is parsed-away, call did not straddle |
+| `counter-reset: footnote` | reservation, numbering not asserted | no — the case does not verify numbers |
+
+**Ranking by user-visible harm** (evidence above):
+
+1. **Silent styling/image loss in notes** — the document renders, words are all
+   there, and the note looks wrong. Highest harm because nothing signals it.
+2. **Placement fallbacks** (insets, RTL) — the note is still readable but leaves
+   the reserved band and can overprint margin boxes.
+3. **Semantics** (`footnote-policy`, numbering) — correct pagination/numbering
+   matters for legal and academic documents.
+4. **Layout shapes** (multi-column, tiled) — large work, narrow audience, and the
+   fallback is currently safe (no words lost).
+
+**Revised execution order** (phase numbers kept for traceability):
+
+`P0` → `P2` (rich note content: styling + images, confirmed harm) →
+`P2b` (placement: insets and RTL anchoring) → `P1` (`footnote-policy`) →
+`P3` (notes push body) → `P5` (numbering) → `P4` (multi-column/tiled, own
+go-ahead). Each phase starts by turning its P0 case into a real check.
+
 ### P1 — `footnote-policy: line | block` (M)
 
 1. Parse and compute the property (it is currently not implemented; `auto` is the
