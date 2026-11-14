@@ -151,7 +151,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**56 patches**) and the aggregated
+  tarball patch series `patches/series/` (**58 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**51 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -186,7 +186,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 56-patch series is grouped by concern rather than as one blob:
+The 58-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
