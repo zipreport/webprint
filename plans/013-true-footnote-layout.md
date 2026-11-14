@@ -140,7 +140,7 @@ together` and `... block ...`; both must fail when the new preference is removed
 
 ### P2 — Rich note content (L)
 
-Status: **P2a landed 2026-11-14 (patch 0058)**, P2c (images) still open.
+Status: **P2 complete 2026-11-14** (P2a styled runs 0058, P2c images 0060).
 
 1. [done] Capture the note's inline runs with `collectRunningTextRuns` and wrap
    them into styled lines (`Footnote::runs`, `Footnote::lines` is now a list of
@@ -149,9 +149,9 @@ Status: **P2a landed 2026-11-14 (patch 0058)**, P2c (images) still open.
 2. [done] Paint per run: bold/italic/colour survive, with the marker run keeping
    `::footnote-marker` styling. Words were always preserved; the styling was the
    silent loss.
-3. [open, P2c] Inline images inside a note: the run carries the image and its
-   reserved width, but the painter skips it (the layout advance is kept so the
-   remaining runs stay in place).
+3. [done, P2c] Inline images inside a note: an image is an atom in the wrap,
+   scaled to the line box (`lineSpacing`) at wrap time so the reservation and
+   the painted height agree, and drawn on the baseline by the painter.
 
 **Verify**: `note keeps inline colour` (red run in the note band > 20 px at
 144 dpi, with a plain-note control asserting 0), `note keeps inline text`.

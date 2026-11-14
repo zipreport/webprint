@@ -857,16 +857,19 @@ def main():
     # silently lost while every word survived.
     def red_in_note_band(path):
         from _golden import rasterize
-        width, height, pixels = rasterize(path, 1, 144)
-        red = 0
-        for y in range(height * 3 // 4, height):
-            base = y * width
-            for x in range(width):
-                i = (base + x) * 3
-                r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
-                if r > 120 and r - g > 60 and r - b > 60:
-                    red += 1
-        return red
+        best = 0
+        for page in range(1, len(PdfReader(path).pages) + 1):
+            width, height, pixels = rasterize(path, page, 144)
+            red = 0
+            for y in range(height * 3 // 4, height):
+                base = y * width
+                for x in range(width):
+                    i = (base + x) * 3
+                    r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+                    if r > 120 and r - g > 60 and r - b > 60:
+                        red += 1
+            best = max(best, red)
+        return best
 
     styled_tpl = ('<style>@page{size:A5;margin:18mm 15mm}'
                   'body{font-family:sans-serif;font-size:10pt}'
@@ -890,6 +893,17 @@ def main():
             f"red_px={red_styled}")
     c.check("colour probe control stays clean", red_plain == 0,
             f"plain red_px={red_plain}")
+
+    # Plan 013 P2c: an inline image in a note is painted, sized to the line box
+    # so the reservation cannot disagree with the ink.
+    img_doc = write(os.path.join(work, "image-note.html"), styled_tpl % (
+        'Note <img src="data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/'
+        'svg%27 width=%2720%27 height=%2710%27%3E%3Crect width=%2720%27 height=%2710%27 '
+        'fill=%27%23c00%27/%3E%3C/svg%3E" width="20" height="10"> tail'))
+    img_pdf = os.path.join(work, "image-note.pdf")
+    WebKitEngine().render(img_doc, img_pdf)
+    red_img = red_in_note_band(img_pdf)
+    c.check("note paints an inline image", red_img > 20, f"red_px={red_img}")
 
     return c.done()
 

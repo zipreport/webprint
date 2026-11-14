@@ -71,14 +71,6 @@ case("block-level note body",
           '<ul><li>bullet</li></ul><p>LASTWORD</p></span>.</p>'),
      ["BlockNote", "FIRSTWORD", "LASTWORD"])
 
-case("image inside the note",
-     "rich note content (images)",
-     page(BODY + '<p>Call<span class="fn">ImgNote FIRSTWORD '
-          '<img src="data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 '
-          'width=%2720%27 height=%2710%27%3E%3Crect width=%2720%27 height=%2710%27 '
-          'fill=%27%23c00%27/%3E%3C/svg%3E" width="20" height="10"> LASTWORD</span>.</p>'),
-     ["ImgNote", "FIRSTWORD", "LASTWORD"])
-
 case("note longer than four continuation parts",
      "continuation beyond the four-part cap",
      page('<p>Call<span class="fn">ContNote ' + " ".join(
@@ -119,22 +111,27 @@ def norm_words(text):
 
 
 def bottom_band_colour(pdf):
-    """Count strongly red pixels in the bottom quarter of page 1.
+    """Max red pixel count in the bottom quarter across pages.
 
     144 dpi with a relative threshold: 8 pt antialiased text rarely produces
-    fully saturated pixels, so an absolute r>180 test misses real colour.
+    fully saturated pixels, so an absolute r>180 test misses real colour. Every
+    page is scanned because the note usually follows its call onto a later page.
     """
+    from _common import pdf_pages
     from _golden import rasterize
-    width, height, pixels = rasterize(pdf, 1, 144)
-    red = 0
-    for y in range(height * 3 // 4, height):
-        base = y * width
-        for x in range(width):
-            i = (base + x) * 3
-            r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
-            if r > 120 and r - g > 60 and r - b > 60:
-                red += 1
-    return red
+    best = 0
+    for page in range(1, pdf_pages(pdf) + 1):
+        width, height, pixels = rasterize(pdf, page, 144)
+        red = 0
+        for y in range(height * 3 // 4, height):
+            base = y * width
+            for x in range(width):
+                i = (base + x) * 3
+                r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+                if r > 120 and r - g > 60 and r - b > 60:
+                    red += 1
+        best = max(best, red)
+    return best
 
 
 def read_dump(path):
