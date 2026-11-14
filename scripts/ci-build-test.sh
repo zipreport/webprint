@@ -23,9 +23,10 @@ trap 'docker rm -f "$CI_NAME" >/dev/null 2>&1 || true' EXIT
 echo "== installing test tooling =="
 docker exec "$CI_NAME" bash -c '
   apt-get update -qq >/dev/null 2>&1
-  apt-get install -y -qq xvfb python3-pip ghostscript default-jre-headless \
-      poppler-utils dbus-x11 libgl1-mesa-dri bubblewrap unzip curl >/dev/null 2>&1
-  pip install --quiet --break-system-packages pypdf reportlab >/dev/null 2>&1
+  apt-get install -y -qq xvfb python3-pip python3-gi gir1.2-gtk-4.0 \
+      ghostscript default-jre-headless poppler-utils dbus-x11 \
+      libgl1-mesa-dri bubblewrap unzip curl fonts-dejavu-core >/dev/null 2>&1
+  pip install --quiet --break-system-packages "pypdf<8" reportlab >/dev/null 2>&1
 '
 
 # The image builds into /build (cmake -B /build).
