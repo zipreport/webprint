@@ -1476,7 +1476,7 @@ index 5c1ccb6c..55c8f936 100644
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12..fdf48409 100644
+index bb751e12..27396614 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -1866,7 +1866,7 @@ index bb751e12..fdf48409 100644
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -279,6 +623,1700 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +623,1708 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2771,7 +2771,8 @@ index bb751e12..fdf48409 100644
 +                    }
 +                    collectRunningTextRuns(*element, renderElement->style(), footnote.runs);
 +                }
-+                measureFootnoteLines(footnote, contentWidth);
++                measureFootnoteLines(footnote,
++                    std::max(1.0f, contentWidth - footnote.insetLeft - footnote.insetRight));
 +
 +                auto& style = renderElement->style();
 +                auto writingMode = style.writingMode();
@@ -2779,15 +2780,22 @@ index bb751e12..fdf48409 100644
 +                    return borderStyle != BorderStyle::None && borderStyle != BorderStyle::Hidden
 +                        && !width.isZero();
 +                };
++                // Plan 013 P2b: author left/right insets are supported (they
++                // shrink the wrap width and offset the painted lines), so a
++                // margin no longer disqualifies the note. Borders/top-bottom
++                // margins and non-horizontal writing still fall back.
++                const auto& zoomFactor = style.usedZoomForLength();
++                if (auto inset = style.marginLeft().tryFixed())
++                    footnote.insetLeft = inset->resolveZoom(zoomFactor);
++                if (auto inset = style.marginRight().tryFixed())
++                    footnote.insetRight = inset->resolveZoom(zoomFactor);
 +                if (!style.originalDisplay().isInlineType()
 +                    || style.position() != PositionType::Absolute
 +                    || style.visibility() != Visibility::Hidden
 +                    || !style.left().isAuto()
 +                    || !style.right().isAuto()
 +                    || !style.marginTop().isKnownZero()
-+                    || !style.marginRight().isKnownZero()
 +                    || !style.marginBottom().isKnownZero()
-+                    || !style.marginLeft().isKnownZero()
 +                    || hasBorder(style.borderTopStyle(), style.borderTopWidth())
 +                    || hasBorder(style.borderRightStyle(), style.borderRightWidth())
 +                    || hasBorder(style.borderBottomStyle(), style.borderBottomWidth())
@@ -3567,7 +3575,7 @@ index bb751e12..fdf48409 100644
  void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
  {
      if (!frame())
-@@ -306,6 +2344,7 @@ void PrintContext::end()
+@@ -306,6 +2352,7 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);
@@ -3576,7 +3584,7 @@ index bb751e12..fdf48409 100644
  }
  
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509e..9aa66bf0 100644
+index b51c509e..e3c1c6ae 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,16 @@
@@ -3606,7 +3614,7 @@ index b51c509e..9aa66bf0 100644
  class PrintContext : public FrameDestructionObserver, public RefCounted<PrintContext> {
      WTF_MAKE_TZONE_ALLOCATED_EXPORT(PrintContext, WEBCORE_EXPORT);
  public:
-@@ -76,6 +84,157 @@ public:
+@@ -76,6 +84,161 @@ public:
  
      WEBCORE_EXPORT void spoolRect(GraphicsContext& ctx, const IntRect&);
  
@@ -3717,6 +3725,10 @@ index b51c509e..9aa66bf0 100644
 +        float layoutPageWidth { 0 };
 +        float layoutPageHeight { 0 };
 +        float height { 0 }; // laid-out note height in layout px
++        // Author left/right insets on the note (layout px). They shrink the
++        // wrap width and offset the painted lines; see plan 013 P2b.
++        float insetLeft { 0 };
++        float insetRight { 0 };
 +        // Set when truncation leaves no line: the note is dropped from both the
 +        // footnote area and its call marker.
 +        bool dropped { false };
@@ -3764,7 +3776,7 @@ index b51c509e..9aa66bf0 100644
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +274,70 @@ private:
+@@ -115,6 +278,70 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -4641,7 +4653,7 @@ index 7d968b19..ec015f46 100644
  
      // PrintContext::begin() performed a synchronous layout which might have executed a
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf8..2b63ac50 100644
+index abf5caf8..a89f369c 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -30,12 +30,24 @@
@@ -4669,7 +4681,7 @@ index abf5caf8..2b63ac50 100644
  #include <WebCore/LocalFrameInlines.h>
  #include <WebCore/NotImplemented.h>
  #include <WebCore/PrintContext.h>
-@@ -538,9 +550,781 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+@@ -538,9 +550,782 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
  
      prepareContextToDraw();
  
@@ -5370,7 +5382,8 @@ index abf5caf8..2b63ac50 100644
 +                            // Plan 013 P2: draw the measured styled runs, so the
 +                            // note keeps inline bold/italic/colour. Widths come
 +                            // from the same wrap, never re-measured here.
-+                            float x = contentLeft;
++                            // P2b: author left inset offsets the line start.
++                            float x = contentLeft + fn.insetLeft * layoutToDevice;
 +                            for (auto& run : line) {
 +                                if (run.image) {
 +                                    // Inline images in notes are not painted yet

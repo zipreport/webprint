@@ -71,12 +71,6 @@ case("block-level note body",
           '<ul><li>bullet</li></ul><p>LASTWORD</p></span>.</p>'),
      ["BlockNote", "FIRSTWORD", "LASTWORD"])
 
-case("author insets on the note",
-     "author left/right insets",
-     page(BODY + '<p>Call<span class="fn" style="margin-left:20mm;margin-right:20mm">'
-          'InsetNote FIRSTWORD inset handling LASTWORD</span>.</p>'),
-     ["InsetNote", "FIRSTWORD", "LASTWORD"])
-
 case("image inside the note",
      "rich note content (images)",
      page(BODY + '<p>Call<span class="fn">ImgNote FIRSTWORD '

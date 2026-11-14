@@ -160,8 +160,21 @@ Falsifiability: removing the `collectRunningTextRuns` call reverts the note to
 
 ### P2b — Placement: author insets and RTL anchoring (M)
 
+Status: **insets landed 2026-11-14 (patch 0059)**; RTL anchoring still open.
+
 Split out of P2 because P0 measured it as a separate failure: the note is not
 mis-painted, it leaves the reserved band entirely.
+
+Insets: the support predicate used to reject any non-zero margin, so a note with
+`margin-left`/`margin-right` dropped to the bottom-margin fallback. The note now
+records `insetLeft`/`insetRight`, wraps at `contentWidth - insets`, and offsets
+the painted line start; a 20 mm inset shifts the note from 19.8 mm to 41.1 mm and
+keeps it in the reserved band.
+
+RTL: `WritingMode::isInlineFlipped()` is true for `direction: rtl`, which still
+disqualifies the note. Supporting it needs direction-aware painting (bidi line
+order and the call marker on the inline-end side), not just a predicate change,
+so it stays a documented fallback until that is designed.
 
 1. Author `left`/`right` insets on the note shrink the note box without
    disqualifying the reservation path.

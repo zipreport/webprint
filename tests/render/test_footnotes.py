@@ -820,7 +820,39 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnotes do not affect pagination and are stable", False, str(e))
 
-    # Plan 013 P2: a footnote keeps its inline styling. The note used to be
+    # Plan 013 P2b: author left/right insets keep the note in the reserved band
+    # and shift the painted lines. The note used to drop to the bottom-margin
+    # fallback as soon as any margin was set.
+    inset_tpl = ('<style>@page{size:A5;margin:18mm 15mm}'
+                 'body{font-family:sans-serif;font-size:10pt}'
+                 '.fn{float:footnote;font-size:10pt}</style>'
+                 '<body><p>Call<span class="fn"%s>INSETWORD tail</span>.</p></body>')
+    inset_doc = write(os.path.join(work, "inset-note.html"), inset_tpl %
+                      ' style="margin-left:20mm;margin-right:10mm"')
+    plain_doc = write(os.path.join(work, "inset-control.html"), inset_tpl % "")
+    inset_pdf = os.path.join(work, "inset-note.pdf")
+    control_pdf = os.path.join(work, "inset-control.pdf")
+    os.path.exists(dump_path) and os.remove(dump_path)
+    WebKitEngine().render(inset_doc, inset_pdf)
+    inset_records = read_dump()
+    WebKitEngine().render(plain_doc, control_pdf)
+
+    def word_x(path, word):
+        for w in first_page_words(path):
+            if w["text"] == word:
+                return w["x0"] * 25.4 / 72.0
+        return None
+
+    inset_x = word_x(inset_pdf, "INSETWORD")
+    control_x = word_x(control_pdf, "INSETWORD")
+    c.check("inset note stays in the reserved band", len(inset_records) >= 1,
+            f"records={len(inset_records)}")
+    c.check("author left inset shifts the painted note",
+            inset_x is not None and control_x is not None
+            and inset_x - control_x >= 15.0,
+            f"inset x={inset_x} control x={control_x}")
+
+    # Plan 013 P2: a footnote keeps its inline styling. The note was
     # flattened to textContent() and painted in one font, so formatting was
     # silently lost while every word survived.
     def red_in_note_band(path):
