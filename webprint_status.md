@@ -223,9 +223,9 @@ The 56-patch series is grouped by concern rather than as one blob:
   multi-column, block-level notes, author `left`/`right` insets, rich note
   content (images/bold runs), overflow/continuation and clip-window line cuts
   use the bottom-margin fallback or remain unsupported. Measured in plan 013 P0:
-  a note keeps every word but loses inline styling and images (painted as plain
-  runs), and `left`/`right` insets or RTL call anchoring drop the note to the
-  bottom-margin fallback. The 8.5 mm bottom
+  inline styling in notes is now kept (patch 0058, styled runs), inline images
+  are still not painted (P2c), and `left`/`right` insets or RTL call anchoring
+  drop the note to the bottom-margin fallback. The 8.5 mm bottom
   margin is a policy limit, not a geometric equality: at or above it the
   painter scales the whole note into the real band with no minimum scale, so
   all words are kept (a very long note may become unreadably small; the applied

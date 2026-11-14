@@ -1,0 +1,14 @@
+# mutation: 06-footnote-styled-runs
+# reverts the note to textContent(), dropping inline styling
+# revert with: patch -p1 -R < 06-footnote-styled-runs.patch
+diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+--- a/Source/WebCore/page/PrintContext.cpp
++++ b/Source/WebCore/page/PrintContext.cpp
+@@ -1522,7 +1522,6 @@
+                         markerRun.family = markerFamily.trim(isASCIIWhitespace<UChar>);
+                         footnote.runs.append(WTF::move(markerRun));
+                     }
+-                    collectRunningTextRuns(*element, renderElement->style(), footnote.runs);
+                 }
+                 measureFootnoteLines(footnote, contentWidth);
+ 

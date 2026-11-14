@@ -88,6 +88,14 @@
       "test": "tests/render/test_target_pages.py",
       "note": "#5 - record every id on page 1.",
       "patch": "cpp/05-target-page-map.patch"
+    },
+    {
+      "name": "cpp-footnote-styled-runs",
+      "kind": "cpp",
+      "file": "Source/WebCore/page/PrintContext.cpp",
+      "patch": "cpp/06-footnote-styled-runs.patch",
+      "test": "tests/render/test_footnotes.py",
+      "note": "drops the styled-run capture, so notes revert to one plain font"
     }
   ]
 }

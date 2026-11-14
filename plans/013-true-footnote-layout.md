@@ -86,7 +86,7 @@ a note.
 
 | Case | Observed | Limitation reproduced? |
 |---|---|---|
-| rich inline note content (`<b>`, `<i>`, colour) | reservation, all words present, `red_px=0` | **yes** — words survive, styling is dropped |
+| rich inline note content (`<b>`, `<i>`, colour) | reservation, all words present, `red_px=0` | **yes** — words survive, styling is dropped; **fixed in P2a (0058)** |
 | image inside the note | reservation, words present, `red_px=0` | **yes** — the image is not painted |
 | author left/right insets | bottom-margin fallback (no reservation) | **yes** — whole note leaves the strict path |
 | RTL call anchoring | bottom-margin fallback | **yes** |
@@ -140,14 +140,23 @@ together` and `... block ...`; both must fail when the new preference is removed
 
 ### P2 — Rich note content (L)
 
-1. Let the note flow contain inline runs (bold/italic), inline images and
-   positioned text instead of falling back. The painter already handles running
-   subtrees; reuse that path for the note box.
-2. Keep the height guard: a note taller than its reserved band still continues
-   (P0 fixture) rather than overprinting the body.
+Status: **P2a landed 2026-11-14 (patch 0058)**, P2c (images) still open.
 
-**Verify**: `footnote keeps inline runs and images`; falsifiability row removes
-the inline-run capture and must fail.
+1. [done] Capture the note's inline runs with `collectRunningTextRuns` and wrap
+   them into styled lines (`Footnote::runs`, `Footnote::lines` is now a list of
+   run vectors). The reservation solver and the painter consume the same line
+   model, so wrapping never disagrees with the ink.
+2. [done] Paint per run: bold/italic/colour survive, with the marker run keeping
+   `::footnote-marker` styling. Words were always preserved; the styling was the
+   silent loss.
+3. [open, P2c] Inline images inside a note: the run carries the image and its
+   reserved width, but the painter skips it (the layout advance is kept so the
+   remaining runs stay in place).
+
+**Verify**: `note keeps inline colour` (red run in the note band > 20 px at
+144 dpi, with a plain-note control asserting 0), `note keeps inline text`.
+Falsifiability: removing the `collectRunningTextRuns` call reverts the note to
+`textContent()` and the colour check fails (red_px=0).
 
 ### P2b — Placement: author insets and RTL anchoring (M)
 

@@ -77,12 +77,6 @@ case("author insets on the note",
           'InsetNote FIRSTWORD inset handling LASTWORD</span>.</p>'),
      ["InsetNote", "FIRSTWORD", "LASTWORD"])
 
-case("rich inline note content",
-     "rich note content (inline runs)",
-     page(BODY + '<p>Call<span class="fn"><b>BoldStart</b> middle '
-          '<i>ItalicRun</i> <span style="color:#c00">RedRun</span> LASTWORD</span>.</p>'),
-     ["BoldStart", "ItalicRun", "RedRun", "LASTWORD"])
-
 case("image inside the note",
      "rich note content (images)",
      page(BODY + '<p>Call<span class="fn">ImgNote FIRSTWORD '
@@ -131,15 +125,20 @@ def norm_words(text):
 
 
 def bottom_band_colour(pdf):
-    """Count strongly red pixels in the bottom quarter of page 1."""
+    """Count strongly red pixels in the bottom quarter of page 1.
+
+    144 dpi with a relative threshold: 8 pt antialiased text rarely produces
+    fully saturated pixels, so an absolute r>180 test misses real colour.
+    """
     from _golden import rasterize
-    width, height, pixels = rasterize(pdf, 1, 72)
+    width, height, pixels = rasterize(pdf, 1, 144)
     red = 0
     for y in range(height * 3 // 4, height):
         base = y * width
         for x in range(width):
             i = (base + x) * 3
-            if pixels[i] > 180 and pixels[i + 1] < 100 and pixels[i + 2] < 100:
+            r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+            if r > 120 and r - g > 60 and r - b > 60:
                 red += 1
     return red
 
@@ -200,7 +199,7 @@ def main():
         if meta.get("nonconverged") == "1":
             path += ", solver non-convergent"
         red = bottom_band_colour(out) if label in (
-            "rich inline note content", "image inside the note") else None
+            "image inside the note",) else None
         note = {
             "case": label,
             "limitation": limitation,

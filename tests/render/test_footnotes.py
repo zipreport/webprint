@@ -820,6 +820,45 @@ def main():
     except Exception as e:  # noqa: BLE001
         c.check("footnotes do not affect pagination and are stable", False, str(e))
 
+    # Plan 013 P2: a footnote keeps its inline styling. The note used to be
+    # flattened to textContent() and painted in one font, so formatting was
+    # silently lost while every word survived.
+    def red_in_note_band(path):
+        from _golden import rasterize
+        width, height, pixels = rasterize(path, 1, 144)
+        red = 0
+        for y in range(height * 3 // 4, height):
+            base = y * width
+            for x in range(width):
+                i = (base + x) * 3
+                r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+                if r > 120 and r - g > 60 and r - b > 60:
+                    red += 1
+        return red
+
+    styled_tpl = ('<style>@page{size:A5;margin:18mm 15mm}'
+                  'body{font-family:sans-serif;font-size:10pt}'
+                  '.fn{float:footnote;font-size:10pt}</style>'
+                  '<body><p>Call<span class="fn">%s</span>.</p></body>')
+    styled = write(os.path.join(work, "styled-note.html"),
+                   styled_tpl % 'Note <b>BOLDRUN</b> '
+                                '<span style="color:#c00">NOTERED</span> tail')
+    plain = write(os.path.join(work, "plain-note.html"),
+                  styled_tpl % "Note BOLDRUN NOTERED tail")
+    styled_pdf = os.path.join(work, "styled-note.pdf")
+    plain_pdf = os.path.join(work, "plain-note.pdf")
+    WebKitEngine().render(styled, styled_pdf)
+    WebKitEngine().render(plain, plain_pdf)
+    stext = pdf_text(styled_pdf)
+    red_styled = red_in_note_band(styled_pdf)
+    red_plain = red_in_note_band(plain_pdf)
+    c.check("note keeps inline text", "BOLDRUN" in stext and "NOTERED" in stext,
+            f"text={stext.strip()[:60]!r}")
+    c.check("note keeps inline colour", red_styled > 20,
+            f"red_px={red_styled}")
+    c.check("colour probe control stays clean", red_plain == 0,
+            f"plain red_px={red_plain}")
+
     return c.done()
 
 
