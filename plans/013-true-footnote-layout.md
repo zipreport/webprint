@@ -149,6 +149,21 @@ together` and `... block ...`; both must fail when the new preference is removed
 **Verify**: `footnote keeps inline runs and images`; falsifiability row removes
 the inline-run capture and must fail.
 
+### P2b — Placement: author insets and RTL anchoring (M)
+
+Split out of P2 because P0 measured it as a separate failure: the note is not
+mis-painted, it leaves the reserved band entirely.
+
+1. Author `left`/`right` insets on the note shrink the note box without
+   disqualifying the reservation path.
+2. RTL call anchoring: the call marker sits on the inline-end side of the call,
+   and the note's inline direction follows the note element, not the page.
+3. Keep the fallback for shapes that still cannot be supported, and assert it is
+   safe (no word loss).
+
+**Verify**: `footnote honours author insets`, `RTL call anchors at the inline
+end`; both must fail when the placement handling is removed.
+
 ### P3 — Notes push body content (L)
 
 1. Replace "measure a band, then cut" with page packing that treats the note
