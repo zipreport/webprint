@@ -261,7 +261,7 @@ The 56-patch series is grouped by concern rather than as one blob:
   peaks well above 8 GB; set `JOBS=2` on a memory-tight host). The build context
   must include the tarball — `engine/webkit-fork/.dockerignore` deliberately
   ignores only `build/`. First full image run (2026-11-14): built the pinned
-  image and passed **18/18 modules inside it**, with the golden baselines
+  image and passed **19/19 modules inside it** (2026-11-14, gap fixtures included), with the golden baselines
   matching at zero cell delta. That run also exposed a missing `python3-gi` in
   the tooling step (every engine-backed module died at `import gi`); the script
   and `setup-runtime.sh` now install `python3-gi`, `gir1.2-gtk-4.0` and
