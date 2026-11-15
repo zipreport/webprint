@@ -118,6 +118,38 @@ go-ahead). Each phase starts by turning its P0 case into a real check.
 
 ### P1 — `footnote-policy: line | block` (M)
 
+#### Feasibility (2026-11-15): plumbing is larger than it looks
+
+Attempted the smallest version (a `CSSProperties.json` entry with
+`auto | line | block`, `computed-style-storage-kind: enum`, type
+`FootnotePolicy`) and it does **not** compile: the style system's enum storage
+expects hand-written plumbing that the generator does not derive from the JSON.
+
+Two concrete failures, in order:
+
+1. `StyleComputedStyleProperties.h: 'FootnotePolicy' does not name a type` — the
+   enum must be forward-declared in `style/computed/StyleComputedStyleBase.h`
+   and defined in `rendering/style/RenderStyleConstants.h`, exactly like
+   `BreakInside`.
+2. After adding both: `'NonInheritedRareData' has no member named
+   'footnotePolicy'` and `invalid use of incomplete type
+   'Style::ValueRepresentation<FootnotePolicy>'` — the rare-data field and the
+   value representation are hand-written too.
+
+So P1 needs, in this tree: JSON entry + forward declaration + enum definition +
+rare-data member with its initial value + `ValueRepresentation` specialization +
+CSSOM serialisation, and only then the solver cut-point preference. That is its
+own slice (and a rebase-sensitive one: these are the generated/handwritten
+boundary files the series already touches).
+
+Kept out of the tree deliberately: a parsed-but-inert `footnote-policy` would be
+worse than none, because an author could rely on it while nothing paginates
+differently. The attempt was reverted and the tree rebuilt green.
+
+Order for the slice: land the plumbing with a CSSOM-parse test (`auto` behaves
+exactly as today), then `line` (move the call's line to the next page when the
+note cannot stay), then `block`, each with its own falsifiability row.
+
 1. Parse and compute the property (it is currently not implemented; `auto` is the
    only path). `line` keeps the call's line and its note together; `block` keeps
    the note with the block that contains the call.
@@ -195,6 +227,27 @@ Still open (documented, not implemented):
 - **Vertical/RTL combinations** are untested; vertical notes are a separate
   supported path with their own tests.
 
+#### RTL body order — design (2026-11-15)
+
+The note runs carry a font and colour but no direction, and the wrapper emits
+runs in logical order, so Arabic/Hebrew note text paints left-to-right. Doing it
+properly:
+
+1. Capture the bidi level per run (`TextRun`/`InlineIterator` already computes
+   levels in the layout tree; the collector would store the level, not re-derive
+   it).
+2. At line build, order runs by level (or emit the line as a single bidi-aware
+   text run and let `TextRun`/`BidiRun` handle reordering) and set `TextRun`'s
+   direction; widths must use the same shaping as the painter or the
+   reservation drifts.
+3. Keep the call anchoring done in 0061 (it is direction-correct already).
+4. Fixtures: Arabic and Hebrew notes, mixed-direction notes (Latin word inside
+   Arabic), and a numeric marker inside RTL text. The existing gap case is the
+   acceptance target.
+
+Risk: this touches the shared line model, so it lands after P1/P3 settle the
+line representation; doing it first would force a second rewrite of the wrap.
+
 1. Author `left`/`right` insets on the note shrink the note box without
    disqualifying the reservation path.
 2. RTL call anchoring: the call marker sits on the inline-end side of the call,
@@ -206,6 +259,29 @@ Still open (documented, not implemented):
 end`; both must fail when the placement handling is removed.
 
 ### P3 — Notes push body content (L)
+
+#### Feasibility (2026-11-15)
+
+Today the solver reserves a band per page and cuts the flow at
+`pageLogicalHeight - reserved`. That cannot move body content: a too-tall note
+truncates or scales, and the call marker stays at the note's original inline box
+(so it can overlap adjacent text — see P2b).
+
+True flow needs the solver to treat the note area as part of the page's block
+size during packing: when a note grows, the cut moves up by the note's height,
+and the call's line or block moves with it (this is also where
+`footnote-policy` becomes meaningful). Concretely:
+
+1. Give `allocateFootnoteParts` a "requested cut" per page instead of only
+   `reserved[]`, so the outer loop can shrink a page by the note height.
+2. Keep one line model: the painter must still draw exactly the measured lines.
+3. Delete the scale-to-fit path only for shapes the new packing covers; keep the
+   fallback (and its tests) for the rest.
+
+Risk: the loop is a fixed-point solver with a 4-pass bound; changing the cut
+input can oscillate. The existing `non-convergent spill falls back` test is the
+guard. Do not start P3 before P1's plumbing exists, or the policy hooks will be
+rewritten twice.
 
 1. Replace "measure a band, then cut" with page packing that treats the note
    area as part of the page's block size: a note that grows must move body
@@ -221,6 +297,16 @@ the note and the body must be complete), plus the existing
 documented fallback list.
 
 ### P4 — Multi-column and tiled notes (XL, needs its own go-ahead)
+
+#### Feasibility (2026-11-15)
+
+Print forces one column (`RenderBlockFlow.cpp`) and wide content is clipped to
+one tile (`LocalFrameView.cpp`). P0 measured that a multi-column *body* does not
+break the note itself — the note still reserves a band — so the user-visible gap
+is narrower than the limitation text implies: it is tiled/multi-column *notes*,
+not documents that merely use columns. P4 should start by pinning which of the
+two actually fails, then either implement column-wise note areas or replace the
+limitation with a tested fallback contract.
 
 1. Print currently forces one column (`RenderBlockFlow.cpp`) and clips wide
    content to one tile (`LocalFrameView.cpp`). Decide per shape: column-wise note
