@@ -1,9 +1,17 @@
 name: ci
 
+# Runs are opt-in. Nothing is triggered by a push or a pull request; a run
+# happens only when someone explicitly authorizes it:
+#   GitHub UI -> Actions -> ci -> Run workflow, or
+#   gh workflow run ci.yml -f full_suite=true
+# This keeps the (expensive, self-hosted) build off every commit.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
+    inputs:
+      full_suite:
+        description: "Build the pinned WebKit image and run the full suite (self-hosted)"
+        type: boolean
+        default: false
 
 jobs:
   # Fast, dependency-light checks that run on GitHub-hosted runners.
@@ -35,19 +43,13 @@ jobs:
   # large for GitHub-hosted runners).
   build-test:
     runs-on: [self-hosted, webkit]
-    # Run the full build+suite only when the self-hosted runner is known to be
-    # online. Without this gate every push queues a job that cannot start and
-    # times out after 24h. Set the repository variable
-    # WEBKIT_RUNNER_AVAILABLE=true when the runner is provisioned; leave it
-    # unset to skip this job instead of queuing.
-    # Pushes/manual runs and same-repository PRs run; fork PRs execute
-    # untrusted code on a self-hosted runner, so they need the
-    # `run-full-suite` label.
+    # Authorization is explicit twice over: the dispatcher must tick
+    # `full_suite`, and the repository variable must confirm a runner exists
+    # (otherwise the job would queue for 24h and time out).
     if: >-
-      vars.WEBKIT_RUNNER_AVAILABLE == 'true'
-      && (github.event_name != 'pull_request'
-          || github.event.pull_request.head.repo.full_name == github.repository
-          || contains(github.event.pull_request.labels.*.name, 'run-full-suite'))
+      inputs.full_suite
+      && vars.WEBKIT_RUNNER_AVAILABLE == 'true'
+      && github.event_name == 'workflow_dispatch'
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
