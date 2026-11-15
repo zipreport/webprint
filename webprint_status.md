@@ -228,8 +228,9 @@ The 63-patch series is grouped by concern rather than as one blob:
   markers anchor at the note box's inline-start edge (0061), and
   `counter-reset: footnote` restarts numbering with `::footnote-marker` styling
   (0062), and `footnote-policy: auto|line|block` parses and reaches the note
-  (0063; the `line` cut-point is implemented but unproven until the flow rework,
-  `block` still behaves as `auto`). Still open: an RTL
+  (0063). `line`/`block` are accepted but measured equivalent to `auto` in the
+  current solver (it never splits a note that fits, and moves the call when it
+  does not); a distinct behaviour needs the flow rework. Still open: an RTL
   note still uses the bottom-margin fallback and its body is painted in logical
   (LTR) order, and the call marker is drawn at the note's original inline box,
   so it can overlap adjacent text. The 8.5 mm bottom

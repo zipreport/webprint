@@ -127,12 +127,21 @@ data bitfield + `StyleKeyword+Mappings.h` value mapping, which is what makes
 (`meta callN_policy`: 0/1/2) and `test_footnotes` asserts all three values plus
 an invalid value falling back to `auto`.
 
-The `line` cut-point hook is in the solver (a call in the last line of a page
-cuts above that line so the call travels with its note), but **no fixture I
-constructed exercised it** — paragraph-granularity documents never put the call
-in the final line. So it is opt-in, unproven and must be treated as unverified
-until the P3 flow rework gives the solver a requested-cut input. `block` is
-parsed and treated as `auto`.
+Measured (see below): `line` and `block` are **indistinguishable from `auto`**
+in this solver, so no cut-point hook is shipped — an unproven hook that never
+fires is worse than none.
+
+Why: the reservation never splits a note that fits, and when the note does not
+fit under its call the slice shrinks and the call already lands on the next
+page. Across 16 fixtures (note lengths 15/25/40/70 words × body 10/14/18/22
+paragraphs) the call's page and the page count were identical for `auto` and
+`line`. A first cut-point implementation was written and then removed on that
+evidence (it changed `reserved[]` by the same amount the split already did).
+
+`line`/`block` therefore become meaningful only when a note may be broken
+across a page boundary *while still fitting under the call* — i.e. after P3
+gives the solver an explicit requested cut. Until then the property is accepted,
+stored and reported, and behaves as `auto`.
 
 #### Feasibility (2026-11-15): plumbing is larger than it looks
 

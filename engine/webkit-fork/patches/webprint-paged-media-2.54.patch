@@ -1505,7 +1505,7 @@ index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a161
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12490e4cdbeacf06b59251549383ff2208..a19b50d76af3650079466f64be3c85851d69d46a 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..46b7d3084f42b332273a4a395eca45bfad842fb5 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -1576,7 +1576,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a19b50d76af3650079466f64be3c8585
  WTF_MAKE_TZONE_ALLOCATED_IMPL(PrintContext);
  
  Ref<PrintContext> PrintContext::create(LocalFrame* frame)
-@@ -212,11 +256,239 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
+@@ -212,11 +256,218 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          }
      }
  
@@ -1629,27 +1629,6 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a19b50d76af3650079466f64be3c8585
 +                Vector<int> reserved;
 +                auto parts = allocateFootnoteParts(passRects, pageLogicalHeight,
 +                    minimumPageHeight, separatorHeight, reserved);
-+
-+                // Plan 013 P1: footnote-policy: line. A call sitting in the
-+                // last line of a page takes its note with it: cut the page
-+                // above that line instead of reserving a band beneath it.
-+                for (auto& entry : m_footnotes) {
-+                    auto& note = entry.second;
-+                    if (note.policy != FootnotePolicy::Line)
-+                        continue;
-+                    int callTop = static_cast<int>(note.callY);
-+                    int lineHeight = std::max(1, static_cast<int>(note.lineSpacing));
-+                    for (size_t i = 0; i < passRects.size() && i < reserved.size(); ++i) {
-+                        auto rect = passRects[i];
-+                        if (callTop < rect.y() || callTop >= rect.maxY())
-+                            continue;
-+                        if (callTop >= rect.maxY() - lineHeight) {
-+                            int cutAbove = rect.maxY() - callTop;
-+                            reserved[i] = std::max(reserved[i], cutAbove);
-+                        }
-+                        break;
-+                    }
-+                }
 +
 +                Vector<Slice> nextSlices;
 +                int cursor = blockDirectionStart;
@@ -1816,7 +1795,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a19b50d76af3650079466f64be3c8585
      if (!frame())
          return;
  
-@@ -227,6 +499,99 @@ void PrintContext::begin(float width, float height)
+@@ -227,6 +478,99 @@ void PrintContext::begin(float width, float height)
      FloatSize originalPageSize = FloatSize(width, height);
      FloatSize minLayoutSize = frame->resizePageRectsKeepingRatio(originalPageSize, FloatSize(width * minimumShrinkFactor(), height * minimumShrinkFactor()));
  
@@ -1916,7 +1895,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a19b50d76af3650079466f64be3c8585
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -279,6 +644,1762 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +623,1762 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -3679,7 +3658,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a19b50d76af3650079466f64be3c8585
  void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
  {
      if (!frame())
-@@ -306,6 +2427,7 @@ void PrintContext::end()
+@@ -306,6 +2406,7 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);

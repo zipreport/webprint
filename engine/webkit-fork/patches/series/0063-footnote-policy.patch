@@ -102,35 +102,7 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -306,6 +306,27 @@
-                 auto parts = allocateFootnoteParts(passRects, pageLogicalHeight,
-                     minimumPageHeight, separatorHeight, reserved);
- 
-+                // Plan 013 P1: footnote-policy: line. A call sitting in the
-+                // last line of a page takes its note with it: cut the page
-+                // above that line instead of reserving a band beneath it.
-+                for (auto& entry : m_footnotes) {
-+                    auto& note = entry.second;
-+                    if (note.policy != FootnotePolicy::Line)
-+                        continue;
-+                    int callTop = static_cast<int>(note.callY);
-+                    int lineHeight = std::max(1, static_cast<int>(note.lineSpacing));
-+                    for (size_t i = 0; i < passRects.size() && i < reserved.size(); ++i) {
-+                        auto rect = passRects[i];
-+                        if (callTop < rect.y() || callTop >= rect.maxY())
-+                            continue;
-+                        if (callTop >= rect.maxY() - lineHeight) {
-+                            int cutAbove = rect.maxY() - callTop;
-+                            reserved[i] = std::max(reserved[i], cutAbove);
-+                        }
-+                        break;
-+                    }
-+                }
-+
-                 Vector<Slice> nextSlices;
-                 int cursor = blockDirectionStart;
-                 size_t p = 0;
-@@ -1578,6 +1599,7 @@
+@@ -1578,6 +1578,7 @@
                  // edge of the note box; in RTL that is the box's right edge.
                  footnote.callWidth = rect.width();
                  footnote.callRtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
@@ -138,7 +110,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  
                  // Plan 013 P2b: author left/right insets are supported (they
                  // shrink the wrap width and offset the painted lines), so a
-@@ -1837,6 +1859,7 @@
+@@ -1837,6 +1838,7 @@
                  fprintf(file, "meta call%u_x %.2f\n", note.number, note.callX);
                  fprintf(file, "meta call%u_w %.2f\n", note.number, note.callWidth);
                  fprintf(file, "meta call%u_rtl %d\n", note.number, note.callRtl ? 1 : 0);
