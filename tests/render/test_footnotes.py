@@ -852,6 +852,42 @@ def main():
             and inset_x - control_x >= 15.0,
             f"inset x={inset_x} control x={control_x}")
 
+    # Plan 013 P2b: the call marker is anchored at the note box's inline-start
+    # edge — the left edge for LTR and the right edge for RTL — instead of being
+    # pushed to the box's far end. The dump exposes the call box for the test.
+    def call_marker_check(direction, label):
+        css_dir = ' dir="rtl" style="direction:rtl"' if direction == "rtl" else ""
+        body = "نص عربي" if direction == "rtl" else "Latin text"
+        doc = write(os.path.join(work, f"call-{direction}.html"),
+                    '<style>@page{size:A5;margin:18mm 15mm}'
+                    'body{font-family:sans-serif;font-size:10pt}'
+                    '.fn{float:footnote;font-size:8pt}'
+                    '::footnote-call{content:"MARK"}</style>'
+                    f'<body><p{css_dir}>{body}<span class="fn">note text</span>tail</p></body>')
+        pdf = os.path.join(work, f"call-{direction}.pdf")
+        if os.path.exists(dump_path):
+            os.remove(dump_path)
+        WebKitEngine().render(doc, pdf)
+        records = read_dump()
+        ppu = float(meta.get("points_per_layout_unit", "0") or 0)
+        x = float(meta.get("call1_x", "0") or 0)
+        width = float(meta.get("call1_w", "0") or 0)
+        is_rtl = meta.get("call1_rtl") == "1"
+        marks = [w for w in first_page_words(pdf) if w["text"] == "MARK"]
+        if not marks or ppu <= 0:
+            c.check(label, False, f"marks={len(marks)} ppu={ppu}")
+            return
+        mark = marks[0]
+        # The painter offsets by contentLeft (the @page 15 mm side margin).
+        content_left_mm = 15.0
+        expected = content_left_mm + (x + width if is_rtl else x) * ppu * 25.4 / 72.0
+        observed = (mark["x1"] if is_rtl else mark["x0"]) * 25.4 / 72.0
+        c.check(label, is_rtl == (direction == "rtl") and abs(observed - expected) <= 4.0,
+                f"rtl={is_rtl} expected={expected:.1f}mm observed={observed:.1f}mm")
+
+    call_marker_check("ltr", "LTR call marker anchors at the note box left edge")
+    call_marker_check("rtl", "RTL call marker anchors at the note box right edge")
+
     # Plan 013 P2: a footnote keeps its inline styling. The note was
     # flattened to textContent() and painted in one font, so formatting was
     # silently lost while every word survived.

@@ -160,7 +160,7 @@ Falsifiability: removing the `collectRunningTextRuns` call reverts the note to
 
 ### P2b — Placement: author insets and RTL anchoring (M)
 
-Status: **insets landed 2026-11-14 (patch 0059)**; RTL anchoring still open.
+Status: **complete 2026-11-15** — insets (0059) and RTL call anchoring (0061).
 
 Split out of P2 because P0 measured it as a separate failure: the note is not
 mis-painted, it leaves the reserved band entirely.
@@ -171,10 +171,29 @@ records `insetLeft`/`insetRight`, wraps at `contentWidth - insets`, and offsets
 the painted line start; a 20 mm inset shifts the note from 19.8 mm to 41.1 mm and
 keeps it in the reserved band.
 
-RTL: `WritingMode::isInlineFlipped()` is true for `direction: rtl`, which still
-disqualifies the note. Supporting it needs direction-aware painting (bidi line
-order and the call marker on the inline-end side), not just a predicate change,
-so it stays a documented fallback until that is designed.
+RTL call anchoring: `WritingMode::isInlineFlipped()` is true for
+`direction: rtl`. The note still falls back to the bottom margin (the predicate
+is unchanged), but the **call marker** now anchors at the note box's
+inline-start edge: left edge for LTR, right edge for RTL (`callWidth` +
+`callRtl`, drawn with `Anchor::Right`). Both directions are asserted to the
+measured box within 4 mm (`LTR call marker anchors at the note box left edge`,
+`RTL call marker anchors at the note box right edge`), against call geometry
+exposed in the test-only footnote dump.
+
+Still open (documented, not implemented):
+
+- **RTL note body order.** The note's own text is painted in logical order
+  left-to-right; Arabic/Hebrew note text is therefore visually reversed. Fixing
+  it needs bidi level resolution in the note wrap/painter — an XL-sized slice,
+  not a predicate change.
+- **Call position overlap.** The marker is drawn at the note element's original
+  inline box. Because that box is taken out of flow, the marker can overlap the
+  adjacent text in both directions (pre-existing; the call marker x matches the
+  reference box, which the existing `call marker x matches CALLMARK` check
+  pins). A true call-position fix belongs with P3, where the note participates
+  in page flow.
+- **Vertical/RTL combinations** are untested; vertical notes are a separate
+  supported path with their own tests.
 
 1. Author `left`/`right` insets on the note shrink the note box without
    disqualifying the reservation path.

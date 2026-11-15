@@ -84,8 +84,8 @@ case("sub-8.5mm bottom margin",
           margin="15mm 15mm 5mm 15mm"),
      ["ClipNote", "SENTINELEND"])
 
-case("RTL call anchoring",
-     "RTL call anchoring",
+case("RTL note body",
+     "RTL note body order (the call marker is anchored; the note text is not reordered)",
      page(BODY + '<p dir="rtl" style="direction:rtl">نص عربي<span class="fn">'
           'RtlNote FIRSTWORD anchor LASTWORD</span>.</p>'),
      ["RtlNote", "FIRSTWORD", "LASTWORD"])

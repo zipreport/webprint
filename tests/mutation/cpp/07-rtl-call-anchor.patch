@@ -1,0 +1,15 @@
+# mutation: 07-rtl-call-anchor
+# disables the RTL call anchor, pushing the marker to the box's far end
+# revert with: patch -p1 -R < 07-rtl-call-anchor.patch
+diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+--- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
++++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+@@ -1320,7 +1320,7 @@
+                     // instead of being pushed to the far (left) end.
+                     float anchorX = mx;
+                     Anchor anchor = Anchor::Left;
+-                    if (fn.callRtl && fn.callWidth > 0) {
++                    if (false && fn.callRtl && fn.callWidth > 0) {
+                         anchorX = contentLeft + (fn.callX + fn.callWidth) * sx;
+                         anchor = Anchor::Right;
+                     }
