@@ -104,6 +104,14 @@
       "patch": "cpp/07-rtl-call-anchor.patch",
       "test": "tests/render/test_footnotes.py",
       "note": "disables RTL call anchoring; the marker check must fail"
+    },
+    {
+      "name": "cpp-footnote-policy-parse",
+      "kind": "cpp",
+      "file": "Source/WebCore/page/PrintContext.cpp",
+      "patch": "cpp/08-footnote-policy-parse.patch",
+      "test": "tests/render/test_footnotes.py",
+      "note": "ignores the parsed footnote-policy; the parse checks must fail"
     }
   ]
 }

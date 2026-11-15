@@ -962,6 +962,23 @@ def main():
     c.check("::footnote-marker styling reaches the note marker",
             red_in_note_band(num_pdf) > 5, f"red_px={red_in_note_band(num_pdf)}")
 
+    # Plan 013 P1: footnote-policy parses and reaches the note. `auto` is 0,
+    # `line` 1, `block` 2; an invalid value falls back to auto.
+    for value, expected in (("auto", 0), ("line", 1), ("block", 2), ("bogus", 0)):
+        policy_doc = write(os.path.join(work, "policy-%s.html" % value),
+                           '<style>@page{size:A5;margin:18mm 15mm}'
+                           'body{font-family:sans-serif;font-size:10pt}'
+                           '.fn{float:footnote;font-size:9pt;footnote-policy:%s}'
+                           '</style><body><p>Call<span class="fn">POLICYNOTE</span>.</p>'
+                           '</body>' % value)
+        policy_pdf = os.path.join(work, "policy-%s.pdf" % value)
+        os.path.exists(dump_path) and os.remove(dump_path)
+        WebKitEngine().render(policy_doc, policy_pdf)
+        read_dump()
+        c.check("footnote-policy: %s parses as %d" % (value, expected),
+                meta.get("call1_policy") == str(expected),
+                f"got {meta.get('call1_policy')}")
+
     return c.done()
 
 

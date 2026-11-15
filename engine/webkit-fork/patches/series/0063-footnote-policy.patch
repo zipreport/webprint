@@ -1,0 +1,148 @@
+diff --git a/Source/WebCore/css/CSSProperties.json b/Source/WebCore/css/CSSProperties.json
+--- a/Source/WebCore/css/CSSProperties.json
++++ b/Source/WebCore/css/CSSProperties.json
+@@ -1316,6 +1316,28 @@
+                 "url": "https://drafts.csswg.org/css-fonts-4/#font-synthesis-small-caps"
+             }
+         },
++        "footnote-policy": {
++            "animation-type": "discrete",
++            "initial": "auto",
++            "values": [
++                "auto",
++                "line",
++                "block"
++            ],
++            "codegen-properties": {
++                "computed-style-storage-path": [
++                    "m_nonInheritedData",
++                    "rareData"
++                ],
++                "computed-style-storage-kind": "enum",
++                "computed-style-type": "FootnotePolicy",
++                "parser-grammar": "<<values>>"
++            },
++            "specification": {
++                "category": "css-gcpm",
++                "url": "https://www.w3.org/TR/css-gcpm-3/#footnote-policy"
++            }
++        },
+         "font-optical-sizing": {
+             "animation-type": "discrete",
+             "inherited": true,
+diff --git a/Source/WebCore/style/computed/StyleComputedStyleBase.h b/Source/WebCore/style/computed/StyleComputedStyleBase.h
+--- a/Source/WebCore/style/computed/StyleComputedStyleBase.h
++++ b/Source/WebCore/style/computed/StyleComputedStyleBase.h
+@@ -85,6 +85,7 @@
+ enum class BoxSizing : bool;
+ enum class BreakBetween : uint8_t;
+ enum class BreakInside : uint8_t;
++enum class FootnotePolicy : uint8_t;
+ enum class BufferedRendering : uint8_t;
+ enum class CaptionSide : uint8_t;
+ enum class Clear : uint8_t;
+diff --git a/Source/WebCore/rendering/style/RenderStyleConstants.h b/Source/WebCore/rendering/style/RenderStyleConstants.h
+--- a/Source/WebCore/rendering/style/RenderStyleConstants.h
++++ b/Source/WebCore/rendering/style/RenderStyleConstants.h
+@@ -659,6 +659,13 @@
+ };
+ bool NODELETE alwaysPageBreak(BreakBetween);
+     
++// CSS GCPM \`footnote-policy\`: where a note may be broken relative to its call.
++enum class FootnotePolicy : uint8_t {
++    Auto,
++    Line,
++    Block
++};
++
+ enum class BreakInside : uint8_t {
+     Auto,
+     Avoid,
+diff --git a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
+--- a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
++++ b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
+@@ -243,6 +243,7 @@
+     PREFERRED_TYPE(BreakBetween) unsigned breakBefore : 4;
+     PREFERRED_TYPE(BreakBetween) unsigned breakAfter : 4;
+     PREFERRED_TYPE(BreakInside) unsigned breakInside : 3;
++    PREFERRED_TYPE(FootnotePolicy) unsigned footnotePolicy : 2;
+     PREFERRED_TYPE(TextBoxTrim) unsigned textBoxTrim : 2;
+     PREFERRED_TYPE(OverflowAnchor) unsigned overflowAnchor : 1;
+     PREFERRED_TYPE(PositionTryOrder) unsigned positionTryOrder : 3;
+diff --git a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
+--- a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
++++ b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
+@@ -953,6 +953,12 @@
+ #undef TYPE
+ #undef FOR_EACH
+ 
++#define TYPE FootnotePolicy
++#define FOR_EACH(CASE) CASE(Auto) CASE(Line) CASE(Block)
++DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
++#undef TYPE
++#undef FOR_EACH
++
+ constexpr CSSValueID toCSSValueID(PositionType e)
+ {
+     switch (e) {
+diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+--- a/Source/WebCore/page/PrintContext.h
++++ b/Source/WebCore/page/PrintContext.h
+@@ -200,6 +200,10 @@
+         // the box (left for LTR, right for RTL), not at its far end.
+         float callWidth { 0 };
+         bool callRtl { false };
++        // CSS GCPM footnote-policy (plan 013 P1). `Line` asks the solver to keep
++        // the call's line with the note; `Block` is parsed but treated as Auto
++        // until the flow rework lands (documented in plans/013).
++        FootnotePolicy policy { FootnotePolicy::Auto };
+         // Set when truncation leaves no line: the note is dropped from both the
+         // footnote area and its call marker.
+         bool dropped { false };
+diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+--- a/Source/WebCore/page/PrintContext.cpp
++++ b/Source/WebCore/page/PrintContext.cpp
+@@ -306,6 +306,27 @@
+                 auto parts = allocateFootnoteParts(passRects, pageLogicalHeight,
+                     minimumPageHeight, separatorHeight, reserved);
+ 
++                // Plan 013 P1: footnote-policy: line. A call sitting in the
++                // last line of a page takes its note with it: cut the page
++                // above that line instead of reserving a band beneath it.
++                for (auto& entry : m_footnotes) {
++                    auto& note = entry.second;
++                    if (note.policy != FootnotePolicy::Line)
++                        continue;
++                    int callTop = static_cast<int>(note.callY);
++                    int lineHeight = std::max(1, static_cast<int>(note.lineSpacing));
++                    for (size_t i = 0; i < passRects.size() && i < reserved.size(); ++i) {
++                        auto rect = passRects[i];
++                        if (callTop < rect.y() || callTop >= rect.maxY())
++                            continue;
++                        if (callTop >= rect.maxY() - lineHeight) {
++                            int cutAbove = rect.maxY() - callTop;
++                            reserved[i] = std::max(reserved[i], cutAbove);
++                        }
++                        break;
++                    }
++                }
++
+                 Vector<Slice> nextSlices;
+                 int cursor = blockDirectionStart;
+                 size_t p = 0;
+@@ -1578,6 +1599,7 @@
+                 // edge of the note box; in RTL that is the box's right edge.
+                 footnote.callWidth = rect.width();
+                 footnote.callRtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
++                footnote.policy = style.footnotePolicy();
+ 
+                 // Plan 013 P2b: author left/right insets are supported (they
+                 // shrink the wrap width and offset the painted lines), so a
+@@ -1837,6 +1859,7 @@
+                 fprintf(file, "meta call%u_x %.2f\n", note.number, note.callX);
+                 fprintf(file, "meta call%u_w %.2f\n", note.number, note.callWidth);
+                 fprintf(file, "meta call%u_rtl %d\n", note.number, note.callRtl ? 1 : 0);
++                fprintf(file, "meta call%u_policy %d\n", note.number, static_cast<int>(note.policy));
+             }
+             fprintf(file, "meta points_per_layout_unit %.4f\n", m_pointsPerLayoutUnit);
+             for (size_t pageIndex = 0; pageIndex < pageRects().size(); ++pageIndex) {

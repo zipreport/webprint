@@ -269,10 +269,39 @@ index ef52f117881f4777d4951a9ebf6ee0f5ce263d0e..3839389c1c51c267a8a01489ba6bcb72
      [SameObject, PutForwards=cssText] readonly attribute CSSPageDescriptors style;
  };
 diff --git a/Source/WebCore/css/CSSProperties.json b/Source/WebCore/css/CSSProperties.json
-index 2c56d867601ef3e08f3d18c8cae548376a1de277..1451a8af30fe750ef5ce951872147bc7af6a5e2b 100644
+index 2c56d867601ef3e08f3d18c8cae548376a1de277..9c03d52d4b0c762973f8159d28885fd43e1c847e 100644
 --- a/Source/WebCore/css/CSSProperties.json
 +++ b/Source/WebCore/css/CSSProperties.json
-@@ -4983,6 +4983,10 @@
+@@ -1316,6 +1316,28 @@
+                 "url": "https://drafts.csswg.org/css-fonts-4/#font-synthesis-small-caps"
+             }
+         },
++        "footnote-policy": {
++            "animation-type": "discrete",
++            "initial": "auto",
++            "values": [
++                "auto",
++                "line",
++                "block"
++            ],
++            "codegen-properties": {
++                "computed-style-storage-path": [
++                    "m_nonInheritedData",
++                    "rareData"
++                ],
++                "computed-style-storage-kind": "enum",
++                "computed-style-type": "FootnotePolicy",
++                "parser-grammar": "<<values>>"
++            },
++            "specification": {
++                "category": "css-gcpm",
++                "url": "https://www.w3.org/TR/css-gcpm-3/#footnote-policy"
++            }
++        },
+         "font-optical-sizing": {
+             "animation-type": "discrete",
+             "inherited": true,
+@@ -4983,6 +5005,10 @@
                  {
                      "value": "inline-end",
                      "url": "https://www.w3.org/TR/css-logical/#float-clear"
@@ -283,7 +312,7 @@ index 2c56d867601ef3e08f3d18c8cae548376a1de277..1451a8af30fe750ef5ce951872147bc7
                  }
              ],
              "codegen-properties": {
-@@ -7826,17 +7830,21 @@
+@@ -7826,17 +7852,21 @@
              }
          },
          "page": {
@@ -312,7 +341,7 @@ index 2c56d867601ef3e08f3d18c8cae548376a1de277..1451a8af30fe750ef5ce951872147bc7
              },
              "specification": {
                  "category": "css-page",
-@@ -7985,13 +7993,35 @@
+@@ -7985,13 +8015,35 @@
                  "parser-grammar-unused": "auto | none | [ <string> <string> ]+",
                  "parser-grammar-unused-reason": "Needs support for flattening order group into parent list."
              },
@@ -1476,7 +1505,7 @@ index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a161
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c43350d7b 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..a19b50d76af3650079466f64be3c85851d69d46a 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -1547,7 +1576,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
  WTF_MAKE_TZONE_ALLOCATED_IMPL(PrintContext);
  
  Ref<PrintContext> PrintContext::create(LocalFrame* frame)
-@@ -212,11 +256,218 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
+@@ -212,11 +256,239 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          }
      }
  
@@ -1600,6 +1629,27 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
 +                Vector<int> reserved;
 +                auto parts = allocateFootnoteParts(passRects, pageLogicalHeight,
 +                    minimumPageHeight, separatorHeight, reserved);
++
++                // Plan 013 P1: footnote-policy: line. A call sitting in the
++                // last line of a page takes its note with it: cut the page
++                // above that line instead of reserving a band beneath it.
++                for (auto& entry : m_footnotes) {
++                    auto& note = entry.second;
++                    if (note.policy != FootnotePolicy::Line)
++                        continue;
++                    int callTop = static_cast<int>(note.callY);
++                    int lineHeight = std::max(1, static_cast<int>(note.lineSpacing));
++                    for (size_t i = 0; i < passRects.size() && i < reserved.size(); ++i) {
++                        auto rect = passRects[i];
++                        if (callTop < rect.y() || callTop >= rect.maxY())
++                            continue;
++                        if (callTop >= rect.maxY() - lineHeight) {
++                            int cutAbove = rect.maxY() - callTop;
++                            reserved[i] = std::max(reserved[i], cutAbove);
++                        }
++                        break;
++                    }
++                }
 +
 +                Vector<Slice> nextSlices;
 +                int cursor = blockDirectionStart;
@@ -1766,7 +1816,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
      if (!frame())
          return;
  
-@@ -227,6 +478,99 @@ void PrintContext::begin(float width, float height)
+@@ -227,6 +499,99 @@ void PrintContext::begin(float width, float height)
      FloatSize originalPageSize = FloatSize(width, height);
      FloatSize minLayoutSize = frame->resizePageRectsKeepingRatio(originalPageSize, FloatSize(width * minimumShrinkFactor(), height * minimumShrinkFactor()));
  
@@ -1866,7 +1916,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -279,6 +623,1760 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +644,1762 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2825,6 +2875,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
 +                // edge of the note box; in RTL that is the box's right edge.
 +                footnote.callWidth = rect.width();
 +                footnote.callRtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
++                footnote.policy = style.footnotePolicy();
 +
 +                // Plan 013 P2b: author left/right insets are supported (they
 +                // shrink the wrap width and offset the painted lines), so a
@@ -3084,6 +3135,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
 +                fprintf(file, "meta call%u_x %.2f\n", note.number, note.callX);
 +                fprintf(file, "meta call%u_w %.2f\n", note.number, note.callWidth);
 +                fprintf(file, "meta call%u_rtl %d\n", note.number, note.callRtl ? 1 : 0);
++                fprintf(file, "meta call%u_policy %d\n", note.number, static_cast<int>(note.policy));
 +            }
 +            fprintf(file, "meta points_per_layout_unit %.4f\n", m_pointsPerLayoutUnit);
 +            for (size_t pageIndex = 0; pageIndex < pageRects().size(); ++pageIndex) {
@@ -3627,7 +3679,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
  void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
  {
      if (!frame())
-@@ -306,6 +2404,7 @@ void PrintContext::end()
+@@ -306,6 +2427,7 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);
@@ -3636,7 +3688,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c
  }
  
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509ece68950b0fc6b1ae152a150be5606cf0..0ca977ffaa5f0452924e477e5d4ddf26f3b47db5 100644
+index b51c509ece68950b0fc6b1ae152a150be5606cf0..192d45aca3ec8faacd854adb190245998b0bde90 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,16 @@
@@ -3666,7 +3718,7 @@ index b51c509ece68950b0fc6b1ae152a150be5606cf0..0ca977ffaa5f0452924e477e5d4ddf26
  class PrintContext : public FrameDestructionObserver, public RefCounted<PrintContext> {
      WTF_MAKE_TZONE_ALLOCATED_EXPORT(PrintContext, WEBCORE_EXPORT);
  public:
-@@ -76,6 +84,166 @@ public:
+@@ -76,6 +84,170 @@ public:
  
      WEBCORE_EXPORT void spoolRect(GraphicsContext& ctx, const IntRect&);
  
@@ -3786,6 +3838,10 @@ index b51c509ece68950b0fc6b1ae152a150be5606cf0..0ca977ffaa5f0452924e477e5d4ddf26
 +        // the box (left for LTR, right for RTL), not at its far end.
 +        float callWidth { 0 };
 +        bool callRtl { false };
++        // CSS GCPM footnote-policy (plan 013 P1). `Line` asks the solver to keep
++        // the call's line with the note; `Block` is parsed but treated as Auto
++        // until the flow rework lands (documented in plans/013).
++        FootnotePolicy policy { FootnotePolicy::Auto };
 +        // Set when truncation leaves no line: the note is dropped from both the
 +        // footnote area and its call marker.
 +        bool dropped { false };
@@ -3833,7 +3889,7 @@ index b51c509ece68950b0fc6b1ae152a150be5606cf0..0ca977ffaa5f0452924e477e5d4ddf26
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +283,70 @@ private:
+@@ -115,6 +287,70 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -3934,7 +3990,7 @@ index 07c9e7f50583d1e1fd0acff43a2b10e7b15ef3b7..6d524b5d1db29f2fe3541cad12ae7639
      return ts;
  }
 diff --git a/Source/WebCore/rendering/style/RenderStyleConstants.h b/Source/WebCore/rendering/style/RenderStyleConstants.h
-index bede3e41b6ab0aaa9b4891b9be1ce207f2b16a4b..3eda8d07fe1207007bdcd8b8947614b8944e436f 100644
+index bede3e41b6ab0aaa9b4891b9be1ce207f2b16a4b..3bbe4211df91d728014045ff577558e3fbcb443c 100644
 --- a/Source/WebCore/rendering/style/RenderStyleConstants.h
 +++ b/Source/WebCore/rendering/style/RenderStyleConstants.h
 @@ -54,6 +54,8 @@ enum class PseudoElementType : uint8_t {
@@ -3963,6 +4019,20 @@ index bede3e41b6ab0aaa9b4891b9be1ce207f2b16a4b..3eda8d07fe1207007bdcd8b8947614b8
  };
  
  enum class UsedFloat : uint8_t {
+@@ -654,6 +659,13 @@ enum class BreakBetween : uint8_t {
+ };
+ bool NODELETE alwaysPageBreak(BreakBetween);
+     
++// CSS GCPM \`footnote-policy\`: where a note may be broken relative to its call.
++enum class FootnotePolicy : uint8_t {
++    Auto,
++    Line,
++    Block
++};
++
+ enum class BreakInside : uint8_t {
+     Auto,
+     Avoid,
 diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 index 9ff489aeb2ade9fbc9599e767429897e7139ff7b..95b3107d4a7ac760e0b9dd8b6e543dbe014f7cca 100644
 --- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
@@ -4136,10 +4206,18 @@ index 4eff5bbd9934a18965c9e104fcde7abf17e3d20c..a564ed2f887bf3e410eb1334bd4c6661
  
      RELEASE_ASSERT_NOT_REACHED();
 diff --git a/Source/WebCore/style/computed/StyleComputedStyleBase.h b/Source/WebCore/style/computed/StyleComputedStyleBase.h
-index 5d6a136cf31e494d57802060ce94cbe737691272..ccea8bf055609e81484bde1028536b52768c9f2e 100644
+index 5d6a136cf31e494d57802060ce94cbe737691272..e55570bcd3f83da04cdfce5f5a526f6314b1c9b6 100644
 --- a/Source/WebCore/style/computed/StyleComputedStyleBase.h
 +++ b/Source/WebCore/style/computed/StyleComputedStyleBase.h
-@@ -302,6 +302,8 @@ struct MaximumLines;
+@@ -85,6 +85,7 @@ enum class BoxPack : uint8_t;
+ enum class BoxSizing : bool;
+ enum class BreakBetween : uint8_t;
+ enum class BreakInside : uint8_t;
++enum class FootnotePolicy : uint8_t;
+ enum class BufferedRendering : uint8_t;
+ enum class CaptionSide : uint8_t;
+ enum class Clear : uint8_t;
+@@ -302,6 +303,8 @@ struct MaximumLines;
  struct MaximumSize;
  struct MinimumSize;
  struct NameScope;
@@ -4148,7 +4226,7 @@ index 5d6a136cf31e494d57802060ce94cbe737691272..ccea8bf055609e81484bde1028536b52
  struct OffsetAnchor;
  struct OffsetDistance;
  struct OffsetPath;
-@@ -446,7 +448,7 @@ using WebkitBoxFlex = Number<CSS::All, float>;
+@@ -446,7 +449,7 @@ using WebkitBoxFlex = Number<CSS::All, float>;
  using WebkitBoxFlexGroup = Integer<CSS::Nonnegative>;
  using WebkitBoxOrdinalGroup = Integer<CSS::Positive>;
  
@@ -4199,7 +4277,7 @@ index b358a5793d7dde95270ecdff0ce7c3eae56ae3a0..80d00a4488ff8c3213ccaaddee3fcf90
  
      LOG_IF_DIFFERENT(initialLetter);
 diff --git a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
-index b8b42602ca2f5e228ba7b6e84aa0b3de84b556ff..9f556664272b9ee36f5986dbeeaa3b92a818a9bb 100644
+index b8b42602ca2f5e228ba7b6e84aa0b3de84b556ff..2ec676428b82cee800a872906c0ecaf64be94d8a 100644
 --- a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
 +++ b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
 @@ -44,6 +44,8 @@
@@ -4220,6 +4298,14 @@ index b8b42602ca2f5e228ba7b6e84aa0b3de84b556ff..9f556664272b9ee36f5986dbeeaa3b92
      PREFERRED_TYPE(BlockStepAlign) unsigned blockStepAlign : 2;
      PREFERRED_TYPE(BlockStepInsert) unsigned blockStepInsert : 2;
      PREFERRED_TYPE(BlockStepRound) unsigned blockStepRound : 2;
+@@ -239,6 +243,7 @@ public:
+     PREFERRED_TYPE(BreakBetween) unsigned breakBefore : 4;
+     PREFERRED_TYPE(BreakBetween) unsigned breakAfter : 4;
+     PREFERRED_TYPE(BreakInside) unsigned breakInside : 3;
++    PREFERRED_TYPE(FootnotePolicy) unsigned footnotePolicy : 2;
+     PREFERRED_TYPE(TextBoxTrim) unsigned textBoxTrim : 2;
+     PREFERRED_TYPE(OverflowAnchor) unsigned overflowAnchor : 1;
+     PREFERRED_TYPE(PositionTryOrder) unsigned positionTryOrder : 3;
 diff --git a/Source/WebCore/style/values/content/StyleContent.cpp b/Source/WebCore/style/values/content/StyleContent.cpp
 index 00372aba5f28e269f3d20b21e11dc0d6690e0f93..05984b94e3fca94fd1d1cda9fffa155b72c62cb0 100644
 --- a/Source/WebCore/style/values/content/StyleContent.cpp
@@ -4658,7 +4744,7 @@ index 0000000000000000000000000000000000000000..efa3d0eb6e027befa7c9814a0e59ff1f
 +
 +DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::PageName)
 diff --git a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
-index c4f56263c090f6e374404ea302f6a59b573cb64f..9ee12cb7330aa95abe06af80e42d4baff606276b 100644
+index c4f56263c090f6e374404ea302f6a59b573cb64f..9d269827f6ad5d8b5136aa089fa5cad6b1198dc9 100644
 --- a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
 +++ b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
 @@ -741,7 +741,7 @@ template<> constexpr FlexWrap fromCSSValueID(CSSValueID valueID)
@@ -4670,6 +4756,19 @@ index c4f56263c090f6e374404ea302f6a59b573cb64f..9ee12cb7330aa95abe06af80e42d4baf
  DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
  #undef TYPE
  #undef FOR_EACH
+@@ -953,6 +953,12 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
+ #undef TYPE
+ #undef FOR_EACH
+ 
++#define TYPE FootnotePolicy
++#define FOR_EACH(CASE) CASE(Auto) CASE(Line) CASE(Block)
++DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
++#undef TYPE
++#undef FOR_EACH
++
+ constexpr CSSValueID toCSSValueID(PositionType e)
+ {
+     switch (e) {
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 index 7d968b19da166740df23eee2a90ad87ef7041b79..ec015f46cb8fc71669238e5c591d61a28a4bfd10 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp

@@ -1,0 +1,15 @@
+# mutation: 08-footnote-policy-parse
+# ignores the parsed footnote-policy, so line/block report as auto
+# revert with: patch -p1 -R < 08-footnote-policy-parse.patch
+diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+--- a/Source/WebCore/page/PrintContext.cpp
++++ b/Source/WebCore/page/PrintContext.cpp
+@@ -1599,7 +1599,7 @@
+                 // edge of the note box; in RTL that is the box's right edge.
+                 footnote.callWidth = rect.width();
+                 footnote.callRtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
+-                footnote.policy = style.footnotePolicy();
++                footnote.policy = FootnotePolicy::Auto;
+ 
+                 // Plan 013 P2b: author left/right insets are supported (they
+                 // shrink the wrap width and offset the painted lines), so a

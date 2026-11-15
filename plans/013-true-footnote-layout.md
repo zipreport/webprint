@@ -118,12 +118,28 @@ go-ahead). Each phase starts by turning its P0 case into a real check.
 
 ### P1 — `footnote-policy: line | block` (M)
 
+#### Status (2026-11-15): P1a landed (patch 0063), behaviour pending
+
+The property now parses and reaches the note end to end: `footnote-policy:
+auto|line|block` is a real CSS property (JSON entry + hand-written enum + rare-
+data bitfield + `StyleKeyword+Mappings.h` value mapping, which is what makes
+`getComputedStyle` serialisation work). The dump reports it
+(`meta callN_policy`: 0/1/2) and `test_footnotes` asserts all three values plus
+an invalid value falling back to `auto`.
+
+The `line` cut-point hook is in the solver (a call in the last line of a page
+cuts above that line so the call travels with its note), but **no fixture I
+constructed exercised it** — paragraph-granularity documents never put the call
+in the final line. So it is opt-in, unproven and must be treated as unverified
+until the P3 flow rework gives the solver a requested-cut input. `block` is
+parsed and treated as `auto`.
+
 #### Feasibility (2026-11-15): plumbing is larger than it looks
 
-Attempted the smallest version (a `CSSProperties.json` entry with
-`auto | line | block`, `computed-style-storage-kind: enum`, type
-`FootnotePolicy`) and it does **not** compile: the style system's enum storage
-expects hand-written plumbing that the generator does not derive from the JSON.
+Attempted the smallest version (a `CSSProperties.json` entry alone) and it
+does **not** compile: the style system's enum storage expects hand-written
+plumbing that the generator does not derive from the JSON. All five pieces are
+now in patch 0063; the list below is what it took.
 
 Two concrete failures, in order:
 
