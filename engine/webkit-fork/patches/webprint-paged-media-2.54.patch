@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/CMakeLists.txt b/Source/WebCore/CMakeLists.txt
-index 02a0c65a..d61cd10e 100644
+index 02a0c65af34fdbfe5a9fe70b4935a783ba30948e..d61cd10e473e59052b0723c77b02e73ad73fdd6d 100644
 --- a/Source/WebCore/CMakeLists.txt
 +++ b/Source/WebCore/CMakeLists.txt
 @@ -1008,6 +1008,7 @@ set(WebCore_NON_SVG_IDL_FILES
@@ -11,7 +11,7 @@ index 02a0c65a..d61cd10e 100644
      css/CSSNamespaceRule.idl
      css/CSSNestedDeclarations.idl
 diff --git a/Source/WebCore/Headers.cmake b/Source/WebCore/Headers.cmake
-index 481eb62d..26f6bb8b 100644
+index 481eb62ddda9dc29b65a0843739017287730f6ca..26f6bb8beff042e579d1cd39b744ef6e62ed8a15 100644
 --- a/Source/WebCore/Headers.cmake
 +++ b/Source/WebCore/Headers.cmake
 @@ -3272,6 +3272,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
@@ -24,7 +24,7 @@ index 481eb62d..26f6bb8b 100644
  
      style/values/counter-styles/StyleCounterStyle.h
 diff --git a/Source/WebCore/Sources.txt b/Source/WebCore/Sources.txt
-index 8556bcbe..a5a53ceb 100644
+index 8556bcbe58ec5eb694e4b5041400a09ebeaeb439..a5a53ceb32a5fce240bb78ab0e140fbe64b9991a 100644
 --- a/Source/WebCore/Sources.txt
 +++ b/Source/WebCore/Sources.txt
 @@ -952,6 +952,7 @@ css/CSSKeyframesRule.cpp
@@ -50,7 +50,7 @@ index 8556bcbe..a5a53ceb 100644
 +style/values/content/StylePageName.cpp
 diff --git a/Source/WebCore/css/CSSMarginRule.cpp b/Source/WebCore/css/CSSMarginRule.cpp
 new file mode 100644
-index 00000000..b20402f1
+index 0000000000000000000000000000000000000000..b20402f1b7184bd83503da307b7c053497c22e2c
 --- /dev/null
 +++ b/Source/WebCore/css/CSSMarginRule.cpp
 @@ -0,0 +1,59 @@
@@ -115,7 +115,7 @@ index 00000000..b20402f1
 +} // namespace WebCore
 diff --git a/Source/WebCore/css/CSSMarginRule.h b/Source/WebCore/css/CSSMarginRule.h
 new file mode 100644
-index 00000000..4b28d729
+index 0000000000000000000000000000000000000000..4b28d7296b0ad129c9dff1adf26cf57552156d0c
 --- /dev/null
 +++ b/Source/WebCore/css/CSSMarginRule.h
 @@ -0,0 +1,46 @@
@@ -167,7 +167,7 @@ index 00000000..4b28d729
 +SPECIALIZE_TYPE_TRAITS_CSS_RULE(CSSMarginRule, StyleRuleType::Margin)
 diff --git a/Source/WebCore/css/CSSMarginRule.idl b/Source/WebCore/css/CSSMarginRule.idl
 new file mode 100644
-index 00000000..747fd412
+index 0000000000000000000000000000000000000000..747fd41268fe60c65e9d319844fc17270e0d1d11
 --- /dev/null
 +++ b/Source/WebCore/css/CSSMarginRule.idl
 @@ -0,0 +1,19 @@
@@ -191,7 +191,7 @@ index 00000000..747fd412
 +    [SameObject, PutForwards=cssText] readonly attribute CSSStyleDeclaration style;
 +};
 diff --git a/Source/WebCore/css/CSSPageRule.cpp b/Source/WebCore/css/CSSPageRule.cpp
-index d4ab6b17..6c14c9e9 100644
+index d4ab6b17190cfb09753d1f6471cd1aa32d010cda..6c14c9e921e52f152501c66507bcc5dc073c1acd 100644
 --- a/Source/WebCore/css/CSSPageRule.cpp
 +++ b/Source/WebCore/css/CSSPageRule.cpp
 @@ -38,7 +38,7 @@
@@ -229,7 +229,7 @@ index d4ab6b17..6c14c9e9 100644
      if (m_propertiesCSSOMWrapper)
          protect(m_propertiesCSSOMWrapper)->reattach(protect(m_pageRule.get().mutableProperties()));
 diff --git a/Source/WebCore/css/CSSPageRule.h b/Source/WebCore/css/CSSPageRule.h
-index b0fd5590..bc66ba19 100644
+index b0fd5590daa4cfcff4f0307b38654579b1732937..bc66ba19fde940668f210d52b5dda35c0bac44b4 100644
 --- a/Source/WebCore/css/CSSPageRule.h
 +++ b/Source/WebCore/css/CSSPageRule.h
 @@ -21,15 +21,18 @@
@@ -253,7 +253,7 @@ index b0fd5590..bc66ba19 100644
      static Ref<CSSPageRule> create(StyleRulePage& rule, CSSStyleSheet* sheet) { return adoptRef(*new CSSPageRule(rule, sheet)); }
  
 diff --git a/Source/WebCore/css/CSSPageRule.idl b/Source/WebCore/css/CSSPageRule.idl
-index ef52f117..3839389c 100644
+index ef52f117881f4777d4951a9ebf6ee0f5ce263d0e..3839389c1c51c267a8a01489ba6bcb72ead99e6d 100644
 --- a/Source/WebCore/css/CSSPageRule.idl
 +++ b/Source/WebCore/css/CSSPageRule.idl
 @@ -22,10 +22,9 @@
@@ -269,7 +269,7 @@ index ef52f117..3839389c 100644
      [SameObject, PutForwards=cssText] readonly attribute CSSPageDescriptors style;
  };
 diff --git a/Source/WebCore/css/CSSProperties.json b/Source/WebCore/css/CSSProperties.json
-index 2c56d867..1451a8af 100644
+index 2c56d867601ef3e08f3d18c8cae548376a1de277..1451a8af30fe750ef5ce951872147bc7af6a5e2b 100644
 --- a/Source/WebCore/css/CSSProperties.json
 +++ b/Source/WebCore/css/CSSProperties.json
 @@ -4983,6 +4983,10 @@
@@ -356,7 +356,7 @@ index 2c56d867..1451a8af 100644
              "animation-type": "by computed value",
              "initial": "0px",
 diff --git a/Source/WebCore/css/CSSPseudoSelectors.json b/Source/WebCore/css/CSSPseudoSelectors.json
-index 83285620..6d74afae 100644
+index 83285620710ff39ad1db40041b89bb180dd558c2..6d74afaea2d211c8ef6f0313599726b220b9e4ba 100644
 --- a/Source/WebCore/css/CSSPseudoSelectors.json
 +++ b/Source/WebCore/css/CSSPseudoSelectors.json
 @@ -565,6 +565,8 @@
@@ -369,7 +369,7 @@ index 83285620..6d74afae 100644
          "highlight": {
              "argument": "required"
 diff --git a/Source/WebCore/css/CSSSelector.cpp b/Source/WebCore/css/CSSSelector.cpp
-index 767d6ab4..d5bb1346 100644
+index 767d6ab4880110ccbdf11738fd3e85a33faaba96..d5bb1346de7fb6d968d7d8df2ce3513e94967cec 100644
 --- a/Source/WebCore/css/CSSSelector.cpp
 +++ b/Source/WebCore/css/CSSSelector.cpp
 @@ -267,6 +267,8 @@ unsigned CSSSelector::specificityForPage() const
@@ -406,7 +406,7 @@ index 767d6ab4..d5bb1346 100644
          }
  
 diff --git a/Source/WebCore/css/CSSSelector.h b/Source/WebCore/css/CSSSelector.h
-index c66cf7d7..82b0f1e0 100644
+index c66cf7d77e557fd8e33e7776f2dc700812ad0d51..82b0f1e028ac46d20c737810c407c4e9edba8741 100644
 --- a/Source/WebCore/css/CSSSelector.h
 +++ b/Source/WebCore/css/CSSSelector.h
 @@ -120,6 +120,8 @@ public:
@@ -419,7 +419,7 @@ index c66cf7d7..82b0f1e0 100644
  
      enum class AttributeMatchType : uint8_t { Default, CaseInsensitive, CaseSensitive };
 diff --git a/Source/WebCore/css/CSSValueKeywords.in b/Source/WebCore/css/CSSValueKeywords.in
-index cf2cefe2..cef39a6d 100644
+index cf2cefe2246ff5fb07032110ad8f1f87e2318abb..cef39a6dde16f290ddee2503281ad458fb78663d 100644
 --- a/Source/WebCore/css/CSSValueKeywords.in
 +++ b/Source/WebCore/css/CSSValueKeywords.in
 @@ -775,6 +775,7 @@ block-end
@@ -445,7 +445,7 @@ index cf2cefe2..cef39a6d 100644
 +// CSS Paged Media running content: string(NAME) in @page margin boxes.
 +string
 diff --git a/Source/WebCore/css/StyleRule.cpp b/Source/WebCore/css/StyleRule.cpp
-index c6844453..4ab53e38 100644
+index c6844453d8ef89f28d1017bedb43cad951b095c5..4ab53e38ab9e24081d83cb39cfb4019274810df9 100644
 --- a/Source/WebCore/css/StyleRule.cpp
 +++ b/Source/WebCore/css/StyleRule.cpp
 @@ -35,6 +35,7 @@
@@ -542,7 +542,7 @@ index c6844453..4ab53e38 100644
      : StyleRuleBase(StyleRuleType::FontFace)
      , m_properties(WTF::move(properties))
 diff --git a/Source/WebCore/css/StyleRule.h b/Source/WebCore/css/StyleRule.h
-index 236bfa7b..9d2105e0 100644
+index 236bfa7b8c8b31043bc297222551893db3c53542..9d2105e04c1c7f069623596cf2890174d0c7e56d 100644
 --- a/Source/WebCore/css/StyleRule.h
 +++ b/Source/WebCore/css/StyleRule.h
 @@ -68,6 +68,7 @@ public:
@@ -650,7 +650,7 @@ index 236bfa7b..9d2105e0 100644
      static bool isType(const WebCore::StyleRuleBase& rule) { return rule.isSupportsRule(); }
  SPECIALIZE_TYPE_TRAITS_END()
 diff --git a/Source/WebCore/css/parser/CSSAtRuleID.cpp b/Source/WebCore/css/parser/CSSAtRuleID.cpp
-index d2de6cf4..16f9a220 100644
+index d2de6cf41fe166b7c013cd953eca694941895c7a..16f9a220ff756369de5ec51f80d4ba556b08215f 100644
 --- a/Source/WebCore/css/parser/CSSAtRuleID.cpp
 +++ b/Source/WebCore/css/parser/CSSAtRuleID.cpp
 @@ -39,6 +39,11 @@ CSSAtRuleID cssAtRuleID(StringView name)
@@ -696,7 +696,7 @@ index d2de6cf4..16f9a220 100644
      }) };
      return cssAtRules.get(name, CSSAtRuleInvalid);
 diff --git a/Source/WebCore/css/parser/CSSAtRuleID.h b/Source/WebCore/css/parser/CSSAtRuleID.h
-index dba54dc1..1a686ae3 100644
+index dba54dc16918843361aa1626b277b908bc71b4b7..1a686ae359080309a1036a31f1340c5bc90a1f39 100644
 --- a/Source/WebCore/css/parser/CSSAtRuleID.h
 +++ b/Source/WebCore/css/parser/CSSAtRuleID.h
 @@ -65,8 +65,31 @@ enum CSSAtRuleID : uint8_t {
@@ -732,7 +732,7 @@ index dba54dc1..1a686ae3 100644
  
  } // namespace WebCore
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
-index 9f009df3..eb45b77d 100644
+index 9f009df3e11fec33394798a423c02c530315a3c3..eb45b77d3804e49111d2f64f41f4785d1aeacc91 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
 +++ b/Source/WebCore/css/parser/CSSParser.cpp
 @@ -29,6 +29,12 @@
@@ -1066,7 +1066,7 @@ index 9f009df3..eb45b77d 100644
          consumeDeclarationValue(range, propertyID, important, ruleType);
  
 diff --git a/Source/WebCore/css/parser/CSSParser.h b/Source/WebCore/css/parser/CSSParser.h
-index 6709a044..80814320 100644
+index 6709a044774d39d898de3256c369fd0337422342..808143207cfaff63e9aaae2f0441e7a69cdd35ed 100644
 --- a/Source/WebCore/css/parser/CSSParser.h
 +++ b/Source/WebCore/css/parser/CSSParser.h
 @@ -59,6 +59,7 @@ class StyleRuleFunction;
@@ -1098,7 +1098,7 @@ index 6709a044..80814320 100644
  
      RefPtr<StyleSheetContents> m_styleSheet;
 diff --git a/Source/WebCore/css/parser/CSSParserEnum.h b/Source/WebCore/css/parser/CSSParserEnum.h
-index 579c8573..8a163d9f 100644
+index 579c85732e6bfdebdb8eb34dc1d321ba99cc2433..8a163d9f2c45f057ae5642c0c4687293ccd62e81 100644
 --- a/Source/WebCore/css/parser/CSSParserEnum.h
 +++ b/Source/WebCore/css/parser/CSSParserEnum.h
 @@ -38,6 +38,7 @@ enum class NestedContextType : uint8_t {
@@ -1110,7 +1110,7 @@ index 579c8573..8a163d9f 100644
  
  using NestedContext = std::optional<NestedContextType>;
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
-index d890aefb..e5bf6e99 100644
+index d890aefb67488272c696f891fbb9b9a415a3d18c..e5bf6e9932a59bfcbe947f870e9d0f03cfc009e9 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 +++ b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 @@ -25,10 +25,14 @@
@@ -1266,7 +1266,7 @@ index d890aefb..e5bf6e99 100644
              break;
          }
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h
-index 8e7760bd..d06ab59e 100644
+index 8e7760bd1d16b9627202a3783c6eb5fae73c90ed..d06ab59e0ca7648ad8798288b3e594fead416651 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h
 +++ b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.h
 @@ -46,5 +46,8 @@ RefPtr<CSSValue> consumeQuotes(CSSParserTokenRange&, CSS::PropertyParserState&);
@@ -1279,7 +1279,7 @@ index 8e7760bd..d06ab59e 100644
  } // namespace CSSPropertyParserHelpers
  } // namespace WebCore
 diff --git a/Source/WebCore/css/parser/MutableCSSSelector.cpp b/Source/WebCore/css/parser/MutableCSSSelector.cpp
-index c631175d..e7bade63 100644
+index c631175d1e56e7f0298e76c329795b7b4e6f3730..e7bade638605eb229d44f23257201a2f7acb08ac 100644
 --- a/Source/WebCore/css/parser/MutableCSSSelector.cpp
 +++ b/Source/WebCore/css/parser/MutableCSSSelector.cpp
 @@ -40,6 +40,8 @@ std::unique_ptr<MutableCSSSelector> MutableCSSSelector::parsePagePseudoSelector(
@@ -1292,7 +1292,7 @@ index c631175d..e7bade63 100644
          return nullptr;
  
 diff --git a/Source/WebCore/css/parser/MutableCSSSelector.h b/Source/WebCore/css/parser/MutableCSSSelector.h
-index aa8b53a9..cc089a24 100644
+index aa8b53a95c2b74e7d4db5aeb444de602f8f5f940..cc089a245883a82629b3d4499e151ec653d55a89 100644
 --- a/Source/WebCore/css/parser/MutableCSSSelector.h
 +++ b/Source/WebCore/css/parser/MutableCSSSelector.h
 @@ -72,6 +72,7 @@ public:
@@ -1304,7 +1304,7 @@ index aa8b53a9..cc089a24 100644
      void adoptSelectorVector(MutableCSSSelectorList&&);
      void setIntegerList(FixedVector<int>);
 diff --git a/Source/WebCore/css/values/content/CSSContent.cpp b/Source/WebCore/css/values/content/CSSContent.cpp
-index cdcb842d..572d0957 100644
+index cdcb842dac4340159ac1bfb365ab2e60335e1ebb..572d0957401d159a6c33e5115198b9ed8a12748d 100644
 --- a/Source/WebCore/css/values/content/CSSContent.cpp
 +++ b/Source/WebCore/css/values/content/CSSContent.cpp
 @@ -24,6 +24,11 @@
@@ -1384,7 +1384,7 @@ index cdcb842d..572d0957 100644
  
  Ref<DeprecatedCSSOMValue> DeprecatedCSSOMValueCreation<ContentCounterFunction>::operator()(CSSValuePool&, CSSStyleDeclaration& owner, const ContentCounterFunction& value)
 diff --git a/Source/WebCore/css/values/content/CSSContent.h b/Source/WebCore/css/values/content/CSSContent.h
-index 1b328b46..70d0883e 100644
+index 1b328b46ed9170c44c13cecf44f5cd424d1d8c81..70d0883e0cccd68f61fa2b3a03cae40d1c9d8748 100644
 --- a/Source/WebCore/css/values/content/CSSContent.h
 +++ b/Source/WebCore/css/values/content/CSSContent.h
 @@ -109,6 +109,15 @@ struct ContentQuote {
@@ -1450,7 +1450,7 @@ index 1b328b46..70d0883e 100644
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentText)
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentImage)
 diff --git a/Source/WebCore/cssjit/SelectorCompiler.cpp b/Source/WebCore/cssjit/SelectorCompiler.cpp
-index 2efc0750..acc495a2 100644
+index 2efc075018394d4cce90bd456c1dc921769d6113..acc495a28f25edf0c7c7ed16b99651b038e5d314 100644
 --- a/Source/WebCore/cssjit/SelectorCompiler.cpp
 +++ b/Source/WebCore/cssjit/SelectorCompiler.cpp
 @@ -1612,6 +1612,8 @@ static FunctionType constructFragmentsInternal(const CSSSelector& rootSelector,
@@ -1463,7 +1463,7 @@ index 2efc0750..acc495a2 100644
              case CSSSelector::PseudoElement::Part:
              case CSSSelector::PseudoElement::Slotted:
 diff --git a/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h b/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
-index 5c1ccb6c..55c8f936 100644
+index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a1615c05e930 100644
 --- a/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
 +++ b/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
 @@ -149,6 +149,8 @@ public:
@@ -1476,7 +1476,7 @@ index 5c1ccb6c..55c8f936 100644
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12..e0a31c35 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..e0a31c35d2211d4978a78fb49e296fcdbd23191a 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -3627,7 +3627,7 @@ index bb751e12..e0a31c35 100644
  }
  
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509e..0ca977ff 100644
+index b51c509ece68950b0fc6b1ae152a150be5606cf0..0ca977ffaa5f0452924e477e5d4ddf26f3b47db5 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,16 @@
@@ -3896,7 +3896,7 @@ index b51c509e..0ca977ff 100644
  
  } // namespace WebCore
 diff --git a/Source/WebCore/page/Settings.yaml b/Source/WebCore/page/Settings.yaml
-index 84160bcc..c6417c32 100644
+index 84160bcc4650df32ba745525984403c105325769..c6417c324bff271a6553f500e9263b6642aca3f2 100644
 --- a/Source/WebCore/page/Settings.yaml
 +++ b/Source/WebCore/page/Settings.yaml
 @@ -496,6 +496,12 @@ WebGLErrorsToConsoleEnabled:
@@ -3913,7 +3913,7 @@ index 84160bcc..c6417c32 100644
    type: bool
    defaultValue:
 diff --git a/Source/WebCore/rendering/style/RenderStyleConstants.cpp b/Source/WebCore/rendering/style/RenderStyleConstants.cpp
-index 07c9e7f5..6d524b5d 100644
+index 07c9e7f50583d1e1fd0acff43a2b10e7b15ef3b7..6d524b5d1db29f2fe3541cad12ae7639c72a409d 100644
 --- a/Source/WebCore/rendering/style/RenderStyleConstants.cpp
 +++ b/Source/WebCore/rendering/style/RenderStyleConstants.cpp
 @@ -618,6 +618,7 @@ TextStream& operator<<(TextStream& ts, Float floating)
@@ -3925,7 +3925,7 @@ index 07c9e7f5..6d524b5d 100644
      return ts;
  }
 diff --git a/Source/WebCore/rendering/style/RenderStyleConstants.h b/Source/WebCore/rendering/style/RenderStyleConstants.h
-index bede3e41..3eda8d07 100644
+index bede3e41b6ab0aaa9b4891b9be1ce207f2b16a4b..3eda8d07fe1207007bdcd8b8947614b8944e436f 100644
 --- a/Source/WebCore/rendering/style/RenderStyleConstants.h
 +++ b/Source/WebCore/rendering/style/RenderStyleConstants.h
 @@ -54,6 +54,8 @@ enum class PseudoElementType : uint8_t {
@@ -3955,7 +3955,7 @@ index bede3e41..3eda8d07 100644
  
  enum class UsedFloat : uint8_t {
 diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-index 9ff489ae..95b3107d 100644
+index 9ff489aeb2ade9fbc9599e767429897e7139ff7b..95b3107d4a7ac760e0b9dd8b6e543dbe014f7cca 100644
 --- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 +++ b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 @@ -167,6 +167,23 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
@@ -3983,7 +3983,7 @@ index 9ff489ae..95b3107d 100644
  {
      auto contentRenderer = createRenderer<RenderQuote>(document, Style::ComputedStyle::createStyleInheritingFromPseudoStyle(pseudoStyle), value.quote);
 diff --git a/Source/WebCore/style/PageRuleCollector.cpp b/Source/WebCore/style/PageRuleCollector.cpp
-index 1aae1496..396837fc 100644
+index 1aae149649d7548b4442339a748b544ad30680c3..396837fcb018677ea1aef590714b0b71f5a46adc 100644
 --- a/Source/WebCore/style/PageRuleCollector.cpp
 +++ b/Source/WebCore/style/PageRuleCollector.cpp
 @@ -61,37 +61,39 @@ WTF::String PageRuleCollector::pageName(int /* pageIndex */) const
@@ -4069,7 +4069,7 @@ index 1aae1496..396837fc 100644
  
          // Add this rule to our list of matched rules.
 diff --git a/Source/WebCore/style/PageRuleCollector.h b/Source/WebCore/style/PageRuleCollector.h
-index ad9f2c3e..3df1f9a4 100644
+index ad9f2c3ea9166e0fc46674808465246197813ca4..3df1f9a4686c0ac6498e992105d3bff3469e78f5 100644
 --- a/Source/WebCore/style/PageRuleCollector.h
 +++ b/Source/WebCore/style/PageRuleCollector.h
 @@ -39,21 +39,25 @@ public:
@@ -4102,7 +4102,7 @@ index ad9f2c3e..3df1f9a4 100644
  };
  
 diff --git a/Source/WebCore/style/StyleBuilderCustom.h b/Source/WebCore/style/StyleBuilderCustom.h
-index fce975b6..b6af63c1 100644
+index fce975b63d07af821220679ad62609bdb500fa20..b6af63c1e7eed0f6bd27ef138ab0128a70b33748 100644
 --- a/Source/WebCore/style/StyleBuilderCustom.h
 +++ b/Source/WebCore/style/StyleBuilderCustom.h
 @@ -77,6 +77,7 @@ decltype(auto) forwardInheritedValue(T&& value)
@@ -4114,7 +4114,7 @@ index fce975b6..b6af63c1 100644
  public:
      static void applyInheritFontFamily(BuilderState&);
 diff --git a/Source/WebCore/style/computed/StyleComputedStyle.cpp b/Source/WebCore/style/computed/StyleComputedStyle.cpp
-index 4eff5bbd..a564ed2f 100644
+index 4eff5bbd9934a18965c9e104fcde7abf17e3d20c..a564ed2f887bf3e410eb1334bd4c6661349aa0d9 100644
 --- a/Source/WebCore/style/computed/StyleComputedStyle.cpp
 +++ b/Source/WebCore/style/computed/StyleComputedStyle.cpp
 @@ -518,6 +518,8 @@ UsedFloat ComputedStyle::usedFloat(const RenderElement& renderer)
@@ -4127,7 +4127,7 @@ index 4eff5bbd..a564ed2f 100644
  
      RELEASE_ASSERT_NOT_REACHED();
 diff --git a/Source/WebCore/style/computed/StyleComputedStyleBase.h b/Source/WebCore/style/computed/StyleComputedStyleBase.h
-index 5d6a136c..ccea8bf0 100644
+index 5d6a136cf31e494d57802060ce94cbe737691272..ccea8bf055609e81484bde1028536b52768c9f2e 100644
 --- a/Source/WebCore/style/computed/StyleComputedStyleBase.h
 +++ b/Source/WebCore/style/computed/StyleComputedStyleBase.h
 @@ -302,6 +302,8 @@ struct MaximumLines;
@@ -4149,7 +4149,7 @@ index 5d6a136c..ccea8bf0 100644
  constexpr auto TextTransformBits = 6;
  constexpr auto PseudoElementTypeBits = 5;
 diff --git a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
-index b358a579..80d00a44 100644
+index b358a5793d7dde95270ecdff0ce7c3eae56ae3a0..80d00a4488ff8c3213ccaaddee3fcf90f22ef18f 100644
 --- a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
 +++ b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.cpp
 @@ -99,6 +99,8 @@ NonInheritedRareData::NonInheritedRareData()
@@ -4190,7 +4190,7 @@ index b358a579..80d00a44 100644
  
      LOG_IF_DIFFERENT(initialLetter);
 diff --git a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
-index b8b42602..9f556664 100644
+index b8b42602ca2f5e228ba7b6e84aa0b3de84b556ff..9f556664272b9ee36f5986dbeeaa3b92a818a9bb 100644
 --- a/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
 +++ b/Source/WebCore/style/computed/data/StyleNonInheritedRareData.h
 @@ -44,6 +44,8 @@
@@ -4212,7 +4212,7 @@ index b8b42602..9f556664 100644
      PREFERRED_TYPE(BlockStepInsert) unsigned blockStepInsert : 2;
      PREFERRED_TYPE(BlockStepRound) unsigned blockStepRound : 2;
 diff --git a/Source/WebCore/style/values/content/StyleContent.cpp b/Source/WebCore/style/values/content/StyleContent.cpp
-index 00372aba..05984b94 100644
+index 00372aba5f28e269f3d20b21e11dc0d6690e0f93..05984b94e3fca94fd1d1cda9fffa155b72c62cb0 100644
 --- a/Source/WebCore/style/values/content/StyleContent.cpp
 +++ b/Source/WebCore/style/values/content/StyleContent.cpp
 @@ -37,6 +37,28 @@
@@ -4288,7 +4288,7 @@ index 00372aba..05984b94 100644
              );
          });
 diff --git a/Source/WebCore/style/values/content/StyleContent.h b/Source/WebCore/style/values/content/StyleContent.h
-index 072c7edc..4e9adc4c 100644
+index 072c7edc17880201c2a59247a5d11f9be82c3af6..4e9adc4c59b1461ce4f485f0561f5b7eac90d26f 100644
 --- a/Source/WebCore/style/values/content/StyleContent.h
 +++ b/Source/WebCore/style/values/content/StyleContent.h
 @@ -92,12 +92,32 @@ struct ContentQuote {
@@ -4327,7 +4327,7 @@ index 072c7edc..4e9adc4c 100644
      // FIXME: This struct could be optimized down to a pointer when unused by using TrailingArray.
 diff --git a/Source/WebCore/style/values/content/StyleNamedStrings.cpp b/Source/WebCore/style/values/content/StyleNamedStrings.cpp
 new file mode 100644
-index 00000000..0e3c9290
+index 0000000000000000000000000000000000000000..0e3c92908d4db6455f5bf70c550e19be3201bcbc
 --- /dev/null
 +++ b/Source/WebCore/style/values/content/StyleNamedStrings.cpp
 @@ -0,0 +1,111 @@
@@ -4444,7 +4444,7 @@ index 00000000..0e3c9290
 +} // namespace WebCore
 diff --git a/Source/WebCore/style/values/content/StyleNamedStrings.h b/Source/WebCore/style/values/content/StyleNamedStrings.h
 new file mode 100644
-index 00000000..7a33f2f1
+index 0000000000000000000000000000000000000000..7a33f2f1eae77a14edbb48e083477462017577d0
 --- /dev/null
 +++ b/Source/WebCore/style/values/content/StyleNamedStrings.h
 @@ -0,0 +1,72 @@
@@ -4522,7 +4522,7 @@ index 00000000..7a33f2f1
 +DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::NamedStrings)
 diff --git a/Source/WebCore/style/values/content/StylePageName.cpp b/Source/WebCore/style/values/content/StylePageName.cpp
 new file mode 100644
-index 00000000..48a9818a
+index 0000000000000000000000000000000000000000..48a9818a78c906aec8c2b7aded90bd2877dd07fe
 --- /dev/null
 +++ b/Source/WebCore/style/values/content/StylePageName.cpp
 @@ -0,0 +1,57 @@
@@ -4585,7 +4585,7 @@ index 00000000..48a9818a
 +} // namespace WebCore
 diff --git a/Source/WebCore/style/values/content/StylePageName.h b/Source/WebCore/style/values/content/StylePageName.h
 new file mode 100644
-index 00000000..efa3d0eb
+index 0000000000000000000000000000000000000000..efa3d0eb6e027befa7c9814a0e59ff1fa437e5aa
 --- /dev/null
 +++ b/Source/WebCore/style/values/content/StylePageName.h
 @@ -0,0 +1,59 @@
@@ -4649,7 +4649,7 @@ index 00000000..efa3d0eb
 +
 +DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::PageName)
 diff --git a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
-index c4f56263..9ee12cb7 100644
+index c4f56263c090f6e374404ea302f6a59b573cb64f..9ee12cb7330aa95abe06af80e42d4baff606276b 100644
 --- a/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
 +++ b/Source/WebCore/style/values/primitives/StyleKeyword+Mappings.h
 @@ -741,7 +741,7 @@ template<> constexpr FlexWrap fromCSSValueID(CSSValueID valueID)
@@ -4662,7 +4662,7 @@ index c4f56263..9ee12cb7 100644
  #undef TYPE
  #undef FOR_EACH
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-index 7d968b19..ec015f46 100644
+index 7d968b19da166740df23eee2a90ad87ef7041b79..ec015f46cb8fc71669238e5c591d61a28a4bfd10 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 @@ -6986,6 +6986,34 @@ void WebPage::beginPrinting(FrameIdentifier frameID, const PrintInfo& printInfo)
@@ -4701,7 +4701,7 @@ index 7d968b19..ec015f46 100644
  
      // PrintContext::begin() performed a synchronous layout which might have executed a
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf8..3e71dae2 100644
+index abf5caf89c43ec3ad9d69a5896cc67223456281a..3e71dae2702aedf1175adaaeb7aa980aa7252c79 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -30,12 +30,24 @@
