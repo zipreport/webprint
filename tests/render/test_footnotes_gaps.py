@@ -5,12 +5,23 @@ Each case renders a document that exercises one limitation listed in
 `webprint_status.md` §5 and records what actually happens: whether the note used
 the reservation path, fell back to the bottom margin, lost words, or was scaled.
 Every case is a SKIP with a `known limitation:` reason so strict mode stays
-green, and the reason carries the measurement — the acceptance target for
-phases P1–P5.
+green, and the reason carries the measurement — the acceptance target for the
+remaining phases.
 
-A case that stops reproducing its limitation (no fallback, no missing words)
-should be converted into a real check in `test_footnotes.py`; that flips the
-P0 gate.
+Remaining cases (2026-11-15, after 0058–0061):
+
+  multi-column body          print forces one column; the note is unaffected
+  tiled wide content         needs a tile-crossing fixture
+  block-level note body      reserves and keeps every word
+  RTL note body              call marker is anchored (0061); body order is not
+  note > four parts          fixture fits one page; needs a longer note
+  sub-8.5mm bottom margin    fixture never needs the clip path
+  footnote-policy: line      property is not implemented at all (P1)
+  numbering reset            fixture does not assert the numbers (P5)
+
+Cases that stopped reproducing their limitation were promoted into real checks
+in `test_footnotes.py` (styled runs 0058, insets 0059, inline images 0060,
+RTL call anchoring 0061) and removed from this module.
 
 Set WEBPRINT_FOOTNOTE_GAPS_JSON=<path> to dump the observations as JSON.
 """
