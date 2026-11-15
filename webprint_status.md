@@ -230,7 +230,8 @@ The 63-patch series is grouped by concern rather than as one blob:
   (0062), and `footnote-policy: auto|line|block` parses and reaches the note
   (0063). `line`/`block` are accepted but measured equivalent to `auto` in the
   current solver (it never splits a note that fits, and moves the call when it
-  does not); a distinct behaviour needs the flow rework. Still open: an RTL
+  does not); a distinct behaviour needs the flow rework. Supported-shape notes
+  do push body content (pinned by a page-spill test). Still open: an RTL
   note still uses the bottom-margin fallback and its body is painted in logical
   (LTR) order, and the call marker is drawn at the note's original inline box,
   so it can overlap adjacent text. The 8.5 mm bottom

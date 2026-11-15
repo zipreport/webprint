@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from _common import Checker, gtk_init, pdf_text, write  # noqa: E402
+from _common import Checker, gtk_init, pdf_page_texts, pdf_text, write  # noqa: E402
 from pypdf import PdfReader  # noqa: E402
 
 
@@ -978,6 +978,37 @@ def main():
         c.check("footnote-policy: %s parses as %d" % (value, expected),
                 meta.get("call1_policy") == str(expected),
                 f"got {meta.get('call1_policy')}")
+
+    # Plan 013 P3: a note pushes body content. The same document ends on page 1
+    # without a note and spills to page 2 when a 30-word note reserves space at
+    # the top. This is the behaviour P3 must preserve (or extend to unsupported
+    # shapes, where the fallback still scales/truncates).
+    push_tpl = ('<style>@page{size:A5;margin:18mm 15mm}'
+                'body{font-family:sans-serif;font-size:10pt}'
+                '.fn{float:footnote;font-size:9pt}</style><body>%s</body>')
+    push_body = "".join(
+        "<p>Body %d: the quick brown fox jumps over the lazy dog repeatedly.</p>" % i
+        for i in range(12)) + "<p>BOTTOMWORD</p>"
+    push_note = " ".join("note%d" % i for i in range(30))
+    without_pdf = os.path.join(work, "push-without.pdf")
+    with_pdf = os.path.join(work, "push-with.pdf")
+    WebKitEngine().render(write(os.path.join(work, "push-without.html"),
+                                push_tpl % push_body), without_pdf)
+    WebKitEngine().render(write(os.path.join(work, "push-with.html"),
+                                push_tpl % ('<p>Call<span class="fn">%s</span>.</p>' % push_note
+                                            + push_body)), with_pdf)
+
+    def page_of_word(pdf, word):
+        for i, page in enumerate(pdf_page_texts(pdf), 1):
+            if word in page:
+                return i
+        return None
+
+    c.check("a note pushes body content to the next page",
+            page_of_word(without_pdf, "BOTTOMWORD") == 1
+            and page_of_word(with_pdf, "BOTTOMWORD") == 2,
+            f"without={page_of_word(without_pdf, 'BOTTOMWORD')} "
+            f"with={page_of_word(with_pdf, 'BOTTOMWORD')}")
 
     return c.done()
 

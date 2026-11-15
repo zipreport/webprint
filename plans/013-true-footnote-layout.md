@@ -285,12 +285,26 @@ end`; both must fail when the placement handling is removed.
 
 ### P3 — Notes push body content (L)
 
+#### Status (2026-11-15): verified for supported shapes
+
+Measured: a note **does** push body content on the supported path — the same
+twelve-paragraph document ends on page 1 without a note and spills to page 2
+when a 30-word note reserves space at the top. That is now pinned by
+`a note pushes body content to the next page` in `test_footnotes.py`.
+
+What remains is the *unsupported* side: shapes that take the fallback
+(vertical/flipped, tiled, multi-column, insets beyond the supported set) still
+scale or truncate instead of moving content, and the call marker stays at the
+note's original inline box (so it can overlap adjacent text — see P2b).
+
 #### Feasibility (2026-11-15)
 
-Today the solver reserves a band per page and cuts the flow at
-`pageLogicalHeight - reserved`. That cannot move body content: a too-tall note
-truncates or scales, and the call marker stays at the note's original inline box
-(so it can overlap adjacent text — see P2b).
+The solver reserves a band per page and cuts the flow at
+`pageLogicalHeight - reserved`. For supported shapes that is enough to move
+body content (measured above). It is not enough to honour
+`footnote-policy: line|block` distinctly (measured under P1a: both are
+equivalent to `auto` because a fitting note is never split), nor to place the
+call at its true position.
 
 True flow needs the solver to treat the note area as part of the page's block
 size during packing: when a note grows, the cut moves up by the note's height,
