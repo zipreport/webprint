@@ -233,6 +233,13 @@ documented limitation plus a fixture that proves the fallback is safe.
 
 ### P5 — Numbering and markers (L)
 
+Status: **landed 2026-11-15 (patch 0062)** — `counter-reset: footnote [N]` is
+honoured in document order (default reset 0, so the next note is 1; `5` makes it
+6), and `::footnote-marker` colour reaches the painted marker. `counter-increment`
+needs no author rule (the note is the increment). Marker *content* still comes
+from `::footnote-marker`/default `N. `; RTL marker order is part of the open bidi
+slice.
+
 1. `counter-reset: footnote` on an element, `::footnote-marker` styling, and
    per-document (not per-page) numbering by default.
 2. RTL call anchoring is out of scope unless P4 lands first.

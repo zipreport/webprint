@@ -108,15 +108,6 @@ case("footnote-policy: line",
           'line policy LASTWORD</span>.</p>'),
      ["PolicyNote", "FIRSTWORD", "LASTWORD"])
 
-case("numbering reset",
-     "counter-reset: footnote and marker styling",
-     page('<p>First call<span class="fn">FirstNote FIRSTWORD alpha LASTWORD</span>.</p>'
-          '<div style="counter-reset:footnote">'
-          '<p>Second call<span class="fn">SecondNote FIRSTWORD beta LASTWORD</span>.</p>'
-          '</div>' + BODY),
-     ["FirstNote", "SecondNote", "LASTWORD"])
-
-
 def norm_words(text):
     return set(re.findall(r"[A-Za-z][A-Za-z0-9_-]{2,}", text))
 

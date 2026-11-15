@@ -941,6 +941,27 @@ def main():
     red_img = red_in_note_band(img_pdf)
     c.check("note paints an inline image", red_img > 20, f"red_px={red_img}")
 
+    # Plan 013 P5: numbering. `counter-reset: footnote [N]` restarts the note
+    # counter for following notes; the marker keeps ::footnote-marker styling.
+    num_doc = write(os.path.join(work, "numbering.html"),
+                    '<style>@page{size:A5;margin:18mm 15mm}'
+                    'body{font-family:sans-serif;font-size:10pt}'
+                    '.fn{float:footnote;font-size:9pt}'
+                    '::footnote-marker{color:#c00}</style><body>'
+                    '<p>Alpha<span class="fn">FIRSTNOTE</span>.</p>'
+                    '<div style="counter-reset:footnote">'
+                    '<p>Beta<span class="fn">SECONDNOTE</span>.</p></div>'
+                    '<div style="counter-reset:footnote 5">'
+                    '<p>Gamma<span class="fn">THIRDNOTE</span>.</p></div></body>')
+    num_pdf = os.path.join(work, "numbering.pdf")
+    WebKitEngine().render(num_doc, num_pdf)
+    ntext = pdf_text(num_pdf)
+    c.check("counter-reset: footnote restarts the numbering",
+            "1. SECONDNOTE" in ntext and "6. THIRDNOTE" in ntext,
+            f"text={ntext.strip()[-80:]!r}")
+    c.check("::footnote-marker styling reaches the note marker",
+            red_in_note_band(num_pdf) > 5, f"red_px={red_in_note_band(num_pdf)}")
+
     return c.done()
 
 

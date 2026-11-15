@@ -1476,7 +1476,7 @@ index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a161
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12490e4cdbeacf06b59251549383ff2208..e0a31c35d2211d4978a78fb49e296fcdbd23191a 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..f7ec4a57ebda971d8d33cd44b5e5352c43350d7b 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -1866,7 +1866,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..e0a31c35d2211d4978a78fb49e296fcd
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -279,6 +623,1751 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +623,1760 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2770,6 +2770,15 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..e0a31c35d2211d4978a78fb49e296fcd
 +    unsigned number = 0;
 +    std::function<void(RenderObject&)> walk = [&](RenderObject& object) {
 +        if (auto* renderElement = dynamicDowncast<RenderElement>(object)) {
++            // Plan 013 P5: `counter-reset: footnote [N]` restarts note numbering
++            // for the following notes in document order (default reset = 0, so
++            // the next note is 1). `counter-increment` is implied by the note
++            // itself and needs no author rule.
++            const auto& counters = renderElement->style().usedCounterDirectives().map;
++            if (auto it = counters.find(AtomString { "footnote"_s }); it != counters.end()) {
++                if (it->value.resetValue)
++                    number = static_cast<unsigned>(std::max(0, *it->value.resetValue));
++            }
 +            if (isFootnoteStyle(renderElement->style())) {
 +                ++number;
 +                auto rect = renderElement->absoluteBoundingBoxRect();
@@ -3618,7 +3627,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..e0a31c35d2211d4978a78fb49e296fcd
  void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
  {
      if (!frame())
-@@ -306,6 +2395,7 @@ void PrintContext::end()
+@@ -306,6 +2404,7 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);
