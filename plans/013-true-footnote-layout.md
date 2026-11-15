@@ -250,14 +250,30 @@ Still open (documented, not implemented):
   with a `MARK` call vs `AAAABBBB` alone), so the painted marker necessarily
   sits on top of the text that follows the call. Recorded as a gap fixture.
 
-  Design for the fix (its own slice): keep the note element **in flow** with
-  `font-size: 0` so its body contributes no advance or ink, and give
-  `::footnote-call` the real marker font size so the call reserves its advance;
-  then stop painting the call (the real one is in layout) and keep painting the
-  note body in the reserved band as today. This shifts pagination by the call
-  width, so it needs its own plan gate and exact-count test updates. It is the
-  same mechanism P3 needs for true call placement, so land it with P3, not
-  before.
+  **Prerequisite (measured, 2026-11-15): real call generation.** The obvious
+  patch — keep the element in flow at `font-size: 0` — does **not** reserve
+  anything: with no author `::footnote-call` rule the pseudo inherits the zero
+  size, so its advance is still 0. Reserving the call requires the fork to
+  *generate* the call as inline content at a real size, which is a feature, not
+  a transform tweak.
+
+  Two viable designs, both feature-sized:
+
+  1. **Synthesised rule (preferred).** When `float: footnote` is parsed, emit a
+     default `::footnote-call { content: counter(footnote); font-size: .6em;
+     vertical-align: super }` rule, then keep the note element in flow with
+     `font-size: 0` for the body. The call becomes real layout content, so its
+     advance is reserved and the painter stops drawing it. Needs a counter for
+     `footnote` and rule synthesis from the declaration parser.
+  2. **DOM replacement before layout.** Capture the note text, replace the
+     element's children with the call marker and a real size, then re-layout.
+     Simpler in CSS terms but invasive: it mutates the document tree before
+     print layout and must be undone afterwards.
+
+  Either way pagination shifts by the call width, so exact-count footnote tests
+  change and the slice needs its own plan gate. It is also what a true
+  `footnote-policy` and true call placement need, so it belongs with P3 rather
+  than being a drive-by patch.
 - **Vertical/RTL combinations** are untested; vertical notes are a separate
   supported path with their own tests.
 
