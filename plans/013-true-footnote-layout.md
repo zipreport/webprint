@@ -243,12 +243,21 @@ Still open (documented, not implemented):
   left-to-right; Arabic/Hebrew note text is therefore visually reversed. Fixing
   it needs bidi level resolution in the note wrap/painter — an XL-sized slice,
   not a predicate change.
-- **Call position overlap.** The marker is drawn at the note element's original
-  inline box. Because that box is taken out of flow, the marker can overlap the
-  adjacent text in both directions (pre-existing; the call marker x matches the
-  reference box, which the existing `call marker x matches CALLMARK` check
-  pins). A true call-position fix belongs with P3, where the note participates
-  in page flow.
+- **Call advance is not reserved (measured 2026-11-15).** The note element is
+  taken out of flow by the parser (`position:absolute; visibility:hidden`), so
+  the `::footnote-call` advance never enters layout. Proof: the body text extent
+  is byte-identical with and without a note (17.3–38.2 mm for `AAAAnoteBBBB`
+  with a `MARK` call vs `AAAABBBB` alone), so the painted marker necessarily
+  sits on top of the text that follows the call. Recorded as a gap fixture.
+
+  Design for the fix (its own slice): keep the note element **in flow** with
+  `font-size: 0` so its body contributes no advance or ink, and give
+  `::footnote-call` the real marker font size so the call reserves its advance;
+  then stop painting the call (the real one is in layout) and keep painting the
+  note body in the reserved band as today. This shifts pagination by the call
+  width, so it needs its own plan gate and exact-count test updates. It is the
+  same mechanism P3 needs for true call placement, so land it with P3, not
+  before.
 - **Vertical/RTL combinations** are untested; vertical notes are a separate
   supported path with their own tests.
 
