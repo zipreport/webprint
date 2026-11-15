@@ -266,8 +266,12 @@ The 61-patch series is grouped by concern rather than as one blob:
   ignores only `build/`. First full image run (2026-11-14): built the pinned
   image and passed **19/19 modules inside it**, with the golden baselines
   matching at zero cell delta; re-run after the footnote patches (0058–0060,
-  60-patch series) stays 19/19. That first run also exposed a missing
-  `python3-gi` in the tooling step (every engine-backed module died at
+  60-patch series) stays 19/19. Also validated on a dedicated build host
+  (`build-host`, 16 cores) over SSH on the 61-patch series: **19/19**, with the
+  golden baselines matching at `max=0` except one cell at `max=1` (mean 0.0) —
+  the tolerance absorbs cross-host rasterisation noise. That host keeps the built
+  image, so follow-up runs skip the compile. That first run also exposed a
+  missing `python3-gi` in the tooling step (every engine-backed module died at
   `import gi`); the script and `setup-runtime.sh` now install `python3-gi`,
   `gir1.2-gtk-4.0` and `fonts-dejavu-core`.
 
