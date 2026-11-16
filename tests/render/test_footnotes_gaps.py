@@ -95,11 +95,11 @@ case("sub-8.5mm bottom margin",
           margin="15mm 15mm 5mm 15mm"),
      ["ClipNote", "SENTINELEND"])
 
-case("RTL note body",
-     "RTL note body order (the call marker is anchored; the note text is not reordered)",
+case("mixed-direction note",
+     "mixed-direction note text (pure-RTL notes are laid out right-to-left)",
      page(BODY + '<p dir="rtl" style="direction:rtl">نص عربي<span class="fn">'
-          'RtlNote FIRSTWORD anchor LASTWORD</span>.</p>'),
-     ["RtlNote", "FIRSTWORD", "LASTWORD"])
+          'ملاحظة MixedWord نهاية</span>.</p>'),
+     ["MixedWord"])
 
 case("footnote-policy: line",
      "footnote-policy: line|block",
@@ -204,10 +204,18 @@ def main():
             "red_pixels_in_note_band": red,
         }
         observed.append(note)
-        c.skip(f"{label}: {limitation}",
-               "known limitation: path=%s reserved=%.1fpt pages=%d missing=%s%s"
-               % (path, reserved, len(records), missing or "none",
-                  "" if red is None else " red_px=%d" % red))
+        # Plan 013 P0/P4: these bodies were documented as unsupported, but the
+        # measurement shows the note keeps every word in the reserved band. Pin
+        # that contract instead of skipping it.
+        if label in ("multi-column body", "tiled wide content"):
+            c.check(f"{label}: note keeps its words in the reserved band",
+                    not missing and reserved > 0,
+                    f"path={path} reserved={reserved:.1f}pt missing={missing or 'none'}")
+        else:
+            c.skip(f"{label}: {limitation}",
+                   "known limitation: path=%s reserved=%.1fpt pages=%d missing=%s%s"
+                   % (path, reserved, len(records), missing or "none",
+                      "" if red is None else " red_px=%d" % red))
 
     # Plan 014: the call is real inline content, so a word after the call is
     # pushed right by the marker width. (Before 014 it was painted on top of

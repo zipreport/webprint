@@ -1505,7 +1505,7 @@ index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a161
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12490e4cdbeacf06b59251549383ff2208..185e92c7fd238b6fda97fed0a654af9e8af6d6f6 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..a91f688f5ec3d5b404b7ff8ac7f1585ae543794d 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -1899,7 +1899,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..185e92c7fd238b6fda97fed0a654af9e
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -279,6 +627,1930 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +627,1933 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2470,6 +2470,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..185e92c7fd238b6fda97fed0a654af9e
 +            return;
 +        PrintContext::RunningTextRun run;
 +        run.text = value;
++        run.rtl = style.writingMode().isInlineFlipped();
 +        run.fontSize = style.fontCascade().size();
 +        run.fontWeight = static_cast<float>(style.fontDescription().weight());
 +        run.family = style.fontDescription().firstFamily().name;
@@ -2489,6 +2490,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..185e92c7fd238b6fda97fed0a654af9e
 +            if (element->hasTagName(HTMLNames::brTag)) {
 +                PrintContext::RunningTextRun lineBreak;
 +                lineBreak.lineBreak = true;
++                lineBreak.rtl = childStyle->writingMode().isInlineFlipped();
 +                lineBreak.fontSize = childStyle->fontCascade().size();
 +                lineBreak.fontWeight = static_cast<float>(childStyle->fontDescription().weight());
 +                lineBreak.family = childStyle->fontDescription().firstFamily().name;
@@ -2997,6 +2999,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..185e92c7fd238b6fda97fed0a654af9e
 +                // edge of the note box; in RTL that is the box's right edge.
 +                footnote.callWidth = rect.width();
 +                footnote.callRtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
++                footnote.rtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
 +                footnote.policy = style.footnotePolicy();
 +
 +                // Plan 013 P2b: author left/right insets are supported (they
@@ -3830,7 +3833,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..185e92c7fd238b6fda97fed0a654af9e
  void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
  {
      if (!frame())
-@@ -306,6 +2578,8 @@ void PrintContext::end()
+@@ -306,6 +2581,8 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);
@@ -3840,7 +3843,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..185e92c7fd238b6fda97fed0a654af9e
  }
  
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index b51c509ece68950b0fc6b1ae152a150be5606cf0..742a15f28b2e3b1df5dddf75690a36b41356c8b8 100644
+index b51c509ece68950b0fc6b1ae152a150be5606cf0..466a9d437ebceabe61e81ccb2d3c9d98c741809e 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,11 +21,16 @@
@@ -3870,7 +3873,7 @@ index b51c509ece68950b0fc6b1ae152a150be5606cf0..742a15f28b2e3b1df5dddf75690a36b4
  class PrintContext : public FrameDestructionObserver, public RefCounted<PrintContext> {
      WTF_MAKE_TZONE_ALLOCATED_EXPORT(PrintContext, WEBCORE_EXPORT);
  public:
-@@ -76,6 +84,172 @@ public:
+@@ -76,6 +84,176 @@ public:
  
      WEBCORE_EXPORT void spoolRect(GraphicsContext& ctx, const IntRect&);
  
@@ -3882,6 +3885,7 @@ index b51c509ece68950b0fc6b1ae152a150be5606cf0..742a15f28b2e3b1df5dddf75690a36b4
 +        float imageHeight { 0 };
 +        bool positioned { false }; // x/y are relative to the element's border box
 +        bool lineBreak { false };
++        bool rtl { false }; // this run's text is right-to-left
 +        float x { 0 };
 +        float y { 0 };
 +        float width { 0 };
@@ -3994,6 +3998,9 @@ index b51c509ece68950b0fc6b1ae152a150be5606cf0..742a15f28b2e3b1df5dddf75690a36b4
 +        // the call's line with the note; `Block` is parsed but treated as Auto
 +        // until the flow rework lands (documented in plans/013).
 +        FootnotePolicy policy { FootnotePolicy::Auto };
++        // Plan 013: the note body's inline direction (pure-RTL notes are laid
++        // out right-to-left; mixed direction needs bidi levels).
++        bool rtl { false };
 +        // The note element, so a dropped note can hide its generated call.
 +        RefPtr<Element> element;
 +        // Set when truncation leaves no line: the note is dropped from both the
@@ -4043,7 +4050,7 @@ index b51c509ece68950b0fc6b1ae152a150be5606cf0..742a15f28b2e3b1df5dddf75690a36b4
      // Return to screen mode.
      WEBCORE_EXPORT void end();
  
-@@ -115,6 +289,89 @@ private:
+@@ -115,6 +293,89 @@ private:
      std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
      // Used to prevent misuses of begin() and end() (e.g., call end without begin).
      bool m_isPrinting { false };
@@ -4982,7 +4989,7 @@ index 7d968b19da166740df23eee2a90ad87ef7041b79..ec015f46cb8fc71669238e5c591d61a2
  
      // PrintContext::begin() performed a synchronous layout which might have executed a
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index abf5caf89c43ec3ad9d69a5896cc67223456281a..34b7bf5afeaa6807880f3265662a693064500134 100644
+index abf5caf89c43ec3ad9d69a5896cc67223456281a..305669d2c3a1df1a6a2bd8a27c8ec04cea5ad551 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -30,12 +30,24 @@
@@ -5010,7 +5017,7 @@ index abf5caf89c43ec3ad9d69a5896cc67223456281a..34b7bf5afeaa6807880f3265662a6930
  #include <WebCore/LocalFrameInlines.h>
  #include <WebCore/NotImplemented.h>
  #include <WebCore/PrintContext.h>
-@@ -538,9 +550,764 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
+@@ -538,9 +550,779 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
  
      prepareContextToDraw();
  
@@ -5712,8 +5719,18 @@ index abf5caf89c43ec3ad9d69a5896cc67223456281a..34b7bf5afeaa6807880f3265662a6930
 +                            // note keeps inline bold/italic/colour. Widths come
 +                            // from the same wrap, never re-measured here.
 +                            // P2b: author left inset offsets the line start.
-+                            float x = contentLeft + fn.insetLeft * layoutToDevice;
++                            // Plan 013 RTL: a right-to-left note starts at the
++                            // note area's inline-end edge and places each run
++                            // leftwards, so the first logical word is rightmost.
++                            // Mixed-direction notes keep logical order (gap).
++                            bool noteRtl = fn.rtl;
++                            float x = noteRtl
++                                ? contentRight - fn.insetRight * layoutToDevice
++                                : contentLeft + fn.insetLeft * layoutToDevice;
 +                            for (auto& run : line) {
++                                float advance = run.width * layoutToDevice * footnoteScale;
++                                if (noteRtl)
++                                    x -= advance;
 +                                if (run.image) {
 +                                    // Plan 013 P2c: the wrap sized the image to
 +                                    // the line box; draw it on the baseline.
@@ -5721,7 +5738,8 @@ index abf5caf89c43ec3ad9d69a5896cc67223456281a..34b7bf5afeaa6807880f3265662a6930
 +                                    float imageH = run.imageHeight * layoutToDevice * footnoteScale;
 +                                    graphicsContext.drawImage(*run.image,
 +                                        FloatRect(x, lineTop + ascent - imageH, imageW, imageH));
-+                                    x += run.width * layoutToDevice * footnoteScale;
++                                    if (!noteRtl)
++                                        x += advance;
 +                                    continue;
 +                                }
 +                                float runSize = (run.fontSize > 0 ? run.fontSize : cssSize / footnoteScale)
@@ -5730,8 +5748,12 @@ index abf5caf89c43ec3ad9d69a5896cc67223456281a..34b7bf5afeaa6807880f3265662a6930
 +                                    run.family.isEmpty() ? fn.marker.fontFamily : run.family,
 +                                    run.fontWeight, run.fontStyle);
 +                                graphicsContext.setFillColor(run.color.isValid() ? run.color : Color::black);
-+                                runFont.drawText(graphicsContext, TextRun(run.text), FloatPoint(x, lineTop + ascent));
-+                                x += run.width * layoutToDevice * footnoteScale;
++                                runFont.drawText(graphicsContext,
++                                    TextRun(run.text, 0, 0, ExpansionBehavior::defaultBehavior(),
++                                        run.rtl ? TextDirection::RTL : TextDirection::LTR),
++                                    FloatPoint(x, lineTop + ascent));
++                                if (!noteRtl)
++                                    x += advance;
 +                            }
 +                            lineTop += lineAdvance;
 +                        }

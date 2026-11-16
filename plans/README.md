@@ -45,7 +45,7 @@ otherwise.
 | 010  | Re-layout the running element subtree at the margin-box width | P1 | XL | 009 | COMPLETE — bounded in-place subtree reflow landed 2026-11-01 (patch 0052): nested content width-constrained, height-guarded; merged `c8bf054`; native paged 50/50, full 13/13 | — |
 | 011  | Per-box running-element layouts | P1 | L/XL | 010 | COMPLETE — per-width clones landed 2026-11-01 (patch 0053): nearest ≤ target, no upscale, corner height guard; merged `33d55bf`; native paged 52/52, full 13/13 | — |
 | 012  | Running-content finish (id styles, per-rule widths, side boxes) | P1 | M | 011 | COMPLETE — id-scoped clones, width/min/max candidates, side test 2026-11-01 (patch 0054); native paged 54/54, full 13/13; on `feature/running-content-finish` | — |
-| 013  | True GCPM footnote layout (XL track, gated phases) | P1 | XL | 008 | IN PROGRESS — P0 gaps, P2 styled runs 0058, P2c images 0060, P2b insets 0059 + RTL anchoring 0061, P5 numbering 0062, P1a `footnote-policy` plumbing 0063, P3 verified for supported shapes (push test); next P3 fallback shapes / bidi design | — |
+| 013  | True GCPM footnote layout (XL track, gated phases) | P1 | XL | 008 | IN PROGRESS — P2/P2b/P2c/P5/P1a landed (0058–0063), P3 push verified, pure-RTL notes 0065, shape contract pinned; open: mixed-direction notes, `line`/`block` (structurally equal to `auto`) | — |
 | 014  | Real footnote calls (generated inline content) | P1 | L | 013 P5 + P2 | COMPLETE — patch 0064 (2026-11-16): calls are inline content (pre-layout rewrite), advance reserved (+9.8 mm), painter no longer draws them; footnotes 49/49, full 19/19 | — |
 
 ## Dependency notes

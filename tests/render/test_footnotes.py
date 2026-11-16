@@ -1020,6 +1020,39 @@ def main():
             f"without={page_of_word(without_pdf, 'BOTTOMWORD')} "
             f"with={page_of_word(with_pdf, 'BOTTOMWORD')}")
 
+    # Plan 013 RTL: a right-to-left note is painted from the note area's inline
+    # end (the right edge), with the marker rightmost and the body running left.
+    rtl_tpl = ('<style>@page{size:A5;margin:18mm 15mm}'
+               'body{font-family:sans-serif;font-size:10pt}'
+               '.fn{float:footnote;font-size:9pt}</style><body><p%s>%s</p></body>')
+    rtl_pdf = os.path.join(work, "rtl-note.pdf")
+    ltr_pdf = os.path.join(work, "ltr-note.pdf")
+    WebKitEngine().render(write(os.path.join(work, "rtl-note.html"),
+                                rtl_tpl % (' dir="rtl" style="direction:rtl"',
+                                           'نص عربي<span class="fn">واحد اثنان ثلاثة</span>.')),
+                          rtl_pdf)
+    WebKitEngine().render(write(os.path.join(work, "ltr-note.html"),
+                                rtl_tpl % ("", 'Latin text<span class="fn">one two three</span>.')),
+                          ltr_pdf)
+
+    def note_band_words(pdf):
+        from pypdf import PdfReader as _R
+        page = _R(pdf).pages[0]
+        height = float(page.mediabox.height) * 25.4 / 72.0
+        return [w for w in first_page_words(pdf) if w["y0"] * 25.4 / 72.0 > height * 0.8]
+
+    rtl_words = note_band_words(rtl_pdf)
+    ltr_words = note_band_words(ltr_pdf)
+    content_right = 133.0  # A5 148mm minus the 15mm margin
+    rtl_right = max((w["x1"] * 25.4 / 72.0 for w in rtl_words), default=None)
+    ltr_left = min((w["x0"] * 25.4 / 72.0 for w in ltr_words), default=None)
+    c.check("RTL note is laid out from the right edge",
+            rtl_words and rtl_right is not None and rtl_right >= content_right - 3.0,
+            f"right={rtl_right} words={len(rtl_words)}")
+    c.check("LTR note still starts at the left edge",
+            ltr_words and ltr_left is not None and ltr_left <= 18.0,
+            f"left={ltr_left} words={len(ltr_words)}")
+
     return c.done()
 
 

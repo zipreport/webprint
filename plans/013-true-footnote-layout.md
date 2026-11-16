@@ -143,6 +143,15 @@ across a page boundary *while still fitting under the call* — i.e. after P3
 gives the solver an explicit requested cut. Until then the property is accepted,
 stored and reported, and behaves as `auto`.
 
+**Second measurement (2026-11-16).** Re-tested with a mid-page call and notes of
+280/340/500 words in a 630 px page: 280 and 340 fit (one page, no split, no
+difference); 500 makes the note 780 px — taller than a page — so it splits for
+*both* policies and moving the call cannot help. The requested-cut hook was
+re-added, measured again, and removed again: there is no fixture in this solver
+where it can change the outcome. Making `line` observable requires `auto` to
+start splitting notes that would fit later, which is a policy change to `auto`
+itself, not a gate on the existing splitter.
+
 #### Feasibility (2026-11-15): plumbing is larger than it looks
 
 Attempted the smallest version (a `CSSProperties.json` entry alone) and it
@@ -316,6 +325,15 @@ Bounded first slice: pure-RTL notes only (every run shares the note's direction)
 with the mixed case kept as a gap fixture. That delivers correct Arabic/Hebrew
 notes without pretending to solve full bidi.
 
+**Status (2026-11-16): pure-RTL landed (patch 0065).** Runs carry a direction,
+the collector records the note's direction, and the painter starts at the note
+area's inline-end edge (contentRight − inset), decrementing by each run's advance
+so the first logical word is rightmost. Measured: an Arabic note's marker sits at
+129.8–133.0 mm and the body runs leftward from it (contentRight = 133).
+`RTL note is laid out from the right edge` and the LTR control both pass;
+`footnotes: 51/51`. Mixed-direction text still falls back and is recorded as a
+gap case (it is the one that lost `MixedWord` in the measurement).
+
 1. Author `left`/`right` insets on the note shrink the note box without
    disqualifying the reservation path.
 2. RTL call anchoring: the call marker sits on the inline-end side of the call,
@@ -380,15 +398,19 @@ documented fallback list.
 
 ### P4 — Multi-column and tiled notes (XL, needs its own go-ahead)
 
-#### Feasibility (2026-11-15)
+#### Status (2026-11-16): tested contract, not a rewrite
 
 Print forces one column (`RenderBlockFlow.cpp`) and wide content is clipped to
-one tile (`LocalFrameView.cpp`). P0 measured that a multi-column *body* does not
-break the note itself — the note still reserves a band — so the user-visible gap
-is narrower than the limitation text implies: it is tiled/multi-column *notes*,
-not documents that merely use columns. P4 should start by pinning which of the
-two actually fails, then either implement column-wise note areas or replace the
-limitation with a tested fallback contract.
+one tile (`LocalFrameView.cpp`). Measurement says a multi-column *body* and a
+tiled document both keep the note's words in the reserved band (21 pt reserved,
+no missing words), so the user-visible gap is narrower than the limitation text
+claimed. Both fixtures are now **checks** pinning that contract
+(`note keeps its words in the reserved band`), not skips.
+
+What remains unsupported is a note *inside* a multi-column note area (column-wise
+note distribution) — no fixture we can build today exercises it, because print
+collapses the body to one column. A real implementation would have to revisit the
+print multicol normalisation, so it is deferred until a document shape demands it.
 
 1. Print currently forces one column (`RenderBlockFlow.cpp`) and clips wide
    content to one tile (`LocalFrameView.cpp`). Decide per shape: column-wise note
