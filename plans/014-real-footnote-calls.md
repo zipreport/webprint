@@ -81,7 +81,7 @@ attempt in 013 P1).
 
 ## Steps
 
-### Step 1 — Feasibility spike (S, no production change)
+### Step 1 — Feasibility spike (S, no production change) — **DONE 2026-11-16**
 
 1. Find the hook that gives a note element a default `::footnote-call` style
    without an author rule. Candidates: the declaration parser (rule synthesis),
@@ -96,6 +96,9 @@ attempt in 013 P1).
 
 **Gate**: extent difference ≥ 2 mm for a one-digit call, and no change to the
 note body's measured lines.
+
+**Outcome**: gate not met via A (no renderer path) → B selected. Proceed to
+step 2 with design B; the spike itself required no production change.
 
 ### Step 2 — Numbering before layout (M)
 
