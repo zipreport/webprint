@@ -86,4 +86,15 @@ class Checker:
         # code reflects the checks, not a teardown crash.
         sys.stdout.flush()
         sys.stderr.flush()
+        # Coverage measurement: flush and save explicitly, then hard-exit as
+        # usual (GTK teardown would crash and lose the data).
+        if os.environ.get("WEBPRINT_COVERAGE") == "1":
+            try:
+                import coverage
+                collector = coverage.Coverage.current()
+                if collector:
+                    collector.stop()
+                    collector.save()
+            except Exception:  # noqa: BLE001 - measurement must never fail a test
+                pass
         os._exit(rc)
