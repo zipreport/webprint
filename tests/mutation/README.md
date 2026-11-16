@@ -40,6 +40,12 @@ on every commit.
 Exit codes: 0 when every mutation behaved as declared, 1 when one survived or a
 baseline run failed.
 
+`--check-patches` verifies that every C++ mutation patch still applies, without
+rebuilding (only `WEBPRINT_FORK_SRC` is needed). Run it after touching the patched
+code: a stale patch shows up as `STALE`, which the full run otherwise reports as
+a failed mutation an hour later. This is how the 0064–0068 refactors were caught
+invalidating four entries.
+
 `--allow-survivors` is for exploration: it reports survivors without failing,
 which is how the two gaps in this catalogue were found (a survivor means the
 suite does not actually pin that behaviour).

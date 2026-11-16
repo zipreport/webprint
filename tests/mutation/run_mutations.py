@@ -153,6 +153,9 @@ def main(argv=None):
                          "WEBPRINT_FORK_SRC and WEBPRINT_BUILD_CMD)")
     ap.add_argument("--build-timeout", type=int, default=7200,
                     help="per-rebuild timeout for --with-cpp (s)")
+    ap.add_argument("--check-patches", action="store_true",
+                    help="only verify that every C++ mutation patch still applies "
+                         "(cheap; catches stale patches without a rebuild)")
     args = ap.parse_args(argv)
 
     entries = load_manifest()
@@ -167,6 +170,27 @@ def main(argv=None):
             print(f"{e['name']:38s} {e['file']:26s} {flag}")
             if e.get("note"):
                 print(f"    {e['note']}")
+        return 0
+
+    if args.check_patches:
+        # Only the source tree is needed to test that patches still apply.
+        src = os.environ.get("WEBPRINT_FORK_SRC", "")
+        if not src or not os.path.isdir(src):
+            sys.exit("--check-patches needs WEBPRINT_FORK_SRC (a source tree)")
+        stale = []
+        for e in entries:
+            if e.get("kind") != "cpp":
+                continue
+            patch_path = os.path.join(HERE, e["patch"])
+            result = apply_cpp_patch(src, patch_path, dry_run=True)
+            status = "applies" if result.returncode == 0 else "STALE"
+            print(f"{status:8s} {e['name']}")
+            if result.returncode != 0:
+                stale.append(e["name"])
+        if stale:
+            print(f"\n{len(stale)} stale patch(es): regenerate them against the current tree")
+            return 1
+        print("\nall C++ mutation patches apply")
         return 0
 
     results = []
