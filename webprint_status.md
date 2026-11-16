@@ -279,10 +279,11 @@ The 64-patch series is grouped by concern rather than as one blob:
   (`build-host`, 16 cores) over SSH on the 61-patch series: **19/19**, with the
   golden baselines matching at `max=0` except one cell at `max=1` (mean 0.0) —
   the tolerance absorbs cross-host rasterisation noise. That host keeps the built
-  image, so follow-up runs skip the compile. Latest run (2026-11-16, 64-patch
-  series, includes `footnote-policy` and the real-footnote-calls rewrite):
-  **19/19**, `footnotes: 49/49`, `footnote_gaps: 8/8` (the call-advance case now
-  passes as a check), same single-cell golden delta. That first run also exposed a
+  image, so follow-up runs skip the compile. Latest run (2026-11-16, 65-patch
+  series, includes real footnote calls and pure-RTL note bodies): **19/19**,
+  `footnotes: 51/51`, `footnote_gaps: 10 passed, 5 skipped` (the call-advance and
+  multi-column/tiled cases now pass as checks), same single-cell golden delta.
+  That first run also exposed a
   missing `python3-gi` in the tooling step (every engine-backed module died at
   `import gi`); the script and `setup-runtime.sh` now install `python3-gi`,
   `gir1.2-gtk-4.0` and `fonts-dejavu-core`.
