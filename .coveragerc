@@ -1,0 +1,10 @@
+[run]
+parallel = True
+source = engine,pdf,api,runtime
+
+[paths]
+source =
+    api
+    pdf
+    engine
+    runtime

@@ -98,7 +98,7 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   (WebKit 6.0 env + xvfb). Modules: `render/` (native margin boxes, string-set,
   `@page` sizes, target pages, footnotes, vertical), `differential/` (native vs
   Paged.js), `security/` (policy, network), `runtime/` (warm worker), `pdf/`
-  (outline, destinations, overlay, postprocess + veraPDF). State: **19/19
+  (outline, destinations, overlay, postprocess + veraPDF). State: **21/21
   modules pass** (2026-11-15, `WEBPRINT_STRICT_TESTS=1`, 61-patch 2.54.1 GTK4
   engine on the build host), plus the mutation catalogue below.
 - **All 16 margin boxes** are asserted geometrically by
@@ -120,9 +120,8 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   `@top-left corner { … }` / `@top-left, @top-right { … }` were accepted and
   painted as `@top-left`. Patch 0056 rejects a non-empty margin at-rule prelude.
 - **Python coverage** (`docs/test-coverage.md`, measured 2026-11-16): 64% over
-  ten modules (engine 79%, outline 92%, stamp 94%, overlay 67%, postprocess 59%);
-  the CLI entry point and the subprocess worker are at 0% and named as the next
-  targets. `WEBPRINT_COVERAGE=1` makes the harness flush coverage before its
+  all 21 modules with child-process tracing (engine 88%, outline 92%,
+  overlay 88%, postprocess 89%, stamp 99%, CLI 98%, worker 83%; 87% total). `WEBPRINT_COVERAGE=1` makes the harness flush coverage before its
   intentional hard exit.
 - **Mutation harness** (`tests/mutation/run_mutations.py`): each entry in
   `mutations.json` applies a semantic edit and requires the named test to fail;
