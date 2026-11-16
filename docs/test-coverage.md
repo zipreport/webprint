@@ -1,7 +1,7 @@
 # Test coverage (Python layer)
 
 Measured 2026-11-16 on the 68-patch engine (2.54.1 GTK4, dev container), across
-**all 21 test modules**, with child-process tracing enabled.
+**all 24 test modules**, with child-process tracing enabled.
 
 ## How to reproduce
 
@@ -30,41 +30,59 @@ python3 -m coverage report -m --include="engine/*,pdf/*,api/*,runtime/*"
 
 | Module | Stmts | Miss | Cover |
 |---|---|---|---|
-| `engine/webkit_engine.py` | 723 | 87 | **88%** |
-| `engine/target_counter.py` | 45 | 9 | 80% |
+| `engine/webkit_engine.py` | 723 | 77 | **89%** |
+| `engine/target_counter.py` | 45 | 0 | **100%** |
 | `pdf/outline.py` | 80 | 6 | 92% |
 | `pdf/overlay.py` | 148 | 18 | 88% |
 | `pdf/postprocess.py` | 192 | 21 | 89% |
 | `pdf/stamp.py` | 70 | 1 | 99% |
-| `pdf/validate.py` | 74 | 31 | 58% |
+| `pdf/validate.py` | 74 | 1 | **99%** |
 | `api/webprint_render.py` | 53 | 1 | **98%** |
-| `runtime/worker.py` | 186 | 32 | **83%** |
-| **Total** | 1571 | 206 | **87%** |
+| `runtime/worker.py` | 186 | 32 | 83% |
+| **Total** | 1571 | 157 | **90%** |
 
-## What closed the earlier 64%
+## History
 
-- **CLI tests** (`tests/cli/test_render_cli.py`, `test_pdf_cli.py`): the render and
-  PDF command surfaces were at 0%. They now cover flags, `--json`, `--repeat`,
-  `--page-size`, the `--max-doc-mb` / `--max-asset-mb` split, the segment builder,
-  PDF/A selection, stamp options, and both error exits. `api/webprint_render.py`
-  0% → **98%**, `pdf/postprocess.py` 59% → **89%**.
-- **Child-process tracing** (`COVERAGE_PROCESS_START` + parallel mode): the worker
-  runs as a subprocess, so the parent collector could not see it.
-  `runtime/worker.py` 0% → **83%**.
+| Round | Total | What changed |
+|---|---|---|
+| first | 64% | 10 modules, no child tracing |
+| second | 87% | CLI tests + `COVERAGE_PROCESS_START` |
+| third | **90%** | unit tests for `validate`, `target_counter`, engine helpers |
 
-## Remaining gaps (all deliberate)
+## What closed the last gaps
 
-- **`pdf/validate.py` 58%** — the veraPDF bootstrap/validation branches. The suite
-  skips the validation check when the tool is absent; `scripts/bootstrap-verapdf.sh`
-  installs it in CI, so this is an environment gap, not missing tests.
-- **`engine/target_counter.py` 80%** — 9 statements in counter-mode fallbacks.
-- **`engine/webkit_engine.py` 88%** — 87 statements, mostly error/edge branches
-  (size limits, navigation, timeout, page-count failure) that `tests/security`
-  covers behaviourally, plus platform-specific GTK fallbacks.
+- **`pdf/validate.py` 58% → 99%** (`tests/pdf/test_validate.py`): a fake `java`
+  exercises compliant/non-compliant parsing, a report with no
+  `validationReport`, invalid output, a non-executable `java`, non-numeric rule
+  counts, availability, and the CLI's three exit codes plus `--json`.
+- **`engine/target_counter.py` 80% → 100%**
+  (`tests/pdf/test_target_counter_unit.py`): detection (including the
+  unsupported literal form), pseudo discovery, page-map parsing with malformed
+  lines and a missing file, anchor dedupe, override building.
+- **`engine/webkit_engine.py` 88% → 89%**
+  (`tests/engine/test_engine_units.py`): `@page` discovery with linked/missing
+  stylesheets, orientation, multicol normalisation (inline and stylesheet, with
+  clipping preserved), policy/result accessors, CSS block helpers, the pinned
+  Paged.js hash check (missing and tampered), and a request arriving with no
+  active session.
+
+## What remains (all deliberate)
+
+- **`engine/webkit_engine.py` 89% (77 statements)** — error and platform paths:
+  load failures and timeouts in the asynchronous wait, dead-session recovery,
+  GTK setting fallbacks (`AttributeError`/`TypeError`), and the final
+  `return 2` guard in the CLI. These are covered behaviourally by
+  `tests/security` and by fault injection only where it is safe.
+- **`runtime/worker.py` 83% (32 statements)** — recycling/limit branches and
+  the signal/exit paths; the behavioural checks in `tests/runtime/test_worker.py`
+  drive the worker as a process.
+- **`pdf/postprocess.py` 89%** — Ghostscript failure branches and CLI guards.
+- **`__main__` guards** (`validate.py:107`, `webprint_render.py:86`,
+  `stamp.py:68`) — unreachable when the modules are imported by the suite.
 
 ## Notes
 
-- Coverage is not a gate: the suite is gated on behaviour (including a 15-entry
-  mutation catalogue that proves the tests can fail).
+- Coverage is not a gate: the suite is gated on behaviour, including a 15-entry
+  mutation catalogue that proves the tests can fail.
 - Re-run the command above after adding modules; the numbers move with the
   module list because `tests/run_all.py` discovers by glob.
