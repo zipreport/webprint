@@ -151,7 +151,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**64 patches**) and the aggregated
+  tarball patch series `patches/series/` (**66 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**51 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -186,7 +186,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 64-patch series is grouped by concern rather than as one blob:
+The 66-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
@@ -234,10 +234,12 @@ The 64-patch series is grouped by concern rather than as one blob:
   do push body content (pinned by a page-spill test). Footnote calls are now real
   inline content (0064): the advance is reserved, so the marker no longer
   overlaps the following text, and RTL placement comes from layout. Pure-RTL note
-  bodies are laid out right-to-left (0065). Multi-column bodies and tiled
-  documents keep every note word in the reserved band (now pinned as checks);
-  what remains unsupported is a note inside a column-wise note area, and
-  mixed-direction note text (needs bidi levels). The 8.5 mm bottom
+  bodies are laid out right-to-left *and reserve their band* (0065 + 0066), with
+  runs segmented by script so Latin words inside Arabic are not reversed.
+  Multi-column bodies, tiled documents and mixed-direction notes keep every note
+  word in the reserved band (all pinned as checks); what remains unsupported is
+  a note inside a column-wise note area and true bidi *ordering* inside a mixed
+  line. The 8.5 mm bottom
   margin is a policy limit, not a geometric equality: at or above it the
   painter scales the whole note into the real band with no minimum scale, so
   all words are kept (a very long note may become unreadably small; the applied

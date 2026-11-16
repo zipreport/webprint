@@ -96,7 +96,7 @@ case("sub-8.5mm bottom margin",
      ["ClipNote", "SENTINELEND"])
 
 case("mixed-direction note",
-     "mixed-direction note text (pure-RTL notes are laid out right-to-left)",
+     "mixed-direction note ordering (each script run shapes correctly)",
      page(BODY + '<p dir="rtl" style="direction:rtl">نص عربي<span class="fn">'
           'ملاحظة MixedWord نهاية</span>.</p>'),
      ["MixedWord"])
@@ -207,7 +207,7 @@ def main():
         # Plan 013 P0/P4: these bodies were documented as unsupported, but the
         # measurement shows the note keeps every word in the reserved band. Pin
         # that contract instead of skipping it.
-        if label in ("multi-column body", "tiled wide content"):
+        if label in ("multi-column body", "tiled wide content", "mixed-direction note"):
             c.check(f"{label}: note keeps its words in the reserved band",
                     not missing and reserved > 0,
                     f"path={path} reserved={reserved:.1f}pt missing={missing or 'none'}")

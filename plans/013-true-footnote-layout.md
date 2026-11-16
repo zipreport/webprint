@@ -325,14 +325,25 @@ Bounded first slice: pure-RTL notes only (every run shares the note's direction)
 with the mixed case kept as a gap fixture. That delivers correct Arabic/Hebrew
 notes without pretending to solve full bidi.
 
-**Status (2026-11-16): pure-RTL landed (patch 0065).** Runs carry a direction,
-the collector records the note's direction, and the painter starts at the note
-area's inline-end edge (contentRight − inset), decrementing by each run's advance
-so the first logical word is rightmost. Measured: an Arabic note's marker sits at
-129.8–133.0 mm and the body runs leftward from it (contentRight = 133).
-`RTL note is laid out from the right edge` and the LTR control both pass;
-`footnotes: 51/51`. Mixed-direction text still falls back and is recorded as a
-gap case (it is the one that lost `MixedWord` in the measurement).
+**Status (2026-11-16): RTL note bodies landed (0065 painting, 0066 path).**
+
+0065 gave runs a direction and made the painter start at the note area's
+inline-end edge. Measurement then showed the correction this entry needed: those
+notes were still on the **bottom-margin fallback** (`reserved = 0`), because
+`writingMode.isInlineFlipped()` still disqualified the reservation path. 0066
+removes that disqualifier, so RTL notes reserve their band (22 pt) and no longer
+overprint body content.
+
+0066 also segments a text node by script, so each run carries the direction of
+its own characters. Before that, a Latin word inside an Arabic note was one run
+marked RTL and was drawn reversed (`droWdexiM`); now `MixedWord` extracts
+correctly. The mixed-direction fixture flipped from a skip (word lost) to a
+check (words kept, `reserved = 21 pt`).
+
+Still approximate: **ordering** of runs inside a mixed line. Runs are placed in
+logical order from the right edge, so a Latin word inside Arabic keeps correct
+glyphs and position-by-logical-index, not true bidi visual order. That needs
+levels, and is the only remaining RTL gap.
 
 1. Author `left`/`right` insets on the note shrink the note box without
    disqualifying the reservation path.

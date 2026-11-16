@@ -1505,7 +1505,7 @@ index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a161
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12490e4cdbeacf06b59251549383ff2208..a91f688f5ec3d5b404b7ff8ac7f1585ae543794d 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..79f8773decdf863672bfe7339b9bf2d2f0d564d3 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -1899,7 +1899,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a91f688f5ec3d5b404b7ff8ac7f1585a
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -279,6 +627,1933 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +627,1972 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2462,22 +2462,62 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a91f688f5ec3d5b404b7ff8ac7f1585a
 +    return measured;
 +}
 +
++// Plan 013: a run's shaping direction follows its *text*, not the inherited
++// `direction`. Latin inside an RTL note must stay left-to-right, or its glyphs
++// are drawn reversed.
++static bool textIsRtl(const String& text)
++{
++    for (unsigned i = 0; i < text.length(); ++i) {
++        UChar c = text[i];
++        if ((c >= 0x0590 && c <= 0x08FF)      // Hebrew, Arabic, Syriac, Thaana, NKo, Samaritan
++            || (c >= 0xFB1D && c <= 0xFDFF)   // Hebrew/Arabic presentation forms A
++            || (c >= 0xFE70 && c <= 0xFEFF))  // Arabic presentation forms B
++            return true;
++    }
++    return false;
++}
++
 +static void collectRunningTextRuns(Node& node, const Style::ComputedStyle& style, Vector<PrintContext::RunningTextRun>& runs)
 +{
 +    if (auto* text = dynamicDowncast<Text>(node)) {
 +        auto value = text->data().simplifyWhiteSpace(deprecatedIsSpaceOrNewline);
 +        if (value.isEmpty())
 +            return;
-+        PrintContext::RunningTextRun run;
-+        run.text = value;
-+        run.rtl = style.writingMode().isInlineFlipped();
-+        run.fontSize = style.fontCascade().size();
-+        run.fontWeight = static_cast<float>(style.fontDescription().weight());
-+        run.family = style.fontDescription().firstFamily().name;
-+        if (auto slope = style.fontDescription().fontStyleSlope(); slope && *slope)
-+            run.fontStyle = "italic"_s;
-+        run.color = style.color();
-+        runs.append(WTF::move(run));
++        // Plan 013: segment a mixed text node by script so each run carries the
++        // direction of its own characters. A single flag for the whole node
++        // reverses Latin words inside an Arabic note.
++        auto makeRun = [&](const String& segment) {
++            PrintContext::RunningTextRun run;
++            run.text = segment;
++            run.rtl = textIsRtl(segment);
++            run.fontSize = style.fontCascade().size();
++            run.fontWeight = static_cast<float>(style.fontDescription().weight());
++            run.family = style.fontDescription().firstFamily().name;
++            if (auto slope = style.fontDescription().fontStyleSlope(); slope && *slope)
++                run.fontStyle = "italic"_s;
++            run.color = style.color();
++            return run;
++        };
++        unsigned start = 0;
++        bool currentRtl = textIsRtl(value.substring(0, 1));
++        for (unsigned i = 1; i <= value.length(); ++i) {
++            bool boundary = i == value.length();
++            if (!boundary) {
++                UChar c = value[i];
++                bool isSpace = c == ' ' || c == '\t' || c == '\n';
++                if (isSpace)
++                    continue; // spaces stay with the preceding segment
++                bool rtl = textIsRtl(value.substring(i, 1));
++                if (rtl != currentRtl) {
++                    boundary = true;
++                    currentRtl = rtl;
++                }
++            }
++            if (boundary) {
++                runs.append(makeRun(value.substring(start, i - start)));
++                start = i;
++            }
++        }
 +        return;
 +    }
 +    for (auto* child = node.firstChild(); child; child = child->nextSibling()) {
@@ -2490,7 +2530,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a91f688f5ec3d5b404b7ff8ac7f1585a
 +            if (element->hasTagName(HTMLNames::brTag)) {
 +                PrintContext::RunningTextRun lineBreak;
 +                lineBreak.lineBreak = true;
-+                lineBreak.rtl = childStyle->writingMode().isInlineFlipped();
++                lineBreak.rtl = false;
 +                lineBreak.fontSize = childStyle->fontCascade().size();
 +                lineBreak.fontWeight = static_cast<float>(childStyle->fontDescription().weight());
 +                lineBreak.family = childStyle->fontDescription().firstFamily().name;
@@ -3026,8 +3066,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a91f688f5ec3d5b404b7ff8ac7f1585a
 +                    || hasBorder(style.borderRightStyle(), style.borderRightWidth())
 +                    || hasBorder(style.borderBottomStyle(), style.borderBottomWidth())
 +                    || hasBorder(style.borderLeftStyle(), style.borderLeftWidth())
-+                    || !writingMode.isHorizontal()
-+                    || writingMode.isInlineFlipped())
++                    || !writingMode.isHorizontal())
 +                    m_allFootnotesSupported = false;
 +
 +                // Page 0 is a placeholder; computeFootnotes() assigns the page.
@@ -3833,7 +3872,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..a91f688f5ec3d5b404b7ff8ac7f1585a
  void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
  {
      if (!frame())
-@@ -306,6 +2581,8 @@ void PrintContext::end()
+@@ -306,6 +2620,8 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);
