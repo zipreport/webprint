@@ -298,6 +298,24 @@ properly:
 Risk: this touches the shared line model, so it lands after P1/P3 settle the
 line representation; doing it first would force a second rewrite of the wrap.
 
+**Spike (2026-11-16): the primitives exist.** `TextRun` already carries a
+`TextDirection` and `FontCascade` shapes by it, so direction-aware painting needs
+no new text machinery. What is missing is the data and the ordering:
+
+1. `RunningTextRun` has no direction field; add one and set it from the style's
+   writing mode (`isInlineFlipped()`), per run.
+2. The wrap emits runs in logical order; an RTL note must place them
+   right-to-left and align lines to the note area's inline-end edge (the right
+   edge for horizontal RTL), mirroring the body's alignment.
+3. Mixed-direction notes (a Latin word inside Arabic) need bidi levels, not a
+   single per-run flag — that is the part that makes this L rather than S.
+   ICU's bidi is already a WebKit dependency, so the work is in the wrap/paint
+   model, not in adding a library.
+
+Bounded first slice: pure-RTL notes only (every run shares the note's direction),
+with the mixed case kept as a gap fixture. That delivers correct Arabic/Hebrew
+notes without pretending to solve full bidi.
+
 1. Author `left`/`right` insets on the note shrink the note box without
    disqualifying the reservation path.
 2. RTL call anchoring: the call marker sits on the inline-end side of the call,
