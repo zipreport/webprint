@@ -143,6 +143,14 @@ across a page boundary *while still fitting under the call* — i.e. after P3
 gives the solver an explicit requested cut. Until then the property is accepted,
 stored and reported, and behaves as `auto`.
 
+**Third measurement (2026-11-16).** Tried the cut again now that calls are real
+content (0064): with 500/900/1400-word notes the note fills the whole reserved
+band (463 px) and still starts on the call's page, so `line` has nothing to
+forbid — every note fits the band or is scaled, and the call never separates.
+The hook was removed for the third time. Conclusion, now measured three ways:
+`line`/`block` are **conservative no-ops** in this model; making them distinct
+requires a different footnote model (P3 flow), not a solver cut.
+
 **Contract pinned (0067, tests only).** `line` and `block` are now checked to
 keep the note with its call and to lose no words on a 500-word note
 (`footnote-policy: line|block keeps the note with its call`, both pass with

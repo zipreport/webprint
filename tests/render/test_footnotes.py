@@ -1119,6 +1119,45 @@ def main():
                 f"call={page_of(texts, 'CALLWORD')} note={page_of(texts, 'note0')} "
                 f"pages={len(texts)}")
 
+    # Plan 013 (UAX#9 L2): a right-to-left phrase split across runs (bold /
+    # italic) must be reordered visually. Colour makes the order observable
+    # without relying on text extraction, which merges Arabic runs.
+    bidi_tpl = ('<!doctype html><html><head><meta charset="utf-8"><style>'
+                '@page{size:A5;margin:18mm 15mm}body{font-family:sans-serif;font-size:10pt}'
+                '.fn{float:footnote;font-size:10pt}</style></head><body>'
+                '<p>Latin lead<span class="fn">%s</span>.</p></body></html>')
+
+    def colour_extent(pdf, colour):
+        from _golden import rasterize
+        width, height, pixels = rasterize(pdf, 1, 144)
+        xs = []
+        for y in range(height * 3 // 4, height):
+            for x in range(width):
+                i = (y * width + x) * 3
+                r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+                if colour == "red" and r > 120 and r - g > 60 and r - b > 60:
+                    xs.append(x)
+                if colour == "blue" and b > 120 and b - r > 60 and b - g > 60:
+                    xs.append(x)
+        return (min(xs), max(xs)) if xs else None
+
+    rtl_phrase = os.path.join(work, "bidi-rtl.pdf")
+    WebKitEngine().render(write(os.path.join(work, "bidi-rtl.html"),
+                                bidi_tpl % ('Note <b style="color:#c00">واحد</b> '
+                                            '<i style="color:#00c">اثنان</i>')), rtl_phrase)
+    ltr_phrase = os.path.join(work, "bidi-ltr.pdf")
+    WebKitEngine().render(write(os.path.join(work, "bidi-ltr.html"),
+                                bidi_tpl % ('Note <b style="color:#c00">one</b> '
+                                            '<i style="color:#00c">two</i>')), ltr_phrase)
+    r_red, r_blue = colour_extent(rtl_phrase, "red"), colour_extent(rtl_phrase, "blue")
+    l_red, l_blue = colour_extent(ltr_phrase, "red"), colour_extent(ltr_phrase, "blue")
+    c.check("bidi: an RTL phrase split across runs is reordered",
+            bool(r_red and r_blue) and r_blue[1] < r_red[0],
+            f"red={r_red} blue={r_blue}")
+    c.check("bidi: an LTR phrase keeps logical order",
+            bool(l_red and l_blue) and l_red[1] < l_blue[0],
+            f"red={l_red} blue={l_blue}")
+
     return c.done()
 
 
