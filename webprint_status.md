@@ -151,7 +151,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**63 patches**) and the aggregated
+  tarball patch series `patches/series/` (**64 patches**) and the aggregated
   `patches/webprint-paged-media-2.54.patch` (**51 files**) are kept as portable
   artifacts equivalent to the commits.
 
@@ -186,7 +186,7 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 63-patch series is grouped by concern rather than as one blob:
+The 64-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
@@ -231,7 +231,9 @@ The 63-patch series is grouped by concern rather than as one blob:
   (0063). `line`/`block` are accepted but measured equivalent to `auto` in the
   current solver (it never splits a note that fits, and moves the call when it
   does not); a distinct behaviour needs the flow rework. Supported-shape notes
-  do push body content (pinned by a page-spill test). Still open: an RTL
+  do push body content (pinned by a page-spill test). Footnote calls are now real
+  inline content (0064): the advance is reserved, so the marker no longer
+  overlaps the following text, and RTL placement comes from layout. Still open: an RTL
   note still uses the bottom-margin fallback and its body is painted in logical
   (LTR) order, and the call marker is drawn at the note's original inline box,
   so it can overlap adjacent text. The 8.5 mm bottom

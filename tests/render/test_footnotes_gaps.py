@@ -209,37 +209,37 @@ def main():
                % (path, reserved, len(records), missing or "none",
                   "" if red is None else " red_px=%d" % red))
 
-    # Call-advance limitation (measured 2026-11-15): the note element is taken
-    # out of flow, so the ::footnote-call advance is never reserved. The painted
-    # marker therefore overlaps the text that follows the call.
+    # Plan 014: the call is real inline content, so a word after the call is
+    # pushed right by the marker width. (Before 014 it was painted on top of
+    # that word, and both documents had identical text extents.)
     call_tpl = ('<style>@page{size:A5;margin:18mm 15mm}'
                 'body{font-family:sans-serif;font-size:10pt}'
                 '.fn{float:footnote;font-size:9pt}'
                 '::footnote-call{content:"MARK"}</style><body><p>%s</p></body>')
     call_pdfs = {}
-    for name, body in (("with_note", 'AAAA<span class="fn">note body</span>BBBB'),
-                       ("no_note", "AAAABBBB")):
+    for name, body in (("with_note", 'AAAA<span class="fn">note body</span> BBBB'),
+                       ("no_note", "AAAA BBBB")):
         src = write(os.path.join(work, "call-%s.html" % name), call_tpl % body)
         call_pdfs[name] = os.path.join(work, "call-%s.pdf" % name)
         WebKitEngine().render(src, call_pdfs[name])
 
-    def merged_extent(pdf):
+    def word_x(pdf, needle):
         import re as _re
         import subprocess as _sp
         xml = _sp.run(["pdftotext", "-bbox", pdf, "-"], capture_output=True,
                       text=True).stdout
-        xs = []
-        for m in _re.finditer(r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"'
-                              r'[^>]*>(AAAA\S*)</word>', xml):
-            xs += [float(m.group(1)) * 25.4 / 72.0, float(m.group(2)) * 25.4 / 72.0]
-        return (round(min(xs), 1), round(max(xs), 1)) if xs else None
+        for m in _re.finditer(r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="[\d.]+"'
+                              r'[^>]*>([^<]+)</word>', xml):
+            if needle in m.group(2):
+                return float(m.group(1)) * 25.4 / 72.0
+        return None
 
-    with_extent = merged_extent(call_pdfs["with_note"])
-    without_extent = merged_extent(call_pdfs["no_note"])
-    c.skip("call marker advance is reserved in layout",
-           "known limitation: text extent identical with and without a note "
-           "(%s vs %s mm), so the painted call overlaps the following text"
-           % (with_extent, without_extent))
+    with_x = word_x(call_pdfs["with_note"], "BBBB")
+    without_x = word_x(call_pdfs["no_note"], "BBBB")
+    shifted = (with_x is not None and without_x is not None
+               and with_x - without_x >= 2.0)
+    c.check("call marker advance is reserved in layout", shifted,
+            "BBBB starts at %s mm with the call, %s mm without" % (with_x, without_x))
 
     if os.environ.get("WEBPRINT_FOOTNOTE_GAPS_JSON"):
         with open(os.environ["WEBPRINT_FOOTNOTE_GAPS_JSON"], "w",

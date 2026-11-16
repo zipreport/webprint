@@ -301,21 +301,31 @@ def main():
                  '::footnote-call{content:"CALLMARK"}'
                  '::footnote-marker{content:"NOTEMARK "}'
                  'body{font-family:sans-serif}</style>'
-                 '<body><p>CALLHERE<span style="float:footnote">NOTE</span> tail</p></body>')
+                 '<body><p>CALLHERE <span style="float:footnote">NOTE</span> tail</p></body>')
     call_out = os.path.join(work, "call.pdf")
     try:
         WebKitEngine().render(call, call_out)
         xml = subprocess.run(["pdftotext", "-bbox", call_out, "-"], capture_output=True,
                              text=True, timeout=30).stdout.split("</page>", 1)[0]
-        boxes = {}
+        # Plan 014: the call is inline content now, so assert the layout
+        # invariant directly — the marker sits between the preceding text and
+        # the following text, with no overlap on either side.
+        words = []
         for m in re.finditer(r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([^<]+)</word>',
                              xml):
-            boxes[m.group(3)] = (float(m.group(1)), float(m.group(2)))
-        ref = boxes.get("CALLHERE")
-        mark = boxes.get("CALLMARK")
-        c.check("call marker x matches CALLMARK",
-                ref is not None and mark is not None and abs(mark[0] - ref[1]) <= 3.0,
-                f"ref={ref} mark={mark}")
+            words.append((m.group(3), float(m.group(1)), float(m.group(2))))
+
+        def find_box(needle):
+            for text, x0, x1 in words:
+                if needle in text:
+                    return (x0, x1, text)
+            return None
+
+        here, mark, tail = find_box("CALLHERE"), find_box("CALLMARK"), find_box("tail")
+        c.check("call marker sits between the surrounding text",
+                here and mark and tail
+                and mark[0] >= here[1] - 1.0 and mark[1] <= tail[0] + 1.0,
+                f"here={here} mark={mark} tail={tail}")
     except Exception as e:  # noqa: BLE001
         c.check("call marker x matches CALLMARK", False, str(e))
 
@@ -398,7 +408,7 @@ def main():
                 and note_top > body_bottom,
                 f"note_y0={note_top} body_max_y1={body_bottom}")
         call_ys = [float(m.group(1)) for m in
-                   re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>1</word>', xml)]
+                   re.finditer(r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>[^<]*1[^<]*</word>', xml)]
         c.check("call marker drawn near the reference",
                 bool(call_ys) and body_bottom is not None and note_top is not None
                 and any(y < note_top and abs(y - body_bottom) < 30.0 for y in call_ys),

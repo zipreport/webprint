@@ -22,7 +22,10 @@
   without a note (17.3–38.2 mm for `AAAAnoteBBBB` + `MARK` call vs `AAAABBBB`),
   so the painted call provably overlaps the following text.
 - **Review result**: not yet reviewed.
-- **Execution result**: not started.
+- **Execution result**: **COMPLETE 2026-11-16, patch 0064** (design B). The call
+  is generated inline content, placed by layout; the painter no longer draws it.
+  `footnotes: 49/49`, gap fixture flipped to a check (`BBBB` starts 9.8 mm
+  further right with a call), full suite 19/19, mutation `cpp/09` caught.
 
 ## Why this matters
 
@@ -100,7 +103,13 @@ note body's measured lines.
 **Outcome**: gate not met via A (no renderer path) → B selected. Proceed to
 step 2 with design B; the spike itself required no production change.
 
-### Step 2 — Numbering before layout (M)
+### Step 2 — Numbering before layout (M) — **DONE 2026-11-16**
+
+Implemented inside `PrintContext::rewriteFootnoteCalls()`: one document-order
+walk assigns numbers (honouring `counter-reset: footnote`), resolves each call's
+text from `::footnote-call` (default `N`), captures the body text, styled runs
+and insets, then rewrites the element. The collector reuses the captured number
+instead of renumbering.
 
 Move note numbering out of `collectFootnoteData` into a pre-layout pass:
 document order, `counter-reset: footnote [N]` honoured (reuse 0062's logic), so
@@ -110,7 +119,15 @@ number for the painter/dump.
 **Verify**: existing `counter-reset: footnote restarts the numbering` still
 passes, and the fixture shows `1.`, `1.`, `6.` on the calls themselves.
 
-### Step 3 — Generate the call, collapse the body (L)
+### Step 3 — Generate the call, collapse the body (L) — **DONE**
+
+The rewrite sets `float: none; position: static; visibility: visible;
+margin/padding/border: 0; font-size: <call size>; line-height: 1; nowrap` and
+replaces the children with the call text. `float: none` is the load-bearing
+part: `float: footnote` keeps the element out of flow, so without it the call
+reserves nothing (this was measured, and is the mutation). An empty note gets no
+call text at all, because a post-layout hide cannot reach the frozen print
+layout.
 
 1. Implement A (or B) from step 1.
 2. Keep the note body painted from the stored lines exactly as today; do not
@@ -121,7 +138,7 @@ passes, and the fixture shows `1.`, `1.`, `6.` on the calls themselves.
 **Verify**: `call marker advance is reserved` becomes a real check; the note band
 height is unchanged for a body-only note.
 
-### Step 4 — Painter cleanup (S)
+### Step 4 — Painter cleanup (S) — **DONE**
 
 Stop drawing the call in both the reservation path and the bottom-margin
 fallback; the call now exists in the PDF because layout drew it. Keep the
@@ -131,7 +148,12 @@ means the generated content must be suppressed for dropped notes too.
 **Verify**: exactly one call glyph per note in `pdftotext` output; a dropped note
 has none.
 
-### Step 5 — Re-baseline (M)
+### Step 5 — Re-baseline (M) — **DONE**
+
+Only the two call-marker tests needed rewriting (they searched for a standalone
+marker word, which layout now merges with its neighbours). The golden baselines
+did **not** move: the call lands where the painter used to put it, so the
+page image is unchanged. Page counts did not move either.
 
 Pagination moves by the call width. Update: exact page counts in
 `test_footnotes.py`, `call marker x matches CALLMARK` (now layout-produced, so
