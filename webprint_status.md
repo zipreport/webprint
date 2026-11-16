@@ -119,6 +119,11 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped)
   repeated render must be byte-stable in text. The corpus found a parser gap:
   `@top-left corner { … }` / `@top-left, @top-right { … }` were accepted and
   painted as `@top-left`. Patch 0056 rejects a non-empty margin at-rule prelude.
+- **Python coverage** (`docs/test-coverage.md`, measured 2026-11-16): 64% over
+  ten modules (engine 79%, outline 92%, stamp 94%, overlay 67%, postprocess 59%);
+  the CLI entry point and the subprocess worker are at 0% and named as the next
+  targets. `WEBPRINT_COVERAGE=1` makes the harness flush coverage before its
+  intentional hard exit.
 - **Mutation harness** (`tests/mutation/run_mutations.py`): each entry in
   `mutations.json` applies a semantic edit and requires the named test to fail;
   the JSON also lists the manual C++ mutations (`tests/mutation/cpp/README.md`)

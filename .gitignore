@@ -23,3 +23,8 @@ engine/webkit-fork/cache/
 # python
 __pycache__/
 *.pyc
+
+# coverage measurement (tests/_common.py honours WEBPRINT_COVERAGE)
+.coverage
+.coverage.*
+htmlcov/
