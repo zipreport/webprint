@@ -290,8 +290,8 @@ The 68-patch series is grouped by concern rather than as one blob:
   golden baselines matching at `max=0` except one cell at `max=1` (mean 0.0) —
   the tolerance absorbs cross-host rasterisation noise. That host keeps the built
   image, so follow-up runs skip the compile. Latest run (2026-11-16, 68-patch
-  series, includes real footnote calls, RTL notes and both CLI test modules):
-  **21/21**,
+  series, includes real footnote calls, RTL notes, both CLI modules and the
+  engine/PDF unit modules): **24/24**,
   `footnotes: 51/51`, `footnote_gaps: 10 passed, 5 skipped` (the call-advance and
   multi-column/tiled cases now pass as checks), same single-cell golden delta.
   That first run also exposed a

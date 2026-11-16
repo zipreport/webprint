@@ -127,15 +127,26 @@ def main():
         V.JAR = os.path.join(work, "missing.jar")
         c.check("CLI exits 2 without veraPDF", V.main([sample]) == 2)
 
-        V.JAR = jar
-        V.JAVA = fake_java(work, COMPLIANT)
-        c.check("CLI exits 0 for a compliant document", V.main([sample]) == 0)
-
-        V.JAVA = fake_java(work, NON_COMPLIANT)
-        c.check("CLI exits 1 for a non-compliant document", V.main([sample]) == 1)
-
+        # The CLI prints "FAIL <file> ..." for a non-compliant document; capture
+        # it so the suite log has no line that looks like a test failure.
         import io
         from contextlib import redirect_stdout
+
+        V.JAR = jar
+        V.JAVA = fake_java(work, COMPLIANT)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc_ok = V.main([sample])
+        c.check("CLI exits 0 for a compliant document", rc_ok == 0
+                and buf.getvalue().startswith("PASS"), buf.getvalue()[:60])
+
+        V.JAVA = fake_java(work, NON_COMPLIANT)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc_bad = V.main([sample])
+        c.check("CLI exits 1 and prints rule details for a non-compliant document",
+                rc_bad == 1 and "6.1#7" in buf.getvalue(), buf.getvalue()[:80])
+
         buf = io.StringIO()
         with redirect_stdout(buf):
             V.main([sample, "--json"])
