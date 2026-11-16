@@ -1,0 +1,15 @@
+# mutation: 10-footnote-rtl-body
+# forces LTR note painting, so a right-to-left note starts on the left
+# revert with: patch -p1 -R < 10-footnote-rtl-body.patch
+diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+--- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
++++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+@@ -1252,7 +1252,7 @@
+                             // note area's inline-end edge and places each run
+                             // leftwards, so the first logical word is rightmost.
+                             // Mixed-direction notes keep logical order (gap).
+-                            bool noteRtl = fn.rtl;
++                            bool noteRtl = false;
+                             float x = noteRtl
+                                 ? contentRight - fn.insetRight * layoutToDevice
+                                 : contentLeft + fn.insetLeft * layoutToDevice;

@@ -120,6 +120,14 @@
       "patch": "cpp/09-footnote-call-in-flow.patch",
       "test": "tests/render/test_footnotes_gaps.py",
       "note": "keeps the note floating, so the call advance is never reserved"
+    },
+    {
+      "name": "cpp-footnote-rtl-body",
+      "kind": "cpp",
+      "file": "Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp",
+      "patch": "cpp/10-footnote-rtl-body.patch",
+      "test": "tests/render/test_footnotes.py",
+      "note": "forces LTR painting; the RTL note placement check must fail"
     }
   ]
 }
