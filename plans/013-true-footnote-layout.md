@@ -143,6 +143,11 @@ across a page boundary *while still fitting under the call* — i.e. after P3
 gives the solver an explicit requested cut. Until then the property is accepted,
 stored and reported, and behaves as `auto`.
 
+**Contract pinned (0067, tests only).** `line` and `block` are now checked to
+keep the note with its call and to lose no words on a 500-word note
+(`footnote-policy: line|block keeps the note with its call`, both pass with
+`note499` present). That is the conservative guarantee this solver can make.
+
 **Second measurement (2026-11-16).** Re-tested with a mid-page call and notes of
 280/340/500 words in a 630 px page: 280 and 340 fit (one page, no split, no
 difference); 500 makes the note 780 px — taller than a page — so it splits for

@@ -1505,7 +1505,7 @@ index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a161
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12490e4cdbeacf06b59251549383ff2208..79f8773decdf863672bfe7339b9bf2d2f0d564d3 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..0e89acdb5182306c7ce048f1cb19418cd466d302 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -1899,7 +1899,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..79f8773decdf863672bfe7339b9bf2d2
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -279,6 +627,1972 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
+@@ -279,6 +627,1994 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
      ctx.restore();
  }
  
@@ -2465,6 +2465,22 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..79f8773decdf863672bfe7339b9bf2d2
 +// Plan 013: a run's shaping direction follows its *text*, not the inherited
 +// `direction`. Latin inside an RTL note must stay left-to-right, or its glyphs
 +// are drawn reversed.
++// Plan 013 (Unicode bidi P2/P3): a note's base direction is the first strong
++// character of its text, falling back to the CSS `direction` when it has none.
++// Without this, a note starting with a Latin word inside an RTL paragraph is
++// laid out from the right, which is not what bidi dictates.
++static std::optional<bool> firstStrongIsRtl(const String& text)
++{
++    for (unsigned i = 0; i < text.length(); ++i) {
++        UChar c = text[i];
++        if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF))
++            return true;
++        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 0x00C0 && c <= 0x024F))
++            return false;
++    }
++    return std::nullopt;
++}
++
 +static bool textIsRtl(const String& text)
 +{
 +    for (unsigned i = 0; i < text.length(); ++i) {
@@ -3039,7 +3055,12 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..79f8773decdf863672bfe7339b9bf2d2
 +                // edge of the note box; in RTL that is the box's right edge.
 +                footnote.callWidth = rect.width();
 +                footnote.callRtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
-+                footnote.rtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
++                // Base direction from the note's own text (bidi P2/P3); CSS
++                // `direction` only decides when the text has no strong character.
++                if (auto strongRtl = firstStrongIsRtl(footnote.text))
++                    footnote.rtl = *strongRtl;
++                else
++                    footnote.rtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
 +                footnote.policy = style.footnotePolicy();
 +
 +                // Plan 013 P2b: author left/right insets are supported (they
@@ -3329,6 +3350,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..79f8773decdf863672bfe7339b9bf2d2
 +                fprintf(file, "meta call%u_w %.2f\n", note.number, note.callWidth);
 +                fprintf(file, "meta call%u_rtl %d\n", note.number, note.callRtl ? 1 : 0);
 +                fprintf(file, "meta call%u_policy %d\n", note.number, static_cast<int>(note.policy));
++                fprintf(file, "meta note%u_rtl %d\n", note.number, note.rtl ? 1 : 0);
 +            }
 +            fprintf(file, "meta points_per_layout_unit %.4f\n", m_pointsPerLayoutUnit);
 +            for (size_t pageIndex = 0; pageIndex < pageRects().size(); ++pageIndex) {
@@ -3872,7 +3894,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..79f8773decdf863672bfe7339b9bf2d2
  void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
  {
      if (!frame())
-@@ -306,6 +2620,8 @@ void PrintContext::end()
+@@ -306,6 +2642,8 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);

@@ -1022,9 +1022,11 @@ def main():
 
     # Plan 013 RTL: a right-to-left note is painted from the note area's inline
     # end (the right edge), with the marker rightmost and the body running left.
-    rtl_tpl = ('<style>@page{size:A5;margin:18mm 15mm}'
+    rtl_tpl = ('<!doctype html><html><head><meta charset="utf-8"><style>'
+               '@page{size:A5;margin:18mm 15mm}'
                'body{font-family:sans-serif;font-size:10pt}'
-               '.fn{float:footnote;font-size:9pt}</style><body><p%s>%s</p></body>')
+               '.fn{float:footnote;font-size:9pt}</style></head>'
+               '<body><p%s>%s</p></body></html>')
     rtl_pdf = os.path.join(work, "rtl-note.pdf")
     ltr_pdf = os.path.join(work, "ltr-note.pdf")
     WebKitEngine().render(write(os.path.join(work, "rtl-note.html"),
@@ -1052,6 +1054,70 @@ def main():
     c.check("LTR note still starts at the left edge",
             ltr_words and ltr_left is not None and ltr_left <= 18.0,
             f"left={ltr_left} words={len(ltr_words)}")
+
+    # Plan 013 (bidi P2/P3): a note's base direction comes from its first strong
+    # character, so an RTL paragraph whose note starts with a Latin word is laid
+    # out left-to-right instead of being pushed to the right edge.
+    base_dir = os.path.join(work, "base-dir")
+    os.makedirs(base_dir, exist_ok=True)
+    dir_tpl = ('<!doctype html><html><head><meta charset="utf-8"><style>'
+               '@page{size:A5;margin:18mm 15mm}'
+               'body{font-family:sans-serif;font-size:10pt}'
+               '.fn{float:footnote;font-size:9pt}</style></head>'
+               '<body><p dir="rtl" style="direction:rtl">نص عربي'
+               '<span class="fn">%s</span>.</p></body></html>')
+
+    def note_left(pdf):
+        from pypdf import PdfReader as _R
+        height = float(_R(pdf).pages[0].mediabox.height) * 25.4 / 72.0
+        xs = [w["x0"] * 25.4 / 72.0 for w in first_page_words(pdf)
+              if w["y0"] * 25.4 / 72.0 > height * 0.8]
+        return min(xs) if xs else None
+
+    arabic_pdf = os.path.join(work, "dir-arabic.pdf")
+    latin_pdf = os.path.join(work, "dir-latin.pdf")
+    WebKitEngine().render(write(os.path.join(base_dir, "arabic.html"),
+                                dir_tpl % "ملاحظة MixedWord"), arabic_pdf)
+    WebKitEngine().render(write(os.path.join(base_dir, "latin.html"),
+                                dir_tpl % "MixedWord ملاحظة"), latin_pdf)
+    c.check("RTL-first note text starts at the right edge",
+            (note_left(arabic_pdf) or 0) > 60.0, f"left={note_left(arabic_pdf)}")
+    c.check("Latin-first note text in an RTL paragraph starts at the left",
+            (note_left(latin_pdf) or 999) < 20.0, f"left={note_left(latin_pdf)}")
+
+    # Plan 013 P1b: `line`/`block` are conservative here — the solver only
+    # splits a note that is taller than a page, and then the note still starts on
+    # the page of its call. Pin that contract for both policies (measured: no
+    # fixture exists where they could differ from `auto`).
+    policy_tpl = ('<!doctype html><html><head><meta charset="utf-8"><style>'
+                  '@page{size:A5;margin:16mm 15mm}'
+                  'body{font-family:sans-serif;font-size:9pt}'
+                  '.fn{float:footnote;font-size:8pt;footnote-policy:%s}'
+                  '</style></head><body><p>%s</p>'
+                  '<p>CALLWORD<span class="fn">%s</span>.</p>'
+                  '<p>%s</p></body></html>')
+    long_note = " ".join("note%d" % i for i in range(500))
+    tail_body = " ".join("body%d" % i for i in range(100))
+    lead = "alpha beta gamma delta " * 60
+
+    def page_of(texts, word):
+        for i, page in enumerate(texts, 1):
+            if word in page:
+                return i
+        return None
+
+    for policy in ("line", "block"):
+        doc = write(os.path.join(work, "policy-%s-long.html" % policy),
+                    policy_tpl % (policy, lead, long_note, tail_body))
+        pdf = os.path.join(work, "policy-%s-long.pdf" % policy)
+        WebKitEngine(timeout=180).render(doc, pdf)
+        texts = pdf_page_texts(pdf)
+        c.check("footnote-policy: %s keeps the note with its call" % policy,
+                page_of(texts, "CALLWORD") == page_of(texts, "note0")
+                and page_of(texts, "note0") is not None
+                and "note499" in " ".join(texts),
+                f"call={page_of(texts, 'CALLWORD')} note={page_of(texts, 'note0')} "
+                f"pages={len(texts)}")
 
     return c.done()
 
