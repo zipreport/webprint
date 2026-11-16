@@ -46,6 +46,7 @@ otherwise.
 | 011  | Per-box running-element layouts | P1 | L/XL | 010 | COMPLETE — per-width clones landed 2026-11-01 (patch 0053): nearest ≤ target, no upscale, corner height guard; merged `33d55bf`; native paged 52/52, full 13/13 | — |
 | 012  | Running-content finish (id styles, per-rule widths, side boxes) | P1 | M | 011 | COMPLETE — id-scoped clones, width/min/max candidates, side test 2026-11-01 (patch 0054); native paged 54/54, full 13/13; on `feature/running-content-finish` | — |
 | 013  | True GCPM footnote layout (XL track, gated phases) | P1 | XL | 008 | IN PROGRESS — P0 gaps, P2 styled runs 0058, P2c images 0060, P2b insets 0059 + RTL anchoring 0061, P5 numbering 0062, P1a `footnote-policy` plumbing 0063, P3 verified for supported shapes (push test); next P3 fallback shapes / bidi design | — |
+| 014  | Real footnote calls (generated inline content) | P1 | L | 013 P5 + P2 | PLANNED — premise measured 2026-11-15 (call advance is never reserved: 17.3–38.2 mm identical with/without a note); step 1 is a feasibility spike for synthesised `::footnote-call` content | — |
 
 ## Dependency notes
 

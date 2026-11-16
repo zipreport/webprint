@@ -273,7 +273,7 @@ Still open (documented, not implemented):
   Either way pagination shifts by the call width, so exact-count footnote tests
   change and the slice needs its own plan gate. It is also what a true
   `footnote-policy` and true call placement need, so it belongs with P3 rather
-  than being a drive-by patch.
+  than being a drive-by patch. Tracked as `plans/014-real-footnote-calls.md`.
 - **Vertical/RTL combinations** are untested; vertical notes are a separate
   supported path with their own tests.
 
