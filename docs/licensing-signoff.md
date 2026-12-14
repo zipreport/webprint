@@ -11,7 +11,7 @@ release; record the reviewer and date.
 | WebPrint engine/worker/app | LGPL-2.1-or-later | our code | source + notice |
 | WebKitGTK fork (`libwebkitgtk-6.0`) | LGPL-2.1 (WebCore/JSC), BSD-2 (API) | dynamically linked | source offer + notices, relinkable |
 | WebKitGTK upstream | same as above | base | notices |
-| Paged.js | MIT | vendored JS (`engine/vendor`) | attribution |
+| Paged.js | MIT | vendored JS (`pyzwebkitgtk/src/pyzwebkitgtk/vendor`) | attribution |
 | pypdf | BSD-3-Clause | PDF post-process | attribution |
 | reportlab | BSD-3-Clause | PDF generation helpers | attribution |
 | Ghostscript | AGPL-3.0 | separate process (`gs`) | license text + source offer |
@@ -31,7 +31,7 @@ release; record the reviewer and date.
       from the release.
 - [ ] The fork is distributed as source (patches are not sufficient for the
       LGPL library) or the exact corresponding source is offered.
-- [x] The library is dynamically linked (LGPL relinkability) — `engine/webkit_engine.py`
+- [x] The library is dynamically linked (LGPL relinkability) — `pyzwebkitgtk/src/pyzwebkitgtk/engine.py`
       loads WebKit 6.0 through GObject introspection (`libwebkitgtk-6.0.so`); no static
       link (verified 2026-10-31).
 - [x] No AGPL/GPL tool is linked in-process or bundled into WebPrint binaries —

@@ -38,9 +38,10 @@ jobs:
           python tests/pdf/test_outline_destinations.py
           python tests/pdf/test_overlay.py
 
-  # Full build + suite. Needs a self-hosted runner with Docker and a checkout
-  # of zipreport/zwebkitgtk beside this worktree (../zwebkitgtk, or set
-  # ZWEBKITGTK_DIR); a WebKit build is too large for GitHub-hosted runners.
+  # Full build + suite. Needs a self-hosted runner with Docker and checkouts
+  # of zipreport/zwebkitgtk (../zwebkitgtk, or ZWEBKITGTK_DIR) and
+  # zipreport/pyzwebkitgtk (../pyzwebkitgtk, or PYZWEBKITGTK_DIR) beside this
+  # worktree; a WebKit build is too large for GitHub-hosted runners.
   build-test:
     runs-on: [self-hosted, webkit]
     # Authorization is explicit twice over: the dispatcher must tick

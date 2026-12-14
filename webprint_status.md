@@ -21,9 +21,12 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
   Chrome is the reference competitor (~10–20% faster/slower, both Skia/PDF).
 
 ### 2.2 Engine (`engine/`, `api/`, `scripts/`)
-- `engine/webkit_engine.py`: headless **WebKitGTK** (now **6.0 / GTK4**) print path,
-  vector **Skia/PDF**, embedded/subset fonts, selectable text. `WebKitSession`
-  (reusable view) + `WebKitEngine`. Security policy; `--paged` (Paged.js) fallback.
+- `zipreport/pyzwebkitgtk` (`engine.py`/`target_counter.py` bindings): headless
+  **WebKitGTK** (now **6.0 / GTK4**) print path, vector **Skia/PDF**, embedded/subset
+  fonts, selectable text. `WebKitSession` (reusable view) + `WebKitEngine`. Security
+  policy; `--paged` (Paged.js) fallback. `engine/webkit_engine.py` and
+  `engine/target_counter.py` here are compatibility shims that import the sibling
+  `pyzwebkitgtk` project (mounted at `/pyzwebkitgtk` in the container).
 - `api/webprint_render.py`: CLI (`render in.html -o out.pdf …`).
 - `scripts/`: `bootstrap.sh` (GI typelibs), `webprint.sh` (system 4.1, legacy),
   `webprint6.sh` (the from-source 6.0 build in Docker), `webprint-sandbox.sh`

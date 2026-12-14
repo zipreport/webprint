@@ -1,6 +1,6 @@
 # Pinned ZWebKitGTK artifact consumed by the engine.
 # Source, patch series, build and release tooling live in zipreport/zwebkitgtk
-# under its zwebkitgtk/ directory.
+# under its zwebkitgtk/ directory. Python bindings live in zipreport/pyzwebkitgtk.
 ZWEBKITGTK_REPO=zipreport/zwebkitgtk
 ZWEBKITGTK_REF=zwebkitgtk-2.54.5-r2
 ZWEBKITGTK_VERSION=2.54.5-r2

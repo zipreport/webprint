@@ -12,7 +12,7 @@ Application code is Python; the only C++ lives in the WebKit fork.
                          └──────────────┬───────────────┘
                                         │
                          ┌──────────────▼───────────────┐
-                         │ engine/webkit_engine.py       │
+                         │ pyzwebkitgtk/engine.py        │
                          │  SecurityPolicy               │
                          │  webprint:// bundle scheme    │
                          │  WebKitSession (reused view)  │
@@ -82,7 +82,7 @@ Application code is Python; the only C++ lives in the WebKit fork.
 | `@page` parsing, CSSOM, cascade, named pages | WebCore CSS / `PrintContext` |
 | Margin-box geometry, running content, footnotes | `Source/WebCore/page/PrintContext` |
 | Painting into page margins | `Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk` |
-| Two-pass `target-counter()` orchestration | `engine/target_counter.py` |
+| Two-pass `target-counter()` orchestration | `pyzwebkitgtk/target_counter.py` |
 
 The runtime gate is the `WebPrintPagedMedia` setting; default WebKit behaviour
 is unchanged when it is off.
@@ -91,5 +91,6 @@ is unchanged when it is off.
 
 - `webprint_status.md` — current state, limitations, remaining work.
 - `docs/upstream-proposal.md` — proposed upstream split and open questions.
-- `zipreport/zwebkitgtk` (`zwebkitgtk/UPSTREAM.md`) — pin, fork branches, rebase procedure; `engine/webkit.lock` pins the release here.
+- `zipreport/zwebkitgtk` (`zwebkitgtk/UPSTREAM.md`) — library fork: pin, patches, build/release; `engine/webkit.lock` pins the release here.
+- `zipreport/pyzwebkitgtk` — Python bindings project wrapping ZWebKitGTK.
 - `docs/adr/0001-licensing.md`, `docs/licensing-signoff.md` — licensing.

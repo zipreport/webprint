@@ -9,6 +9,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZWEBKITGTK_DIR="${ZWEBKITGTK_DIR:-$ROOT/../zwebkitgtk}"
+PYZWEBKITGTK_DIR="${PYZWEBKITGTK_DIR:-$ROOT/../pyzwebkitgtk}"
 TOOLS="$ZWEBKITGTK_DIR/zwebkitgtk"
 PIN="$(cat "$TOOLS/PIN")"
 IMAGE="${WEBPRINT_CI_IMAGE:-zwebkitgtk:${PIN}-gtk4-ON}"
@@ -22,8 +23,9 @@ if [ "${WEBPRINT_SKIP_BUILD:-0}" != "1" ]; then
 fi
 docker tag "$IMAGE" "$CI_TAG"
 
+[ -d "$PYZWEBKITGTK_DIR/src/pyzwebkitgtk" ] || { echo "pyzwebkitgtk checkout not found at $PYZWEBKITGTK_DIR (set PYZWEBKITGTK_DIR)" >&2; exit 1; }
 docker rm -f "$CI_NAME" >/dev/null 2>&1 || true
-docker run -d --name "$CI_NAME" -v "$ROOT:/work" "$CI_TAG" sleep infinity
+docker run -d --name "$CI_NAME" -v "$ROOT:/work" -v "$PYZWEBKITGTK_DIR:/pyzwebkitgtk:ro" "$CI_TAG" sleep infinity
 trap 'docker rm -f "$CI_NAME" >/dev/null 2>&1 || true' EXIT
 
 echo "== installing test tooling =="
@@ -36,7 +38,7 @@ docker exec "$CI_NAME" bash -c '
 '
 
 # The image builds into /build (cmake -B /build).
-docker exec -e BUILD_DIR=/build "$CI_NAME" bash /work/engine/setup-runtime.sh
+docker exec -e BUILD_DIR=/build "$CI_NAME" bash /pyzwebkitgtk/scripts/setup-runtime.sh
 docker exec "$CI_NAME" bash /work/scripts/bootstrap-verapdf.sh >/dev/null 2>&1 || true
 
 echo "== running tests =="
@@ -48,6 +50,7 @@ docker exec -w /work \
   -e WEBKIT_DISABLE_DMABUF_RENDERER=1 \
   -e WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
   -e WEBPRINT_PDF_PYTHON=/usr/bin/python3 \
+  -e PYZWEBKITGTK_SRC=/pyzwebkitgtk/src \
   -e LIBGL_ALWAYS_SOFTWARE=1 \
   -e GSK_RENDERER=cairo \
   -e WEBPRINT_STRICT_TESTS=1 \

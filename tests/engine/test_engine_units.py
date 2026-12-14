@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for the engine's pure helpers.
 
-`engine/webkit_engine.py` carries a large amount of CSS/HTML parsing used before
+`pyzwebkitgtk.engine` (via the `engine/webkit_engine.py` shim) carries CSS/HTML parsing used before
 a renderer exists (page-size discovery, multicol normalisation, charset
 decoding). The render modules exercise the happy paths end-to-end; these tests
 cover the helpers directly, including their skip and error branches, with no

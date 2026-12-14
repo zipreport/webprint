@@ -9,14 +9,15 @@ so documents do not need a JavaScript pagination polyfill.
 
 | Path | Contents |
 |---|---|
-| `engine/` | Headless WebKitGTK print engine, warm sessions, `target-counter()` helper, runtime staging (`setup-runtime.sh`) and `webkit.lock` |
+| `engine/` | Compatibility shims (`webkit_engine`, `target_counter`), `webkit.lock` and strategy notes; bindings live in `zipreport/pyzwebkitgtk` |
 | `api/` | `webprint_render.py` command-line interface |
 | `runtime/` | Warm worker (reused view, recycling, overlays, post-processing) |
 | `pdf/` | Outline, metadata/PDF-A post-processing, validation, styled overlay merge |
 | `scripts/` | Build/test/render entry points and the sandbox wrapper |
 | `tests/` | Render, differential, runtime, security and PDF test modules |
 | `benchmark/` | Deterministic corpus, competitor harness and results |
-| `zipreport/zwebkitgtk` | independent ZWebKitGTK fork: source history, 69-patch series, build/release tooling |
+| `zipreport/zwebkitgtk` | ZWebKitGTK library fork: source history, 69-patch series, build/release tooling |
+| `zipreport/pyzwebkitgtk` | Python bindings project: headless print engine, warm sessions, `target-counter()`, runtime staging |
 | `docs/` | Architecture notes, upstream proposal, licensing checklist, ADRs |
 
 Start with [`docs/architecture/overview.md`](docs/architecture/overview.md) for
@@ -29,9 +30,11 @@ The engine links the from-source WebKitGTK build and runs inside its Docker
 image:
 
 ```bash
-# Build the pinned ZWebKitGTK fork image (tooling lives in zipreport/zwebkitgtk;
-# engine/webkit.lock pins the release)
+# Clone/inspect the two sibling projects (expected at ../zwebkitgtk and
+# ../pyzwebkitgtk; scripts also accept ZWEBKITGTK_DIR / PYZWEBKITGTK_DIR)
 git clone git@github.com:zipreport/zwebkitgtk.git ../zwebkitgtk
+git clone git@github.com:zipreport/pyzwebkitgtk.git ../pyzwebkitgtk
+# Build the pinned ZWebKitGTK library fork image (engine/webkit.lock pins the release)
 (cd ../zwebkitgtk/zwebkitgtk && GTK4=ON ./build.sh)
 
 # Render HTML -> PDF

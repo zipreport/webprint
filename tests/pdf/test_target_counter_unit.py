@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for `engine/target_counter.py`.
+"""Unit tests for `target_counter` (pyzwebkitgtk, via the engine shim).
 
 The paged suite covers the integrated behaviour; this covers the small helpers
 directly, including their skip/error branches, with no renderer involved.
