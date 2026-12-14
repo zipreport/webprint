@@ -1,6 +1,6 @@
 # ADR-0001: Licensing
 
-- Status: Accepted (development; revisit before public distribution)
+- Status: Accepted (source release: notices/licenses included; human legal sign-off pending before public distribution)
 - Context: WebPrint is a WebKitGTK fork plus a server-side HTML→PDF engine.
 
 ## Decision
@@ -32,6 +32,7 @@
 
 ## Current status
 
-The repository is used for development only; the notices are
-preparatory. Sign-off (human review) is required before the first public
-release.
+The source release includes `LICENSE`, `THIRD_PARTY_NOTICES.md` and the full
+third-party notices packet in `licenses/`. Sign-off (human legal review) is
+still required before the first public binary/image release; distribution
+guidance is in `THIRD_PARTY_NOTICES.md` and `docs/licensing-signoff.md`.

@@ -11,9 +11,10 @@ release; record the reviewer and date.
 | WebPrint engine/worker/app | LGPL-2.1-or-later | our code | source + notice |
 | WebKitGTK fork (`libwebkitgtk-6.0`) | LGPL-2.1 (WebCore/JSC), BSD-2 (API) | dynamically linked | source offer + notices, relinkable |
 | WebKitGTK upstream | same as above | base | notices |
-| Paged.js | MIT | vendored JS (`pyzwebkitgtk/src/pyzwebkitgtk/vendor`) | attribution |
+| Paged.js | MIT | vendored JS (`pyzwebkitgtk/src/pyzwebkitgtk/vendor`) | attribution + full MIT notice in `licenses/MIT-Paged.js.txt` and package vendor license |
 | pypdf | BSD-3-Clause | PDF post-process | attribution |
-| reportlab | BSD-3-Clause | PDF generation helpers | attribution |
+| reportlab | BSD-3-Clause | PDF generation helpers | attribution (`licenses/BSD-3-Clause-reportlab.txt`) |
+| ZipReport brochure sample | MIT | benchmark corpus B8 | attribution (`licenses/MIT-ZipReport-brochure.txt`) |
 | Ghostscript | AGPL-3.0 | separate process (`gs`) | license text + source offer |
 | veraPDF | GPL-3.0 / MPL-2.0 | separate process/JAR | license text + source offer |
 | poppler (`pdftotext`/`pdfinfo`) | GPL-2.0 | separate process | license text + source offer |
@@ -25,12 +26,15 @@ release; record the reviewer and date.
 - [x] `LICENSE` present and matches the project license (verified 2026-10-31).
 - [x] `THIRD_PARTY_NOTICES.md` lists every component above with its license
       (verified 2026-10-31).
-- [ ] Released artifacts include the notices and license texts for
-      Ghostscript/veraPDF/poppler/Java (separate processes).
-- [ ] Source offer/pointer for the LGPL fork and the GPL/AGPL tools is reachable
-      from the release.
-- [ ] The fork is distributed as source (patches are not sufficient for the
-      LGPL library) or the exact corresponding source is offered.
+- [x] Notices and license texts for the external tools
+      (Ghostscript/veraPDF/poppler/Java) are collected in `licenses/`; source
+      repository release includes `THIRD_PARTY_NOTICES.md` + `licenses/`.
+      (If a binary/container image is published, copy both into that artifact.)
+- [x] Source offer/pointer for the LGPL fork and the GPL/AGPL tools is reachable
+      from `THIRD_PARTY_NOTICES.md` and `README.md`.
+- [x] The fork is distributed as source in `zipreport/zwebkitgtk` (the full
+      repository + patches + upstream tarball pin), not patches alone.
+- [ ] Human legal review completed (maintainer + legal sign-off; not yet done).
 - [x] The library is dynamically linked (LGPL relinkability) — `pyzwebkitgtk/src/pyzwebkitgtk/engine.py`
       loads WebKit 6.0 through GObject introspection (`libwebkitgtk-6.0.so`); no static
       link (verified 2026-10-31).
@@ -41,4 +45,4 @@ release; record the reviewer and date.
       (`f59f3618…5269f`, verified 2026-10-31).
 - [ ] Human legal review completed.
 
-Reviewer: __________________  Date: __________
+Maintainer: __________________  Legal reviewer: __________________  Date: __________

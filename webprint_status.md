@@ -146,8 +146,7 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.5**; older lines archived), 
 `git@github.com:zipreport/webprint.git`. `engine/webkit.lock` pins the fork
 release consumed by the engine.
 
-**The WebKit fork is a git repository:**
-`git@github.com:zipreport/zwebkitgtk.git` (ZWebKitGTK). Current state:
+**The WebKit library fork is `zipreport/zwebkitgtk` (ZWebKitGTK).** Current state:
 
 ```
 master                          integrated fork (2.54.5 base + delta)
@@ -223,7 +222,7 @@ The 69-patch series is grouped by concern rather than as one blob:
 - **`target-counter()`** stays two-pass by design: forward references make a
   single-pass resolution circular.
 - **Upstreaming is not a deliverable for this fork.** `docs/upstream-proposal.md`
-  is kept as an optional artifact; licensing sign-off remains internal.
+  is kept as an optional artifact; human licensing sign-off is pending before public binary/image distribution.
 
 ### Known limitations (deferred)
 
@@ -290,12 +289,12 @@ The 69-patch series is grouped by concern rather than as one blob:
   checkout beside this worktree (`../zwebkitgtk`, or `ZWEBKITGTK_DIR`) with the
   verified tarball in `zwebkitgtk/cache`, and headroom for the WebKit build
   (`ninja -j8` peaks well above 8 GB; set `JOBS=2` on a memory-tight host).
-  The build context must include the tarball — `zwebkitgtk/.dockerignore`
-  deliberately ignores only `build/`. First full image run (2026-11-14): built the pinned
+  The build context must include the tarball — the repository root `.dockerignore`
+  excludes source/build trees while keeping `zwebkitgtk/cache/` and patches. First full image run (2026-11-14): built the pinned
   image and passed **19/19 modules inside it**, with the golden baselines
   matching at zero cell delta; re-run after the footnote patches (0058–0060,
   60-patch series) stays 19/19. Also validated on a dedicated build host
-  (`build-host`, 16 cores) over SSH on the 61-patch series: **19/19**, with the
+  (a dedicated 16-core build host) over SSH on the 61-patch series: **19/19**, with the
   golden baselines matching at `max=0` except one cell at `max=1` (mean 0.0) —
   the tolerance absorbs cross-host rasterisation noise. That host keeps the built
   image, so follow-up runs skip the compile. Latest run (2026-11-16, 68-patch

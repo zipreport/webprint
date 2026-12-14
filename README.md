@@ -21,8 +21,10 @@ so documents do not need a JavaScript pagination polyfill.
 | `docs/` | Architecture notes, upstream proposal, licensing checklist, ADRs |
 
 Start with [`docs/architecture/overview.md`](docs/architecture/overview.md) for
-the component map, and [`webprint_status.md`](webprint_status.md) for the
-current state and remaining work.
+the component map, [`webprint_status.md`](webprint_status.md) for the current
+state, [`SUPPORT.md`](SUPPORT.md) for support and
+[`CONTRIBUTING.md`](CONTRIBUTING.md)/[`SECURITY.md`](SECURITY.md) for
+contribution and vulnerability reporting.
 
 ## Quick start
 
@@ -77,6 +79,10 @@ Known limitations are tracked in [`webprint_status.md`](webprint_status.md) and
 
 ## License
 
-LGPL-2.1-or-later. See `LICENSE`, `THIRD_PARTY_NOTICES.md` and
-`docs/adr/0001-licensing.md`. Redistribution of the WebKitGTK fork must comply
-with the LGPL; complete `docs/licensing-signoff.md` before a public release.
+LGPL-2.1-or-later. See `LICENSE`, `THIRD_PARTY_NOTICES.md`, `licenses/`,
+`docs/adr/0001-licensing.md` and `docs/licensing-signoff.md`. ZWebKitGTK
+(LGPL-2.1-or-later / BSD-2-Clause) is linked dynamically; Ghostscript, veraPDF,
+poppler and Java are invoked as separate processes. Include the notices and
+license texts with any redistributed binary/image and keep the corresponding
+source offer reachable. Public binary/image distribution requires the human
+legal sign-off recorded in `docs/licensing-signoff.md`.

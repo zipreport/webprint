@@ -1,6 +1,8 @@
 # WPT candidates
 
-Skeletons for the parts of the WebPrint delta that are standards-shaped. They
+Skeletons authored for the parts of the WebPrint delta that are
+standards-shaped (not copied from the WPT suite; if upstreamed, follow the
+Web Platform Tests contribution and BSD-3-Clause licensing terms). They
 are **not** run by this repository's CI: WPT print tests need upstream's print
 reftest harness. The files mirror the WPT layout so they can be copied into
 `web-platform-tests/wpt` and submitted with the upstream proposal
