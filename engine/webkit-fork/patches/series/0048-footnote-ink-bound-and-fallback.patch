@@ -1,4 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index 460e9741..0fccecd2 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -58,6 +58,8 @@
@@ -10,7 +11,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  #include "StyleProperties.h"
  #include "StyleRule.h"
  #include "TextRun.h"
-@@ -271,9 +273,9 @@
+@@ -272,9 +274,9 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          // document rect. Keep the document bound when the measurement is not
          // usable so the solver can never emit zero page slices.
          int solverContentEnd = blockDirectionEnd;
@@ -23,7 +24,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  
          Vector<std::pair<int, float>> footnoteEntries; // document top, measured height
          for (auto& entry : m_footnotes)
-@@ -339,11 +341,27 @@
+@@ -340,11 +342,27 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
              }
  
              if (!converged) {
@@ -55,7 +56,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
              } else {
                  m_pageRects.clear();
                  int pageLogicalLeft = inlineDirectionEnd > inlineDirectionStart
-@@ -857,16 +875,22 @@
+@@ -858,16 +876,22 @@ static bool isFootnoteStyle(const Style::ComputedStyle& style)
      return false;
  }
  
@@ -85,7 +86,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  
      std::function<void(RenderObject&)> walk = [&](RenderObject& object) {
          if (is<RenderView>(object)) {
-@@ -874,29 +898,41 @@
+@@ -875,29 +899,41 @@ int PrintContext::measuredContentBlockEnd(RenderView& view) const
          } else if (auto* renderElement = dynamicDowncast<RenderElement>(object)) {
              if (isFootnoteStyle(renderElement->style()))
                  return;
@@ -143,9 +144,10 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
          return viewportBottom;
      return measured;
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+index 969657dc..2bea8fdf 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
-@@ -259,7 +259,7 @@
+@@ -259,7 +259,7 @@ private:
      void collectFootnoteData(float contentWidth);
      void measureFootnoteLines(Footnote&, float contentWidthCssPx) const;
      bool footnoteReflowSupported() const;
@@ -155,9 +157,10 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      float m_basePageHeight { 0 }; // layout px
      bool m_oneTilePerPage { false };
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 1f345d8b..2f66aa3a 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -1062,21 +1062,24 @@
+@@ -1062,21 +1062,24 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                          totalHeight += fn.lines.size() * fn.lineSpacing * layoutToDevice;
                      float startY = usableBottom;
                      float footnoteScale = 1.0f;
@@ -190,7 +193,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                              startY = contentBottom;
                          }
                      }
-@@ -1086,6 +1089,9 @@
+@@ -1086,6 +1089,9 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      if (!fallback)
                          graphicsContext.clip(FloatRect(contentLeft, usableBottom,
                              contentRight - contentLeft, std::max(0.0f, contentBottom - usableBottom)));

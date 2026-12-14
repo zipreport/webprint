@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h b/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
-index 5c1ccb6..55c8f93 100644
+index 5c1ccb6c..55c8f936 100644
 --- a/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
 +++ b/Source/WebCore/layout/integration/inline/LayoutIntegrationLineLayout.h
 @@ -149,6 +149,8 @@ public:
@@ -12,7 +12,7 @@ index 5c1ccb6..55c8f93 100644
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 2a88eeb..0a1b030 100644
+index ed03af01..89ab242a 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -47,7 +47,12 @@
@@ -136,7 +136,7 @@ index 2a88eeb..0a1b030 100644
                                  m_runningStringStyles.set(entry.name, WTF::move(runningStyle));
                              }
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index 6716492..eec872e 100644
+index 6716492c..eec872e4 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -87,6 +87,10 @@ public:
@@ -151,7 +151,7 @@ index 6716492..eec872e 100644
          float fontWeight { 0 };
          String family;
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index 48940e6..fc25a43 100644
+index 48940e61..fc25a439 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -694,6 +694,74 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

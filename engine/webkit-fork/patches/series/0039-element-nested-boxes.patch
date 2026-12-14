@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index c4bbb5b..2a88eeb 100644
+index 6df016dd..ed03af01 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -1050,11 +1050,52 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -83,7 +83,7 @@ index c4bbb5b..2a88eeb 100644
                      if (isSpecified(CSSPropertyFontSize))
                          previous.fontSize = box.fontSize;
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index 577c76f..6716492 100644
+index 577c76f8..6716492c 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -94,6 +94,22 @@ public:
@@ -126,7 +126,7 @@ index 577c76f..6716492 100644
      mutable HashMap<AtomString, RunningStyle> m_runningStringStyles;
      mutable HashMap<AtomString, Vector<RunningTextRun>> m_runningStringRuns;
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index 0f3df01..48940e6 100644
+index 0f3df01b..48940e61 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -781,14 +781,32 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

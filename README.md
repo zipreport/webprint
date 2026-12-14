@@ -29,7 +29,7 @@ The engine links the from-source WebKitGTK build and runs inside its Docker
 image:
 
 ```bash
-# Build WebKitGTK 2.54.1 with the WebPrint patch series (Docker)
+# Build the pinned WebKitGTK release (engine/webkit-fork/PIN) with the series
 cd engine/webkit-fork && GTK4=ON ./build.sh
 
 # Render HTML -> PDF

@@ -1,20 +1,8 @@
-From 654f468e86b5ece5f3e48765141c93c6b4f79e2f Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sat, 17 Oct 2026 03:28:22 +0100
-Subject: [PATCH 04/26] css: keep margin-box-only @page rules
-
-PageRuleCollector dropped any @page whose declaration block was empty, which
-also discarded rules that carry only margin at-rules (they are child rules, not
-declarations). A margin-box-only @page now matches and paints.
----
- Source/WebCore/style/PageRuleCollector.cpp | 5 +++--
- 1 file changed, 3 insertions(+), 2 deletions(-)
-
 diff --git a/Source/WebCore/style/PageRuleCollector.cpp b/Source/WebCore/style/PageRuleCollector.cpp
-index 92eba1ff..be75a95b 100644
+index 2c913515..5b0f21a1 100644
 --- a/Source/WebCore/style/PageRuleCollector.cpp
 +++ b/Source/WebCore/style/PageRuleCollector.cpp
-@@ -121,9 +121,10 @@ void PageRuleCollector::matchPageRulesForList(Vector<StyleRulePage*>& matchedRul
+@@ -119,9 +119,10 @@ void PageRuleCollector::matchPageRulesForList(Vector<Ref<StyleRulePage>>& matche
          if (!checkPageSelectorComponents(rule->selector(), isLeftPage, isFirstPage, pageName))
              continue;
  
@@ -27,6 +15,3 @@ index 92eba1ff..be75a95b 100644
              continue;
  
          // Add this rule to our list of matched rules.
--- 
-2.53.0
-

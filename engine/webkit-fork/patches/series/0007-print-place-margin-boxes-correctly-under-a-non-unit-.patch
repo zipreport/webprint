@@ -1,13 +1,3 @@
-From 4bea183c9814efa1545f7c3e4e068f5cf1391df2 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sat, 17 Oct 2026 04:07:40 +0100
-Subject: [PATCH 07/26] print: place margin boxes correctly under a non-unit
- print scale
-
----
- .../WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp  | 12 ++++++++++++
- 1 file changed, 12 insertions(+)
-
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 index 84d047cf..e6ce328a 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
@@ -31,6 +21,3 @@ index 84d047cf..e6ce328a 100644
  
          auto boxes = m_printContext->marginBoxesForPage(pageNumber, m_numberOfPagesToPrint);
          if (!boxes.isEmpty()) {
--- 
-2.53.0
-

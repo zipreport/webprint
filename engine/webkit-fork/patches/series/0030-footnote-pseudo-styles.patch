@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/cssjit/SelectorCompiler.cpp b/Source/WebCore/cssjit/SelectorCompiler.cpp
-index 2efc075..acc495a 100644
+index 2efc0750..acc495a2 100644
 --- a/Source/WebCore/cssjit/SelectorCompiler.cpp
 +++ b/Source/WebCore/cssjit/SelectorCompiler.cpp
 @@ -1612,6 +1612,8 @@ static FunctionType constructFragmentsInternal(const CSSSelector& rootSelector,
@@ -12,7 +12,7 @@ index 2efc075..acc495a 100644
              case CSSSelector::PseudoElement::Part:
              case CSSSelector::PseudoElement::Slotted:
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 5aeff3f..00cbf80 100644
+index aa3bfe2e..5d79d93a 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,6 +27,7 @@
@@ -87,7 +87,7 @@ index 5aeff3f..00cbf80 100644
                  footnote.callY = rect.y() - pageRect.y();
                  footnote.layoutPageWidth = pageRect.width();
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index a3b95bd..4cf51cb 100644
+index a3b95bdf..4cf51cb1 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -106,6 +106,9 @@ public:
@@ -101,7 +101,7 @@ index a3b95bd..4cf51cb 100644
          // so the caller can place the superscript marker.
          float callX { 0 };
 diff --git a/Source/WebCore/rendering/style/RenderStyleConstants.h b/Source/WebCore/rendering/style/RenderStyleConstants.h
-index 848e694..3eda8d0 100644
+index 848e6946..3eda8d07 100644
 --- a/Source/WebCore/rendering/style/RenderStyleConstants.h
 +++ b/Source/WebCore/rendering/style/RenderStyleConstants.h
 @@ -94,6 +94,8 @@ enum class PseudoElementType : uint8_t {
@@ -114,7 +114,7 @@ index 848e694..3eda8d0 100644
      PseudoElementType::Highlight,
      PseudoElementType::Marker,
 diff --git a/Source/WebCore/style/computed/StyleComputedStyleBase.h b/Source/WebCore/style/computed/StyleComputedStyleBase.h
-index a640a07..ccea8bf 100644
+index a640a07f..ccea8bf0 100644
 --- a/Source/WebCore/style/computed/StyleComputedStyleBase.h
 +++ b/Source/WebCore/style/computed/StyleComputedStyleBase.h
 @@ -448,7 +448,7 @@ using WebkitBoxFlex = Number<CSS::All, float>;
@@ -127,7 +127,7 @@ index a640a07..ccea8bf 100644
  constexpr auto TextTransformBits = 6;
  constexpr auto PseudoElementTypeBits = 5;
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index 59d34ec..a7b29ac 100644
+index 59d34ecb..a7b29acc 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -729,10 +729,8 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

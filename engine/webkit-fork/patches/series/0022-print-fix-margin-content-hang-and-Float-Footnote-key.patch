@@ -1,20 +1,5 @@
-From 2d9802fc33448312f307367602b5c968b5345790 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Mon, 19 Oct 2026 18:12:01 +0100
-Subject: [PATCH 22/26] print: fix margin-content hang and Float::Footnote
- keyword mapping
-
-- marginContentText: advance past unmatched characters (e.g. the "/" between
-  content and alt text); previously an infinite loop.
-- Add CASE(Footnote) to the Float keyword mapping so float: footnote converts
-  instead of asserting/returning none.
----
- Source/WebCore/page/PrintContext.cpp                       | 7 +++++--
- .../style/values/primitives/StyleKeyword+Mappings.h        | 2 +-
- 2 files changed, 6 insertions(+), 3 deletions(-)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 3bd2a9d2..4d2e7318 100644
+index 3ce75d9c..8e1938c3 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -439,12 +439,15 @@ static String marginContentText(const StyleRuleMargin& margin, int pageIndex, si
@@ -48,6 +33,3 @@ index c4f56263..9ee12cb7 100644
  DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
  #undef TYPE
  #undef FOR_EACH
--- 
-2.53.0
-

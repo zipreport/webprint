@@ -1,23 +1,8 @@
-diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
---- a/Source/WebCore/page/PrintContext.h
-+++ b/Source/WebCore/page/PrintContext.h
-@@ -197,7 +197,11 @@
-         // One line model shared by the reservation solver and the painter.
-         // Continuation parts carry a subset of `lines`; only part 0 draws the
-         // call marker and owns the page-local call coordinates.
--        Vector<String> lines;
-+        // Each line is a list of styled runs so the painter can keep inline
-+        // bold/italic/colour instead of flattening the note to one font.
-+        Vector<Vector<RunningTextRun>> lines;
-+        // Source runs (marker + the note's inline content) before wrapping.
-+        Vector<RunningTextRun> runs;
-         float lineSpacing { 0 };   // layout px
-         float paintFontSize { 0 }; // CSS px after shrink
-         float reservedHeight { 0 }; // layout px actually reserved for this note
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index f9723b1a..6102197d 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -1333,6 +1333,34 @@
+@@ -1333,6 +1333,34 @@ static void applyFootnotePseudo(Element& element, PseudoElementType type, PrintC
          box.fontStyle = "italic"_s;
  }
  
@@ -52,7 +37,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  void PrintContext::measureFootnoteLines(Footnote& footnote, float contentWidthCssPx) const
  {
      // Marker font in CSS/layout px. The same values drive the painter, so
-@@ -1361,37 +1389,81 @@
+@@ -1361,37 +1389,81 @@ void PrintContext::measureFootnoteLines(Footnote& footnote, float contentWidthCs
      footnote.lineSpacing = font.metricsOfPrimaryFont().lineSpacing();
      footnote.lines.clear();
  
@@ -144,18 +129,16 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
 +            flush();
 +            token.width = wordWidth;
              currentWidth = wordWidth;
--        }
--    }
++            line.append(token);
+         }
+     }
 -    if (!current.isEmpty())
 -        footnote.lines.append(current);
-+            line.append(token);
-+        }
-+    }
 +    flush();
  
      footnote.reservedHeight = footnote.lines.size() * footnote.lineSpacing;
  }
-@@ -1433,6 +1505,24 @@
+@@ -1433,6 +1505,24 @@ void PrintContext::collectFootnoteData(float contentWidth)
                      applyFootnotePseudo(*element, PseudoElementType::FootnoteCall, footnote.call, number, String::number(number));
                      applyFootnotePseudo(*element, PseudoElementType::FootnoteMarker, footnote.marker, number,
                          makeString(String::number(number), ". "_s));
@@ -180,7 +163,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  }
                  measureFootnoteLines(footnote, contentWidth);
  
-@@ -1704,7 +1794,7 @@
+@@ -1704,7 +1794,7 @@ void PrintContext::computeFootnotes() const
                      for (auto& line : footnote.lines) {
                          if (!text.isEmpty())
                              text.append(' ');
@@ -189,10 +172,28 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                      }
                  }
                  if (!lineCount)
+diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+index 9103c405..9aa66bf0 100644
+--- a/Source/WebCore/page/PrintContext.h
++++ b/Source/WebCore/page/PrintContext.h
+@@ -197,7 +197,11 @@ public:
+         // One line model shared by the reservation solver and the painter.
+         // Continuation parts carry a subset of `lines`; only part 0 draws the
+         // call marker and owns the page-local call coordinates.
+-        Vector<String> lines;
++        // Each line is a list of styled runs so the painter can keep inline
++        // bold/italic/colour instead of flattening the note to one font.
++        Vector<Vector<RunningTextRun>> lines;
++        // Source runs (marker + the note's inline content) before wrapping.
++        Vector<RunningTextRun> runs;
+         float lineSpacing { 0 };   // layout px
+         float paintFontSize { 0 }; // CSS px after shrink
+         float reservedHeight { 0 }; // layout px actually reserved for this note
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index c865031d..2b63ac50 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -1244,7 +1244,27 @@
+@@ -1244,7 +1244,27 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                                  truncated = true;
                                  break;
                              }

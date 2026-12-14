@@ -1,21 +1,5 @@
-From a3fba809cf29d2d0ff913407a53663496acbfa91 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Mon, 19 Oct 2026 18:42:54 +0100
-Subject: [PATCH 24/26] print: draw margin boxes in page-device space; cheaper
- blank scan
-
-- Margin boxes/footnotes are drawn with an identity canvas matrix (page-device
-  coordinates) for the non-rotated, non-N-up path, so print scale no longer
-  offsets them; the legacy transform path remains for rotation/N-up.
-- Blank/page-name detection now visits only the pages a box intersects
-  (std::lower_bound) instead of scanning every page per element.
----
- Source/WebCore/page/PrintContext.cpp          | 22 +++++++++------
- .../WebPage/gtk/WebPrintOperationGtk.cpp      | 28 +++++++++----------
- 2 files changed, 28 insertions(+), 22 deletions(-)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 934c9964..6e1bd612 100644
+index fe5ef275..52c3b374 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -736,14 +736,20 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -106,6 +90,3 @@ index b79005e5..4a68cf89 100644
      m_pageCanvas->restore();
      endPage(recorder);
  }
--- 
-2.53.0
-

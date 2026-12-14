@@ -1,34 +1,3 @@
-From d922fd391cfa258a008be48723f1a4d01ccfb4f5 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sun, 18 Oct 2026 17:34:28 +0100
-Subject: [PATCH 11/26] css,print: implement named pages (page: name selects
- @page name)
-
-- Add a computed Style::PageName type (auto | <custom-ident>) with its parser
-  consumePageName, conversion/serialisation, storage in NonInheritedRareData,
-  and the required header/registration plumbing.
-- PrintContext maps each page to the page name of the element covering it and
-  passes it to PageRuleCollector, so @page <name> margin boxes/size apply.
-- API is per-tree (2.52.6 CSSPrimitiveValue vs 2.54.1 typed values).
----
- Source/WebCore/Headers.cmake                  |  1 +
- Source/WebCore/Sources.txt                    |  1 +
- Source/WebCore/css/CSSProperties.json         | 18 +++---
- .../CSSPropertyParserConsumer+Content.cpp     | 14 +++++
- .../CSSPropertyParserConsumer+Content.h       |  1 +
- Source/WebCore/page/PrintContext.cpp          | 11 +++-
- Source/WebCore/page/PrintContext.h            |  1 +
- Source/WebCore/style/PageRuleCollector.cpp    |  4 +-
- Source/WebCore/style/PageRuleCollector.h      |  2 +-
- .../style/computed/StyleComputedStyleBase.h   |  1 +
- .../data/StyleNonInheritedRareData.cpp        |  4 ++
- .../computed/data/StyleNonInheritedRareData.h |  2 +
- .../style/values/content/StylePageName.cpp    | 57 ++++++++++++++++++
- .../style/values/content/StylePageName.h      | 59 +++++++++++++++++++
- 14 files changed, 164 insertions(+), 12 deletions(-)
- create mode 100644 Source/WebCore/style/values/content/StylePageName.cpp
- create mode 100644 Source/WebCore/style/values/content/StylePageName.h
-
 diff --git a/Source/WebCore/Headers.cmake b/Source/WebCore/Headers.cmake
 index 3b714c42..26f6bb8b 100644
 --- a/Source/WebCore/Headers.cmake
@@ -42,10 +11,10 @@ index 3b714c42..26f6bb8b 100644
  
      style/values/counter-styles/StyleCounterStyle.h
 diff --git a/Source/WebCore/Sources.txt b/Source/WebCore/Sources.txt
-index fa20de1a..a5a53ceb 100644
+index 24b56fa7..d141a0fc 100644
 --- a/Source/WebCore/Sources.txt
 +++ b/Source/WebCore/Sources.txt
-@@ -5398,3 +5398,4 @@ JSXRWebGLBinding.cpp
+@@ -5397,3 +5397,4 @@ JSXRWebGLBinding.cpp
  JSXRWebGLLayerInit.cpp
  JSXRWebGLSubImage.cpp
  JSXSLTProcessor.cpp
@@ -128,7 +97,7 @@ index c4dd6c43..d06ab59e 100644
  } // namespace CSSPropertyParserHelpers
  } // namespace WebCore
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 8586a66d..421a467e 100644
+index 826a402b..e202d1ce 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -513,6 +513,7 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -180,7 +149,7 @@ index fa3bc3ad..b1fd2a4a 100644
  
  } // namespace WebCore
 diff --git a/Source/WebCore/style/PageRuleCollector.cpp b/Source/WebCore/style/PageRuleCollector.cpp
-index 7d1a47f6..396837fc 100644
+index 8601884d..c8a2347e 100644
 --- a/Source/WebCore/style/PageRuleCollector.cpp
 +++ b/Source/WebCore/style/PageRuleCollector.cpp
 @@ -61,11 +61,11 @@ WTF::String PageRuleCollector::pageName(int /* pageIndex */) const
@@ -198,7 +167,7 @@ index 7d1a47f6..396837fc 100644
      matchPageRules(protect(UserAgentStyle::defaultPrintStyle), isLeft, isFirst, page, isBlankPage, pageIndex);
      matchPageRules(protect(m_ruleSets.userStyle()), isLeft, isFirst, page, isBlankPage, pageIndex);
 diff --git a/Source/WebCore/style/PageRuleCollector.h b/Source/WebCore/style/PageRuleCollector.h
-index 60ba0be5..3df1f9a4 100644
+index e0b187e4..230335dd 100644
 --- a/Source/WebCore/style/PageRuleCollector.h
 +++ b/Source/WebCore/style/PageRuleCollector.h
 @@ -39,7 +39,7 @@ public:
@@ -209,7 +178,7 @@ index 60ba0be5..3df1f9a4 100644
 +    void matchAllPageRules(int pageIndex, bool isBlankPage = false, const WTF::String& pageNameOverride = nullString());
      const MatchResult& matchResult() const LIFETIME_BOUND { return m_result; }
  
-     const Vector<StyleRulePage*>& matchedPageRules() const { return m_matchedPageRules; }
+     const Vector<Ref<StyleRulePage>>& matchedPageRules() const { return m_matchedPageRules; }
 diff --git a/Source/WebCore/style/computed/StyleComputedStyleBase.h b/Source/WebCore/style/computed/StyleComputedStyleBase.h
 index ebbb9e23..a640a07f 100644
 --- a/Source/WebCore/style/computed/StyleComputedStyleBase.h
@@ -406,6 +375,3 @@ index 00000000..efa3d0eb
 +} // namespace WebCore
 +
 +DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::PageName)
--- 
-2.53.0
-

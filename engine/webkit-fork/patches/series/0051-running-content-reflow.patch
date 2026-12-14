@@ -1,4 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index ebcc025d..37e33406 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -75,6 +75,7 @@
@@ -9,7 +10,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  #include "StyleDocumentScope.h"
  #include "StylePrimitiveNumericTypes+Evaluation.h"
  #include "StyleResolver.h"
-@@ -389,6 +390,7 @@
+@@ -389,6 +390,7 @@ void PrintContext::begin(float width, float height)
      // Print parameters can change on reuse: drop per-print caches.
      m_runningStringsComputed = false;
      m_runningStringEntries.clear();
@@ -17,7 +18,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      m_pageBlankComputed = false;
      m_pageBlank.clear();
      m_pageNames.clear();
-@@ -1030,6 +1032,19 @@
+@@ -1030,6 +1032,19 @@ static void collectRunningTextRuns(Node& node, const Style::ComputedStyle& style
                      }
                  }
              }
@@ -37,7 +38,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
          }
          auto before = runs.size();
          if (!handledImage && !handledLineBreak)
-@@ -1559,6 +1574,9 @@
+@@ -1559,6 +1574,9 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
                                  if (auto* element = renderElement->element()) {
                                      if (auto* renderStyle = element->renderStyle())
                                          collectRunningTextRuns(*element, *renderStyle, runs);
@@ -47,7 +48,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                                      if (auto* rootBox = element->renderBox()) {
                                          auto rootRect = rootBox->absoluteBoundingBoxRect();
                                      // Exact print-layout text positions (the
-@@ -1679,14 +1697,33 @@
+@@ -1679,14 +1697,33 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
                                              bool hasBox = nested.background.isValid()
                                                  || nested.borderTop > 0 || nested.borderRight > 0
                                                  || nested.borderBottom > 0 || nested.borderLeft > 0;
@@ -83,7 +84,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                                  }
                                  m_runningStringStyles.set(entry.name, WTF::move(runningStyle));
                              }
-@@ -1891,9 +1928,12 @@
+@@ -1891,9 +1928,12 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
                                  box.contentWidth = std::max(box.backgroundWidth, runningStyle.contentWidth);
                                  box.contentHeight = std::max(box.backgroundHeight, runningStyle.contentHeight);
                              }
@@ -97,9 +98,10 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  }
                  if (auto it = boxIndexByName.find(name); it != boxIndexByName.end()) {
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+index 0d7c6ee0..7256b2c1 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
-@@ -138,7 +138,10 @@
+@@ -138,7 +138,10 @@ public:
          float minHeight { 0 };
          float maxHeight { 0 };
          // Styled runs for `content: element(name)` (empty = paint `text`).
@@ -110,7 +112,7 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
          // The running element's own background box (natural CSS px).
          Color background;
          float backgroundWidth { 0 };
-@@ -147,6 +150,10 @@
+@@ -147,6 +150,10 @@ public:
          RenderBox* renderer { nullptr };
          float contentWidth { 0 };
          float contentHeight { 0 };
@@ -121,7 +123,7 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      };
      WEBCORE_EXPORT Vector<MarginBox> marginBoxesForPage(int pageIndex, size_t totalPages) const;
      WEBCORE_EXPORT WritingMode pageWritingMode() const;
-@@ -256,9 +263,11 @@
+@@ -256,9 +263,11 @@ private:
          RenderBox* renderer { nullptr };
          float contentWidth { 0 };
          float contentHeight { 0 };
@@ -134,9 +136,10 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      mutable bool m_pageBlankComputed { false };
      mutable Vector<bool> m_pageBlank;
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 5395d44a..c7bc4396 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -761,7 +761,13 @@
+@@ -761,7 +761,13 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                  // layout in one path.
                  bool hasPositionedRuns = !box.runs.isEmpty() && box.runs.first().positioned;
                  bool subtreeFits = maxLength <= 0 || contentWidth <= maxLength + 1.0f;
@@ -151,7 +154,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
                          : (anchor == Anchor::Right ? -rootWidth : 0.0f);
                      float rootTop = -rootHeight / 2.0f;
-@@ -787,7 +793,7 @@
+@@ -787,7 +793,7 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      box.renderer->paint(foregroundInfo, paintOffset);
                      return;
                  }
@@ -160,7 +163,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
                          : (anchor == Anchor::Right ? -rootWidth : 0.0f);
                      float rootTop = -rootHeight / 2.0f;
-@@ -799,7 +805,11 @@
+@@ -799,7 +805,11 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                          graphicsContext.rotate(radians);
                      if (fitScale != 1.0f)
                          graphicsContext.scale(fitScale);
@@ -172,7 +175,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                          if (run.image) {
                              graphicsContext.drawImage(*run.image,
                                  FloatRect(rootLeft + run.x * scaleX, rootTop + run.y * scaleY,
-@@ -814,7 +824,8 @@
+@@ -814,7 +824,8 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      }
                      return;
                  }
@@ -182,7 +185,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      // Styled runs (content: element(name)): wrap across runs,
                      // keeping each segment's font and colour.
                      struct Segment {
-@@ -833,15 +844,15 @@
+@@ -833,15 +844,15 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      };
                      Vector<FontCascade> runFonts;
                      Vector<float> runSizes;
@@ -201,7 +204,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                          if (run.lineBreak) {
                              if (lineHasContent) {
                                  lines.append(WTF::move(currentLine));
-@@ -903,12 +914,28 @@
+@@ -903,12 +914,28 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      if (!lines.isEmpty())
                          startBaseline = -(totalHeight - lines[0].maxFontSize * 1.2f) / 2.0f + lines[0].maxFontSize * 0.35f;
  
@@ -230,7 +233,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      float scaleX = static_cast<float>(m_xDPI) / 96.0f;
                      float scaleY = static_cast<float>(m_yDPI) / 96.0f;
                      float rootWidth = box.backgroundWidth * scaleX;
-@@ -916,6 +943,18 @@
+@@ -916,6 +943,18 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
                          : (anchor == Anchor::Right ? -rootWidth : 0.0f);
                      float rootTop = -rootHeight / 2.0f;

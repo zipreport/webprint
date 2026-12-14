@@ -1,19 +1,3 @@
-From 9ff350421644710f8c0b4356fad1cff137f1e71c Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sat, 17 Oct 2026 16:29:13 +0100
-Subject: [PATCH 10/26] css,print: WebPrintPagedMedia setting and gate string()
- to page context
-
-- Add a WebPrintPagedMedia WebCore setting (default on) and gate the native
-  margin-box paint behind it.
-- Only parse string() in a @page or margin-box rule (currentRule Page/Margin);
-  on an element it is now invalid instead of rendering literal text.
----
- .../css/parser/CSSPropertyParserConsumer+Content.cpp        | 3 +++
- Source/WebCore/page/Settings.yaml                           | 6 ++++++
- .../WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp  | 3 ++-
- 3 files changed, 11 insertions(+), 1 deletion(-)
-
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 index f9166974..d5b24cda 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
@@ -66,6 +50,3 @@ index 03152fc1..5c0e6ff0 100644
          using namespace WebCore;
          double marginLeftPx = gtk_page_setup_get_left_margin(m_pageSetup.get(), GTK_UNIT_INCH) * m_xDPI;
          double marginTopPx = gtk_page_setup_get_top_margin(m_pageSetup.get(), GTK_UNIT_INCH) * m_yDPI;
--- 
-2.53.0
-

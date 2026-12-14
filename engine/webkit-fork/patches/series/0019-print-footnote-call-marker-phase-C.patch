@@ -1,18 +1,5 @@
-From fbe51d31e34e71d541378638c6fe7f4884ac93cb Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Mon, 19 Oct 2026 14:47:45 +0100
-Subject: [PATCH 19/26] print: footnote call marker (phase C)
-
-Record each footnote call position (page-local layout coords + layout page
-size) and draw a superscript number at the reference point.
----
- Source/WebCore/page/PrintContext.cpp              | 13 +++++++++++--
- Source/WebCore/page/PrintContext.h                |  6 ++++++
- .../WebPage/gtk/WebPrintOperationGtk.cpp          | 15 +++++++++++++++
- 3 files changed, 32 insertions(+), 2 deletions(-)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 80dc72ca..7b352e32 100644
+index aea6bba2..5e759c0a 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -516,7 +516,8 @@ void PrintContext::computeFootnotes() const
@@ -85,6 +72,3 @@ index e7315d53..3bb7d544 100644
              }
          }
      }
--- 
-2.53.0
-

@@ -1,21 +1,5 @@
-From 1f8fc3febd5da4a24c72217fad4f3d1b196a46d2 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sat, 17 Oct 2026 04:07:39 +0100
-Subject: [PATCH 06/26] css,print: cache string-set per print; render margin
- content by tokens
-
-- Collect string-set entries once per PrintContext instead of walking the
-  whole render tree for every printed page (removes O(pages x nodes) cost).
-- Render margin-box  by scanning tokens (quoted strings + counter()/
-  string()); the previous global string replacement corrupted literal quotes
-  and text containing .
----
- Source/WebCore/page/PrintContext.cpp | 130 ++++++++++++++++-----------
- Source/WebCore/page/PrintContext.h   |   7 ++
- 2 files changed, 85 insertions(+), 52 deletions(-)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 5de89cf9..65a68650 100644
+index 5271d46c..905d15e4 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -43,7 +43,9 @@
@@ -207,6 +191,3 @@ index 1228a9a3..e53bcd69 100644
  };
  
  } // namespace WebCore
--- 
-2.53.0
-

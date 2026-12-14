@@ -1,7 +1,8 @@
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 9ad4f44f..e7865b18 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -696,11 +696,18 @@
+@@ -696,11 +696,18 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                  FontCascade font = makeFont(fpx, family, box.fontWeight, box.fontStyle);
  
                  // Background/border boxes always paint (positioned or flowed).
@@ -24,7 +25,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
                          : (anchor == Anchor::Right ? -rootWidth : 0.0f);
                      float rootTop = -rootHeight / 2.0f;
-@@ -710,6 +717,8 @@
+@@ -710,6 +717,8 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      graphicsContext.translate(x, y);
                      if (radians)
                          graphicsContext.rotate(radians);
@@ -33,7 +34,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      for (auto& nested : box.nestedBoxes) {
                          float boxLeft = rootLeft + nested.x * scaleX;
                          float boxTop = rootTop + nested.y * scaleY;
-@@ -731,26 +740,29 @@
+@@ -731,26 +740,29 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                          fillBorder(boxLeft + boxWidth - rightBorder, boxTop, rightBorder, boxHeight, nested.borderRightColor);
                      }
                  }
@@ -72,7 +73,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      auto absoluteRect = box.renderer->absoluteBoundingBoxRect();
                      auto paintOffset = LayoutPoint(-absoluteRect.x(), -absoluteRect.y());
                      PaintInfo backgroundInfo(graphicsContext, LayoutRect::infiniteRect(), PaintPhase::BlockBackground,
-@@ -764,12 +776,7 @@
+@@ -764,12 +776,7 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      box.renderer->paint(foregroundInfo, paintOffset);
                      return;
                  }
@@ -86,7 +87,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
                          : (anchor == Anchor::Right ? -rootWidth : 0.0f);
                      float rootTop = -rootHeight / 2.0f;
-@@ -779,6 +786,8 @@
+@@ -779,6 +786,8 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      graphicsContext.translate(x, y);
                      if (radians)
                          graphicsContext.rotate(radians);

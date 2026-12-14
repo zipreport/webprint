@@ -1,7 +1,8 @@
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
+index 199b7786..d39840dd 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-@@ -6991,6 +6991,11 @@
+@@ -7008,6 +7008,11 @@ void WebPage::beginPrinting(FrameIdentifier frameID, const PrintInfo& printInfo)
      {
          float css = 96.0f / 72.0f;
          float full = printInfo.availablePaperWidth * css;

@@ -1,4 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index c92f1bd8..dc478bf0 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -61,8 +61,10 @@
@@ -12,7 +13,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  #include "TextRun.h"
  #include <cstdio>
  #include <cstdlib>
-@@ -421,6 +423,8 @@
+@@ -421,6 +423,8 @@ static bool runningElementNeedsSubtreeLayout(RenderBox& root)
      return hasNestedBlock(root);
  }
  
@@ -21,20 +22,20 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  void PrintContext::restoreRunningElementStyles()
  {
      for (auto& entry : m_runningElementStyles) {
-@@ -481,6 +485,12 @@
+@@ -480,6 +484,12 @@ void PrintContext::begin(float width, float height)
+     // narrower author content keeps its width. Styles are restored in end().
      restoreRunningElementStyles();
      if (m_runningElementWidth > 0) {
-         if (auto* document = frame->document()) {
++        if (auto* document = frame->document()) {
 +            // Plan 012: include per-rule width/min/max candidates so a margin
 +            // rule's width override gets its own capture.
 +            addRunningWidthCandidates(*document, width * (96.0f / 72.0f),
 +                height * (96.0f / 72.0f), m_runningElementWidths);
 +        }
-+        if (auto* document = frame->document()) {
+         if (auto* document = frame->document()) {
              Vector<std::pair<RefPtr<Element>, String>> cloneSources;
              std::function<void(Element&)> constrain = [&](Element& element) {
-                 if (auto* renderStyle = element.renderStyle()) {
-@@ -533,7 +543,8 @@
+@@ -533,7 +543,8 @@ void PrintContext::begin(float width, float height)
                      RefPtr<Element> clone = dynamicDowncast<Element>(cloneNode.get());
                      if (!clone)
                          continue;
@@ -44,7 +45,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                      String original = clone->getAttribute(HTMLNames::styleAttr);
                      StringBuilder style;
                      style.append(original);
-@@ -969,6 +980,52 @@
+@@ -969,6 +980,52 @@ static Vector<std::pair<CSSPropertyID, String>> expandFontShorthand(const String
  
  } // namespace
  
@@ -69,7 +70,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
 +    auto scan = [&](Style::RuleSet* rules) {
 +        if (!rules)
 +            return;
-+        for (auto* pageRule : rules->pageRules()) {
++        for (auto& pageRule : rules->pageRules()) {
 +            for (auto& child : pageRule->childRules()) {
 +                auto* margin = dynamicDowncast<StyleRuleMargin>(child.ptr());
 +                if (!margin)
@@ -98,9 +99,10 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  {
      if (!m_targetPagesComputed)
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index e4cd77e7..c865031d 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -684,17 +684,16 @@
+@@ -684,17 +684,16 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                          targetWidth = box.maxWidth;
                      if (box.minWidth > 0 && targetWidth < box.minWidth)
                          targetWidth = box.minWidth;
@@ -126,7 +128,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      if (!chosen)
                          chosen = &box.layouts.last();
                      if (chosen) {
-@@ -718,7 +717,7 @@
+@@ -718,7 +717,7 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                          usedW = box.minWidth * cssToDeviceX;
                      // Place the (sized) box using the box type's alignment, then
                      // let text-align position the text within it.
@@ -135,7 +137,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                          if (fallback == Anchor::Right)
                              left = right - usedW;
                          else if (fallback == Anchor::Center) {
-@@ -727,6 +726,8 @@
+@@ -727,6 +726,8 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                              right = center + usedW / 2.0f;
                          } else
                              right = left + usedW;

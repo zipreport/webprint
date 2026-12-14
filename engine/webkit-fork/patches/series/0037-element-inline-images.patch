@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 2992a62..0920c34 100644
+index cfb0a5f7..dfc5c0fd 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -47,6 +47,7 @@
@@ -40,7 +40,7 @@ index 2992a62..0920c34 100644
              PrintContext::RunningTextRun space;
              space.text = " "_s;
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index f4760a2..171f59f 100644
+index f4760a2c..171f59f8 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,6 +21,7 @@
@@ -62,7 +62,7 @@ index f4760a2..171f59f 100644
          float fontWeight { 0 };
          String family;
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index ae03e78..b2dbdbf 100644
+index ae03e783..b2dbdbf4 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -699,6 +699,8 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

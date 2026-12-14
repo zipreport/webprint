@@ -1,5 +1,5 @@
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index 66f9674..b26d9d5 100644
+index 66f9674d..b26d9d58 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -730,15 +730,33 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

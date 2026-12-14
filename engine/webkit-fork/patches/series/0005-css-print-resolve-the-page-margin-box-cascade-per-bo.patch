@@ -1,19 +1,5 @@
-From ed2a1c2ea0e1f40db281527762a69597e3ecb395 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sat, 17 Oct 2026 03:40:14 +0100
-Subject: [PATCH 05/26] css,print: resolve the @page margin-box cascade per box
- name
-
-All matched page rules' margin boxes were appended and painted, so a base
-box and its :first/:left/:right override overprinted at the same position.
-Keep the last box per name (matched rules are ordered UA->user->author and by
-ascending specificity, so last wins).
----
- Source/WebCore/page/PrintContext.cpp | 15 +++++++++++++--
- 1 file changed, 13 insertions(+), 2 deletions(-)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 8c1996f9..5de89cf9 100644
+index c7b65644..5271d46c 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -415,15 +415,26 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -25,7 +11,7 @@ index 8c1996f9..5de89cf9 100644
 +    // so the last box seen for a name is the winner. Painting every match would
 +    // overprint e.g. `@page` and `@page :first` at the same position.
 +    HashMap<AtomString, size_t> boxIndexByName;
-     for (auto* pageRule : collector.matchedPageRules()) {
+     for (auto& pageRule : collector.matchedPageRules()) {
          for (auto& childRule : pageRule->childRules()) {
              if (auto* margin = dynamicDowncast<StyleRuleMargin>(childRule.get())) {
 +                auto name = margin->name();
@@ -45,6 +31,3 @@ index 8c1996f9..5de89cf9 100644
              }
          }
      }
--- 
-2.53.0
-

@@ -1,7 +1,8 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index bec87ff4..a90f66f2 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -1189,6 +1189,22 @@
+@@ -1189,6 +1189,22 @@ int PrintContext::measuredContentInkEnd(RenderView& view) const
  // Plan 013: a run's shaping direction follows its *text*, not the inherited
  // `direction`. Latin inside an RTL note must stay left-to-right, or its glyphs
  // are drawn reversed.
@@ -24,7 +25,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  static bool textIsRtl(const String& text)
  {
      for (unsigned i = 0; i < text.length(); ++i) {
-@@ -1763,7 +1779,12 @@
+@@ -1763,7 +1779,12 @@ void PrintContext::collectFootnoteData(float contentWidth)
                  // edge of the note box; in RTL that is the box's right edge.
                  footnote.callWidth = rect.width();
                  footnote.callRtl = writingMode.isHorizontal() && writingMode.isInlineFlipped();
@@ -38,7 +39,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  footnote.policy = style.footnotePolicy();
  
                  // Plan 013 P2b: author left/right insets are supported (they
-@@ -2053,6 +2074,7 @@
+@@ -2053,6 +2074,7 @@ void PrintContext::computeFootnotes() const
                  fprintf(file, "meta call%u_w %.2f\n", note.number, note.callWidth);
                  fprintf(file, "meta call%u_rtl %d\n", note.number, note.callRtl ? 1 : 0);
                  fprintf(file, "meta call%u_policy %d\n", note.number, static_cast<int>(note.policy));

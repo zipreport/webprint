@@ -1,7 +1,8 @@
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 305669d2..9b9afe61 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -1248,18 +1248,47 @@
+@@ -1248,18 +1248,47 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                              // note keeps inline bold/italic/colour. Widths come
                              // from the same wrap, never re-measured here.
                              // P2b: author left inset offsets the line start.
@@ -57,7 +58,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                                  if (run.image) {
                                      // Plan 013 P2c: the wrap sized the image to
                                      // the line box; draw it on the baseline.
-@@ -1267,8 +1296,7 @@
+@@ -1267,8 +1296,7 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                                      float imageH = run.imageHeight * layoutToDevice * footnoteScale;
                                      graphicsContext.drawImage(*run.image,
                                          FloatRect(x, lineTop + ascent - imageH, imageW, imageH));
@@ -67,7 +68,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                                      continue;
                                  }
                                  float runSize = (run.fontSize > 0 ? run.fontSize : cssSize / footnoteScale)
-@@ -1281,8 +1309,7 @@
+@@ -1281,8 +1309,7 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                                      TextRun(run.text, 0, 0, ExpansionBehavior::defaultBehavior(),
                                          run.rtl ? TextDirection::RTL : TextDirection::LTR),
                                      FloatPoint(x, lineTop + ascent));

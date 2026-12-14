@@ -1,24 +1,3 @@
-From 922dca139bbab5bc7eb69080086d5d767b2c415c Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Mon, 19 Oct 2026 00:10:33 +0100
-Subject: [PATCH 17/26] css,print: recognise float: footnote and footnote
- pseudo-elements (phase A)
-
-- Add Float::Footnote (parsed from float: footnote) and treat it as
-  non-floating in layout for now.
-- Add ::footnote-call / ::footnote-marker pseudo-elements (PseudoElementType +
-  CSSPseudoSelectors.json + selector mapping).
-- No page-bottom footnote layout yet.
----
- Source/WebCore/css/CSSProperties.json                   | 4 ++++
- Source/WebCore/css/CSSPseudoSelectors.json              | 2 ++
- Source/WebCore/css/CSSSelector.cpp                      | 4 ++++
- Source/WebCore/css/CSSValueKeywords.in                  | 1 +
- Source/WebCore/rendering/style/RenderStyleConstants.cpp | 1 +
- Source/WebCore/rendering/style/RenderStyleConstants.h   | 3 +++
- Source/WebCore/style/computed/StyleComputedStyle.cpp    | 2 ++
- 7 files changed, 17 insertions(+)
-
 diff --git a/Source/WebCore/css/CSSProperties.json b/Source/WebCore/css/CSSProperties.json
 index f7546865..1451a8af 100644
 --- a/Source/WebCore/css/CSSProperties.json
@@ -120,6 +99,3 @@ index 4eff5bbd..a564ed2f 100644
      }
  
      RELEASE_ASSERT_NOT_REACHED();
--- 
-2.53.0
-

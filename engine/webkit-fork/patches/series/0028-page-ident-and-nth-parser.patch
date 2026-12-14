@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
-index 026182f..22cfcc2 100644
+index 026182fb..22cfcc21 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
 +++ b/Source/WebCore/css/parser/CSSParser.cpp
 @@ -29,6 +29,9 @@
@@ -172,7 +172,7 @@ index 026182f..22cfcc2 100644
  
  static String serializePageNth(int a, int b)
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
-index b728af4..e5bf6e9 100644
+index b728af45..e5bf6e99 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 +++ b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 @@ -25,6 +25,7 @@
@@ -193,7 +193,7 @@ index b728af4..e5bf6e9 100644
  
  static std::optional<CSS::Content> consumeUnresolvedContent(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 diff --git a/Source/WebCore/style/values/content/StylePageName.cpp b/Source/WebCore/style/values/content/StylePageName.cpp
-index eede8db..48a9818 100644
+index eede8dbd..48a9818a 100644
 --- a/Source/WebCore/style/values/content/StylePageName.cpp
 +++ b/Source/WebCore/style/values/content/StylePageName.cpp
 @@ -41,7 +41,7 @@ Ref<CSSValue> CSSValueCreation<PageName>::operator()(CSSValuePool& pool, const C

@@ -6,24 +6,42 @@ rebasable, and (where possible) upstreamable.
 
 ## Current pin
 
-- `PIN` = **2.54.1** — the **only supported line**. 2.52.6 support was dropped.
+- `PIN` = **2.54.5** — the **only supported line**. 2.52.6 support was dropped.
 - Fork: `zipreport/zwebkitgtk` (private).
-- The in-tree build defaults to 2.54.1 (`/build/build254`); `scripts/webprint6.sh`,
-  `webprint-test.sh` and `webprint6-sandbox.sh` target it.
+- Image CI builds the pin from the tarball (`scripts/ci-build-test.sh`), so the
+  gate always runs against `PIN`. The interactive dev container still carries
+  the 2.54.1 build in `/build/build254`; rebuild it at the pin before local
+  iteration (the `webkit-dev` container is not versioned by a script).
 
 ## Branches (fork = code review surface)
 
 | ref | contents |
 |---|---|
-| `webkitgtk-2.54.1` (tag) / `upstream` | pristine upstream base |
-| `webprint/paged-media-2.54` | **our delta on 2.54.1** — the supported feature branch |
-| `master` | integrated fork (2.54.1 base + delta) |
-| `webkitgtk-2.52.6`, `webprint/paged-media` | **archived / unsupported** (2.52.6) |
+| `webkitgtk-2.54.5` (tag) / `upstream` | pristine upstream base |
+| `webprint/paged-media-2.54` | **our delta on 2.54.5** — the supported feature branch |
+| `master` | integrated fork (2.54.5 base + delta) |
+| `webkitgtk-2.54.1`, `webkitgtk-2.52.6`, `webprint/paged-media` | **archived / unsupported** |
 
-Review: `git log webkitgtk-2.54.1..webprint/paged-media-2.54` and
-`git diff webkitgtk-2.54.1..webprint/paged-media-2.54 --stat`.
+Review: `git log webkitgtk-2.54.5..webprint/paged-media-2.54` and
+`git diff webkitgtk-2.54.5..webprint/paged-media-2.54 --stat`.
 
-## Rebase to 2.54.1 (performed)
+## Rebase to 2.54.5 (performed)
+
+The 68-patch series was replayed onto the 2.54.5 tarball and regenerated, so
+every patch applies with `patch --fuzz=0` from pristine source.
+
+Upstream drift (2.54.2–2.54.5) touched 12 of our 51 files. Only
+`Source/WebCore/style/PageRuleCollector.{h,cpp}` conflicted: upstream
+modernised the collector to `Vector<Ref<StyleRulePage>>` (from raw
+`StyleRulePage*`). The port keeps our `:nth()`/`:blank`/named-page additions and
+adopts the `Ref` types; two consumer loops in `PrintContext.cpp` follow
+(`auto&` instead of `auto*` over `pageRules()`/`matchedPageRules()`).
+
+Verification: the regenerated series applies to pristine 2.54.5 with zero
+rejects, reproduces the tree byte-for-byte, `regen.sh --check` reports 51 files
+/ 113 hunks, and all C++ mutation patches apply.
+
+**Historical: rebase to 2.54.1 (performed)
 
 `git rebase webkitgtk-2.54.1 webprint/paged-media` was run for real and pushed as
 branch **`webprint/paged-media-2.54`**; `master` is now the integrated 2.54.1
@@ -51,11 +69,11 @@ Port notes (2.54.1 refactored the value model):
   the stale guard and added `<WebCore/FontSelector.h>` for the complete type.
 
 **Runtime staging:** the uninstalled 6.0 library loads helper processes from
-`/usr/local/libexec/webkitgtk-6.0`, so to run the 2.54.1 build:
-`BUILD_DIR=/build/build254 engine/webkit-fork/setup-runtime.sh`, then point
-`LD_LIBRARY_PATH`/`GI_TYPELIB_PATH`/`WEBKIT_EXEC_PATH` at `/build/build254`.
-The 2.52.6 build tree is kept only for archaeology; `PIN` and the runtime
-target 2.54.1 (`/build/build254`).
+`/usr/local/libexec/webkitgtk-6.0`, so to run a from-source build:
+`BUILD_DIR=<build dir> engine/webkit-fork/setup-runtime.sh`, then point
+`LD_LIBRARY_PATH`/`GI_TYPELIB_PATH`/`WEBKIT_EXEC_PATH` at that directory.
+The 2.52.6 build tree is kept only for archaeology; `PIN` names the supported
+release and image CI is authoritative.
 
 ## Rebase trial notes (reference)
 

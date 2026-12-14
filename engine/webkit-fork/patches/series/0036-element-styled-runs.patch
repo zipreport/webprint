@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index a33ae66..2992a62 100644
+index baeaec81..cfb0a5f7 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -786,6 +786,43 @@ static bool isFootnoteStyle(const Style::ComputedStyle& style)
@@ -98,7 +98,7 @@ index a33ae66..2992a62 100644
                          previous.fontSize = box.fontSize;
                      if (isSpecified(CSSPropertyColor))
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index 0cdff3e..f4760a2 100644
+index 0cdff3e2..f4760a2c 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -80,6 +80,16 @@ public:
@@ -136,7 +136,7 @@ index 0cdff3e..f4760a2 100644
      mutable bool m_pageBlankComputed { false };
      mutable Vector<bool> m_pageBlank;
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index 6dc4d45..ae03e78 100644
+index 6dc4d459..ae03e783 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -635,6 +635,28 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

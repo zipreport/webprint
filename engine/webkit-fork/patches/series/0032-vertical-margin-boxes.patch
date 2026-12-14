@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 00cbf80..3641897 100644
+index 5d79d93a..cb33bd77 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -909,6 +909,15 @@ void PrintContext::computeFootnotes() const
@@ -19,7 +19,7 @@ index 00cbf80..3641897 100644
  {
      Vector<MarginBox> boxes;
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
-index 4cf51cb..53ae789 100644
+index 4cf51cb1..53ae7895 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
 @@ -21,6 +21,7 @@
@@ -39,7 +39,7 @@ index 4cf51cb..53ae789 100644
      // WebPrint: footnotes (`float: footnote`) belonging to a page, in document
      // order, with their 1-based footnote number.
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index a7b29ac..66f9674 100644
+index a7b29acc..66f9674d 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -615,6 +615,12 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

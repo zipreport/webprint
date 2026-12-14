@@ -5,8 +5,9 @@ They are stored as patches next to this file, one per mutation, and can be run
 automatically:
 
 ```sh
-# inside the build container (two rebuilds per mutation)
-docker exec -w /work -e WEBPRINT_FORK_SRC=/build/webkitgtk-2.54.1 \
+# inside the build container (two rebuilds per mutation).
+# The source tree follows PIN (engine/webkit-fork/PIN).
+docker exec -w /work -e WEBPRINT_FORK_SRC=/build/webkitgtk-$(cat engine/webkit-fork/PIN) \
   -e WEBPRINT_BUILD_CMD='ninja -C /build/build254 -j3' <runtime env...> \
   webkit-dev xvfb-run -a python3 tests/mutation/run_mutations.py --with-cpp
 ```

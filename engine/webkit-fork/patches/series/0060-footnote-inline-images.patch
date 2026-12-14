@@ -1,7 +1,8 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index ce99d1b1..133f114d 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -1411,8 +1411,15 @@
+@@ -1411,8 +1411,15 @@ void PrintContext::measureFootnoteLines(Footnote& footnote, float contentWidthCs
                  tokens.append(WTF::move(forcedBreak));
                  continue;
              }
@@ -19,12 +20,10 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
              String value = run.text;
              unsigned start = 0;
              for (unsigned i = 0; i <= value.length(); ++i) {
-@@ -1442,6 +1449,31 @@
-     for (auto& token : tokens) {
-         if (token.lineBreak) {
+@@ -1444,6 +1451,31 @@ void PrintContext::measureFootnoteLines(Footnote& footnote, float contentWidthCs
              flush();
-+            continue;
-+        }
+             continue;
+         }
 +        if (token.image) {
 +            float maxHeight = std::max(1.0f, footnote.lineSpacing);
 +            if (token.imageHeight > maxHeight) {
@@ -48,13 +47,16 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
 +                currentWidth = imageWidth;
 +                line.append(token);
 +            }
-             continue;
-         }
++            continue;
++        }
          FontCascade wordFont = footnoteRunFont(token, cssSize);
+         float wordWidth = wordFont.width(TextRun(token.text));
+         float spaceWidth = wordFont.width(TextRun(String { " "_s }));
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index a89f369c..0ab42a82 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -1251,10 +1251,13 @@
+@@ -1251,10 +1251,13 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                              float x = contentLeft + fn.insetLeft * layoutToDevice;
                              for (auto& run : line) {
                                  if (run.image) {

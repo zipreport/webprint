@@ -1,24 +1,3 @@
-From b42f4c14ae1df0fe05edc9b869d6a2bdb0e69c9c Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sun, 18 Oct 2026 22:06:26 +0100
-Subject: [PATCH 16/26] css,print: parse target-counter() into the typed
- content model (phase 2)
-
-- Add a TargetCounter content item to the CSS and Style content variants,
-  parsed as target-counter(attr(<ident>), <custom-ident>), with serialisation
-  and CSS<->Style conversion.
-- Render a "0" placeholder for now; resolution to the target page number is
-  phase 3 (needs the page map + a second layout pass).
----
- Source/WebCore/css/CSSValueKeywords.in        |  1 +
- .../CSSPropertyParserConsumer+Content.cpp     | 21 +++++++++++++++++++
- .../WebCore/css/values/content/CSSContent.cpp |  8 +++++++
- .../WebCore/css/values/content/CSSContent.h   | 14 ++++++++++++-
- .../RenderTreeUpdaterGeneratedContent.cpp     |  9 ++++++++
- .../style/values/content/StyleContent.cpp     | 19 +++++++++++++++++
- .../style/values/content/StyleContent.h       | 11 +++++++++-
- 7 files changed, 81 insertions(+), 2 deletions(-)
-
 diff --git a/Source/WebCore/css/CSSValueKeywords.in b/Source/WebCore/css/CSSValueKeywords.in
 index 16dd79ed..d6aa8e71 100644
 --- a/Source/WebCore/css/CSSValueKeywords.in
@@ -129,10 +108,10 @@ index 1b328b46..db29ad6d 100644
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentText)
  DEFINE_TUPLE_LIKE_CONFORMANCE_FOR_TYPE_WRAPPER(WebCore::CSS::ContentImage)
 diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-index 9ff489ae..4610aae0 100644
+index 7f533793..9f3eeb3e 100644
 --- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 +++ b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-@@ -167,6 +167,15 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
+@@ -170,6 +170,15 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
      return createRenderer<RenderCounter>(document, value);
  }
  
@@ -219,6 +198,3 @@ index 072c7edc..2298952d 100644
      using VisibleContentList = SpaceSeparatedFixedVector<VisibleContentListItem>;
  
      // FIXME: This struct could be optimized down to a pointer when unused by using TrailingArray.
--- 
-2.53.0
-

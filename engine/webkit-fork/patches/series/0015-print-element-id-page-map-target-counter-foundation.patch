@@ -1,21 +1,5 @@
-From 45b8bf05275758fd145c941f86038bd13ff909cd Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sun, 18 Oct 2026 19:16:35 +0100
-Subject: [PATCH 15/26] print: element id -> page map (target-counter
- foundation)
-
-PrintContext::targetPages() builds id -> 1-based page from the laid-out page
-rects (first pass). WebPrintOperationGtk can dump it to
-WEBPRINT_TARGET_PAGES_FILE for testing. This is the foundation for resolving
-target-counter in a later layout pass.
----
- Source/WebCore/page/PrintContext.cpp          | 43 +++++++++++++++++++
- Source/WebCore/page/PrintContext.h            |  7 +++
- .../WebPage/gtk/WebPrintOperationGtk.cpp      | 15 +++++++
- 3 files changed, 65 insertions(+)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 91f56b07..335ebe21 100644
+index 002f1438..ed7352cf 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -432,6 +432,49 @@ static Color cssColorValue(const String& value)
@@ -126,6 +110,3 @@ index 8aaf4c51..16e3ddf4 100644
      double pageWidth = gtk_page_setup_get_page_width(m_pageSetup.get(), GTK_UNIT_INCH) * m_xDPI;
      WebCore::GraphicsContextSkia graphicsContext(*m_pageCanvas, WebCore::RenderingMode::Unaccelerated, WebCore::RenderingPurpose::Unspecified);
      m_printContext->spoolPage(graphicsContext, pageNumber, pageWidth / m_scale);
--- 
-2.53.0
-

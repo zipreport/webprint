@@ -1,19 +1,5 @@
-From f958b39331c63eb3bda32761b617b39c115d8ddf Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sun, 18 Oct 2026 17:51:15 +0100
-Subject: [PATCH 12/26] css,print: margin-box vertical-align within the margin
- band
-
-Read vertical-align from the margin rule and place top/bottom margin-box text at
-top/middle/bottom of the margin band instead of always middle.
----
- Source/WebCore/page/PrintContext.cpp          |  1 +
- Source/WebCore/page/PrintContext.h            |  1 +
- .../WebPage/gtk/WebPrintOperationGtk.cpp      | 34 +++++++++++++------
- 3 files changed, 26 insertions(+), 10 deletions(-)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 421a467e..3098e1ab 100644
+index e202d1ce..2a7e6f39 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -565,6 +565,7 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -97,6 +83,3 @@ index 5c0e6ff0..2987006d 100644
                  else if (name == "left-top"_s)
                      drawBox(box, midLeft, contentTop + contentHeight / 6.0f, Anchor::Center, -1.5707963f);
                  else if (name == "left-middle"_s)
--- 
-2.53.0
-

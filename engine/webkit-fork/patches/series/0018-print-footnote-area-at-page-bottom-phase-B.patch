@@ -1,21 +1,3 @@
-From 191ce94046eb07c4200933383f3a94436a5a6961 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Mon, 19 Oct 2026 14:37:46 +0100
-Subject: [PATCH 18/26] print: footnote area at page bottom (phase B)
-
-- float: footnote is marked via a string-set marker + visibility:hidden (inline
-  copy hidden, layout position kept for the call).
-- PrintContext::footnotesForPage() collects footnotes per page in document order
-  with numbers.
-- WebPrintOperationGtk draws a separator and "N. text" at the page bottom.
-Approximation: does not push body content; call marker not drawn yet.
----
- Source/WebCore/css/parser/CSSParser.cpp       | 12 ++++
- Source/WebCore/page/PrintContext.cpp          | 61 +++++++++++++++++++
- Source/WebCore/page/PrintContext.h            | 11 ++++
- .../WebPage/gtk/WebPrintOperationGtk.cpp      | 21 ++++++-
- 4 files changed, 104 insertions(+), 1 deletion(-)
-
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
 index 6cd6cf35..118ad4cd 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
@@ -40,7 +22,7 @@ index 6cd6cf35..118ad4cd 100644
          consumeDeclarationValue(range, propertyID, important, ruleType);
  
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 335ebe21..80dc72ca 100644
+index ed7352cf..aea6bba2 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -475,6 +475,67 @@ void PrintContext::computeTargetPages() const
@@ -186,6 +168,3 @@ index 16e3ddf4..e7315d53 100644
          }
      }
  
--- 
-2.53.0
-

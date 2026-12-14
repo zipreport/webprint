@@ -1,25 +1,3 @@
-From 7fac324e60839f3a46d71b3bec9ce74daac2ea7a Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sat, 17 Oct 2026 15:00:28 +0100
-Subject: [PATCH 09/26] css,print: support @page :nth(An+B) and :blank
-
-- Parse page pseudos :nth(An+B) (odd/even/int/An/An+B/An-B) and :blank;
-  serialise and specificity updated.
-- Matcher evaluates :nth via CSSSelector::matchNth and :blank against a
-  per-page blankness vector (a page with no content box intersecting it).
-- PrintContext computes blankness once (ignoring the html/body root boxes).
----
- Source/WebCore/css/CSSSelector.cpp            |  8 ++
- Source/WebCore/css/CSSSelector.h              |  2 +
- Source/WebCore/css/parser/CSSParser.cpp       | 93 ++++++++++++++++++-
- .../WebCore/css/parser/MutableCSSSelector.cpp |  2 +
- .../WebCore/css/parser/MutableCSSSelector.h   |  1 +
- Source/WebCore/page/PrintContext.cpp          | 34 ++++++-
- Source/WebCore/page/PrintContext.h            |  3 +
- Source/WebCore/style/PageRuleCollector.cpp    | 22 +++--
- Source/WebCore/style/PageRuleCollector.h      |  6 +-
- 9 files changed, 154 insertions(+), 17 deletions(-)
-
 diff --git a/Source/WebCore/css/CSSSelector.cpp b/Source/WebCore/css/CSSSelector.cpp
 index 767d6ab4..075b8507 100644
 --- a/Source/WebCore/css/CSSSelector.cpp
@@ -206,7 +184,7 @@ index aa8b53a9..cc089a24 100644
      void adoptSelectorVector(MutableCSSSelectorList&&);
      void setIntegerList(FixedVector<int>);
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 24b40b9e..8586a66d 100644
+index f33bfcc3..826a402b 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -508,8 +508,40 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -266,7 +244,7 @@ index 733e6532..fa3bc3ad 100644
  
  } // namespace WebCore
 diff --git a/Source/WebCore/style/PageRuleCollector.cpp b/Source/WebCore/style/PageRuleCollector.cpp
-index be75a95b..7d1a47f6 100644
+index 5b0f21a1..8601884d 100644
 --- a/Source/WebCore/style/PageRuleCollector.cpp
 +++ b/Source/WebCore/style/PageRuleCollector.cpp
 @@ -61,26 +61,26 @@ WTF::String PageRuleCollector::pageName(int /* pageIndex */) const
@@ -296,7 +274,7 @@ index be75a95b..7d1a47f6 100644
      if (!rules)
          return;
  
-     Vector<StyleRulePage*> matchedPageRules;
+     Vector<Ref<StyleRulePage>> matchedPageRules;
 -    matchPageRulesForList(matchedPageRules, rules->pageRules(), isLeftPage, isFirstPage, pageName);
 +    matchPageRulesForList(matchedPageRules, rules->pageRules(), isLeftPage, isFirstPage, pageName, isBlankPage, pageIndex);
      if (matchedPageRules.isEmpty())
@@ -322,23 +300,21 @@ index be75a95b..7d1a47f6 100644
              {
                  return false;
              }
-@@ -113,12 +115,12 @@ static bool NODELETE checkPageSelectorComponents(const CSSSelector& selector, bo
+@@ -113,10 +115,10 @@ static bool NODELETE checkPageSelectorComponents(const CSSSelector& selector, bo
      return true;
  }
  
--void PageRuleCollector::matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName)
-+void PageRuleCollector::matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex)
+-void PageRuleCollector::matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName)
++void PageRuleCollector::matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex)
  {
-     for (unsigned i = 0; i < rules.size(); ++i) {
-         RefPtr rule = rules[i];
- 
+     for (auto& rule : rules) {
 -        if (!checkPageSelectorComponents(rule->selector(), isLeftPage, isFirstPage, pageName))
 +        if (!checkPageSelectorComponents(rule->selector(), isLeftPage, isFirstPage, pageName, isBlankPage, pageIndex))
              continue;
  
          // A page rule with neither declarations nor margin boxes applies
 diff --git a/Source/WebCore/style/PageRuleCollector.h b/Source/WebCore/style/PageRuleCollector.h
-index dffce3d5..60ba0be5 100644
+index 943c52fd..e0b187e4 100644
 --- a/Source/WebCore/style/PageRuleCollector.h
 +++ b/Source/WebCore/style/PageRuleCollector.h
 @@ -39,7 +39,7 @@ public:
@@ -349,18 +325,15 @@ index dffce3d5..60ba0be5 100644
 +    void matchAllPageRules(int pageIndex, bool isBlankPage = false);
      const MatchResult& matchResult() const LIFETIME_BOUND { return m_result; }
  
-     const Vector<StyleRulePage*>& matchedPageRules() const { return m_matchedPageRules; }
+     const Vector<Ref<StyleRulePage>>& matchedPageRules() const { return m_matchedPageRules; }
 @@ -50,8 +50,8 @@ private:
      bool NODELETE isFirstPage(int pageIndex) const;
      WTF::String NODELETE pageName(int pageIndex) const;
  
 -    void matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
--    void matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
+-    void matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
 +    void matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex);
-+    void matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex);
++    void matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex);
  
      ScopeRuleSets& m_ruleSets;
      WritingMode m_rootWritingMode;
--- 
-2.53.0
-

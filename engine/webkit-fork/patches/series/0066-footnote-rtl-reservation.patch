@@ -1,7 +1,8 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index 1bb297a8..bec87ff4 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -1186,22 +1186,62 @@
+@@ -1186,22 +1186,62 @@ int PrintContext::measuredContentInkEnd(RenderView& view) const
      return measured;
  }
  
@@ -74,7 +75,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
          return;
      }
      for (auto* child = node.firstChild(); child; child = child->nextSibling()) {
-@@ -1214,7 +1254,7 @@
+@@ -1214,7 +1254,7 @@ static void collectRunningTextRuns(Node& node, const Style::ComputedStyle& style
              if (element->hasTagName(HTMLNames::brTag)) {
                  PrintContext::RunningTextRun lineBreak;
                  lineBreak.lineBreak = true;
@@ -83,7 +84,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  lineBreak.fontSize = childStyle->fontCascade().size();
                  lineBreak.fontWeight = static_cast<float>(childStyle->fontDescription().weight());
                  lineBreak.family = childStyle->fontDescription().firstFamily().name;
-@@ -1750,8 +1790,7 @@
+@@ -1750,8 +1790,7 @@ void PrintContext::collectFootnoteData(float contentWidth)
                      || hasBorder(style.borderRightStyle(), style.borderRightWidth())
                      || hasBorder(style.borderBottomStyle(), style.borderBottomWidth())
                      || hasBorder(style.borderLeftStyle(), style.borderLeftWidth())

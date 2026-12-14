@@ -1,4 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index 37e33406..663ce7d5 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -34,6 +34,7 @@
@@ -9,7 +10,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  #include "LocalFrame.h"
  #include "LocalFrameInlines.h"
  #include "LocalFrameView.h"
-@@ -385,6 +386,54 @@
+@@ -385,6 +386,54 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
      RELEASE_LOG(Printing, "Computed page rects with page size. Page rects count = %zu pageCount = %u", m_pageRects.size(), pageCount);
  }
  
@@ -64,7 +65,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  void PrintContext::begin(float width, float height)
  {
      // Print parameters can change on reuse: drop per-print caches.
-@@ -420,6 +469,44 @@
+@@ -420,6 +469,44 @@ void PrintContext::begin(float width, float height)
      FloatSize originalPageSize = FloatSize(width, height);
      FloatSize minLayoutSize = frame->resizePageRectsKeepingRatio(originalPageSize, FloatSize(width * minimumShrinkFactor(), height * minimumShrinkFactor()));
  
@@ -109,7 +110,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -2014,6 +2101,7 @@
+@@ -2014,6 +2101,7 @@ void PrintContext::end()
      ASSERT(m_isPrinting);
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);
@@ -118,9 +119,10 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  }
  
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+index 7256b2c1..e7d1882c 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
-@@ -202,6 +202,11 @@
+@@ -202,6 +202,11 @@ public:
      // selected paper/margins. Test-only dump metadata; 0 until set.
      void setPointsPerLayoutUnit(float value) { m_pointsPerLayoutUnit = value; }
  
@@ -132,7 +134,7 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      // WebPrint: element id -> 1-based page, the basis for target-counter
      // (cross-references). Computed from the laid-out page rects.
      WEBCORE_EXPORT const HashMap<String, unsigned>& targetPages() const;
-@@ -268,6 +273,14 @@
+@@ -268,6 +273,14 @@ private:
      mutable HashMap<AtomString, RunningStyle> m_runningStringStyles;
      mutable HashMap<AtomString, Vector<RunningTextRun>> m_runningStringRuns;
      mutable HashMap<AtomString, Vector<RunningTextRun>> m_runningStringFlowRuns;
@@ -147,10 +149,25 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      // WebPrint: per-page blankness (for `@page :blank`), computed once.
      mutable bool m_pageBlankComputed { false };
      mutable Vector<bool> m_pageBlank;
+diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
+index 979839e2..a41b21d6 100644
+--- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
++++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
+@@ -7003,6 +7003,9 @@ void WebPage::beginPrinting(FrameIdentifier frameID, const PrintInfo& printInfo)
+ 
+     auto computedPageSize = printContext->computedPageSize(FloatSize(printInfo.availablePaperWidth, printInfo.availablePaperHeight), printInfo.margin);
+ 
++    // Plan 010: the usable width is in points; the margin-box third (top-left/
++    // center/right) in CSS px is (availablePaperWidth * 96/72) / 3.
++    printContext->setRunningElementWidth(printInfo.availablePaperWidth * (96.0f / 72.0f) / 3.0f);
+     printContext->begin(computedPageSize.width(), computedPageSize.height());
+ 
+     // PrintContext::begin() performed a synchronous layout which might have executed a
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index c7bc4396..554a8858 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -718,6 +718,21 @@
+@@ -718,6 +718,21 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                  float fitScale = 1.0f;
                  if (maxLength > 0 && contentWidth > maxLength + 1.0f)
                      fitScale = maxLength / contentWidth;
@@ -172,7 +189,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                  if (!box.runs.isEmpty() && !box.nestedBoxes.isEmpty()) {
                      float rootLeft = anchor == Anchor::Center ? -rootWidth / 2.0f
                          : (anchor == Anchor::Right ? -rootWidth : 0.0f);
-@@ -780,6 +795,8 @@
+@@ -780,6 +795,8 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      if (fitScale != 1.0f)
                          graphicsContext.scale(fitScale);
                      graphicsContext.translate(rootLeft, rootTop);
@@ -181,16 +198,3 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
                      auto absoluteRect = box.renderer->absoluteBoundingBoxRect();
                      auto paintOffset = LayoutPoint(-absoluteRect.x(), -absoluteRect.y());
                      PaintInfo backgroundInfo(graphicsContext, LayoutRect::infiniteRect(), PaintPhase::BlockBackground,
-diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
---- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-+++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-@@ -6986,6 +6986,9 @@
- 
-     auto computedPageSize = printContext->computedPageSize(FloatSize(printInfo.availablePaperWidth, printInfo.availablePaperHeight), printInfo.margin);
- 
-+    // Plan 010: the usable width is in points; the margin-box third (top-left/
-+    // center/right) in CSS px is (availablePaperWidth * 96/72) / 3.
-+    printContext->setRunningElementWidth(printInfo.availablePaperWidth * (96.0f / 72.0f) / 3.0f);
-     printContext->begin(computedPageSize.width(), computedPageSize.height());
- 
-     // PrintContext::begin() performed a synchronous layout which might have executed a

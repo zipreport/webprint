@@ -1,31 +1,3 @@
-From 2534670b2831378d18cb0565aa1a9cc79f7b53c0 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Sat, 17 Oct 2026 00:25:52 +0100
-Subject: [PATCH 02/26] css: string-set / string() running content
-
-Add the string-set property (new computed type Style::NamedStrings) and the
-string() function in margin-box content. Resolve running values per page from
-the element's content() and paint them into margin boxes (e.g. a running
-section title). Adds the 'string' keyword and content() support to the
-content-list parser.
----
- Source/WebCore/Headers.cmake                  |   1 +
- Source/WebCore/Sources.txt                    |   1 +
- Source/WebCore/css/CSSProperties.json         |  36 ++++--
- Source/WebCore/css/CSSValueKeywords.in        |   2 +
- .../CSSPropertyParserConsumer+Content.cpp     |  55 +++++++++
- .../CSSPropertyParserConsumer+Content.h       |   2 +
- Source/WebCore/page/PrintContext.cpp          |  65 ++++++++++-
- Source/WebCore/style/StyleBuilderCustom.h     |   1 +
- .../style/computed/StyleComputedStyleBase.h   |   1 +
- .../data/StyleNonInheritedRareData.cpp        |   5 +
- .../computed/data/StyleNonInheritedRareData.h |   2 +
- .../values/content/StyleNamedStrings.cpp      | 104 ++++++++++++++++++
- .../style/values/content/StyleNamedStrings.h  |  72 ++++++++++++
- 13 files changed, 338 insertions(+), 9 deletions(-)
- create mode 100644 Source/WebCore/style/values/content/StyleNamedStrings.cpp
- create mode 100644 Source/WebCore/style/values/content/StyleNamedStrings.h
-
 diff --git a/Source/WebCore/Headers.cmake b/Source/WebCore/Headers.cmake
 index 481eb62d..3b714c42 100644
 --- a/Source/WebCore/Headers.cmake
@@ -39,7 +11,7 @@ index 481eb62d..3b714c42 100644
  
      style/values/counter-styles/StyleCounterStyle.h
 diff --git a/Source/WebCore/Sources.txt b/Source/WebCore/Sources.txt
-index fb1d6a95..fa20de1a 100644
+index 21fd47e0..24b56fa7 100644
 --- a/Source/WebCore/Sources.txt
 +++ b/Source/WebCore/Sources.txt
 @@ -3351,6 +3351,7 @@ style/values/color/StyleResolvedColor.cpp
@@ -207,7 +179,7 @@ index 8e7760bd..c4dd6c43 100644
  } // namespace CSSPropertyParserHelpers
  } // namespace WebCore
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index d03d994e..8c1996f9 100644
+index a5383a2c..c7b65644 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -34,10 +34,16 @@
@@ -583,6 +555,3 @@ index 00000000..0726a520
 +} // namespace WebCore
 +
 +DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::NamedStrings)
--- 
-2.53.0
-

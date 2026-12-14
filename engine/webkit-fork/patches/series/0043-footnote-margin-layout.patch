@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index b204ce8..d65eb9c 100644
+index e17bdff2..792e44e3 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -243,61 +243,6 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
@@ -65,7 +65,7 @@ index b204ce8..d65eb9c 100644
  }
  
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-index 07f9581..9ad4f44 100644
+index 07f9581c..9ad4f44f 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -1063,8 +1063,13 @@ void WebPrintOperationGtk::renderPage(int pageNumber)

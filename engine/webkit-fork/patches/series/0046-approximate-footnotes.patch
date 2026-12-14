@@ -1,7 +1,8 @@
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
+index 1a074fc2..b7705e67 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
 +++ b/Source/WebCore/css/parser/CSSParser.cpp
-@@ -2072,11 +2072,9 @@
+@@ -2072,11 +2072,9 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
          // renderer is retained for the footnote text and call position.
          CSSParser::parseValue(temporary.get(), CSSPropertyPosition, "absolute"_s, important, m_context);
          CSSParser::parseValue(temporary.get(), CSSPropertyVisibility, "hidden"_s, important, m_context);
@@ -17,6 +18,7 @@ diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser
              topContext().m_parsedProperties.append(reference.toCSSProperty());
      }
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index a55fbb43..5c863da7 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -28,6 +28,10 @@
@@ -38,7 +40,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  #include <cstdio>
  #include <cstdlib>
  #include <algorithm>
-@@ -244,40 +249,46 @@
+@@ -245,40 +250,46 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          }
      }
  
@@ -105,7 +107,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  for (auto& [top, height] : footnoteEntries) {
                      for (size_t p = 0; p < slices.size(); ++p) {
                          if (top >= slices[p].top && top < slices[p].top + slices[p].height) {
-@@ -313,15 +324,25 @@
+@@ -314,15 +325,25 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
                      }
                  }
                  slices = WTF::move(nextSlices);
@@ -137,7 +139,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
          }
      }
  
-@@ -340,8 +361,16 @@
+@@ -341,8 +362,16 @@ void PrintContext::begin(float width, float height)
      m_targetPages.clear();
      m_footnotesComputed = false;
      m_footnotes.clear();
@@ -156,7 +158,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      if (!frame())
          return;
  
-@@ -903,30 +932,6 @@
+@@ -904,30 +933,6 @@ static String elementTextForStringSet(Element& element)
      return out.toString().simplifyWhiteSpace(deprecatedIsSpaceOrNewline);
  }
  
@@ -187,7 +189,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  Vector<PrintContext::Footnote> PrintContext::footnotesForPage(int pageIndex) const
  {
      if (!m_footnotesComputed)
-@@ -975,9 +980,77 @@
+@@ -976,9 +981,77 @@ static void applyFootnotePseudo(Element& element, PseudoElementType type, PrintC
          box.fontStyle = "italic"_s;
  }
  
@@ -267,7 +269,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      RefPtr frame = this->frame();
      if (!frame)
          return;
-@@ -994,32 +1067,45 @@
+@@ -995,32 +1068,45 @@ void PrintContext::computeFootnotes() const
              if (isFootnoteStyle(renderElement->style())) {
                  ++number;
                  auto rect = renderElement->absoluteBoundingBoxRect();
@@ -332,7 +334,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
              }
          }
          for (auto* child = object.firstChildSlow(); child; child = child->nextSibling())
-@@ -1028,6 +1114,117 @@
+@@ -1029,6 +1115,117 @@ void PrintContext::computeFootnotes() const
      walk(*renderView);
  }
  
@@ -451,9 +453,10 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  {
      if (RefPtr frame = this->frame()) {
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+index 58e88200..881990e2 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
-@@ -165,9 +165,19 @@
+@@ -165,9 +165,19 @@ public:
          float layoutPageWidth { 0 };
          float layoutPageHeight { 0 };
          float height { 0 }; // laid-out note height in layout px
@@ -473,7 +476,7 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      // WebPrint: element id -> 1-based page, the basis for target-counter
      // (cross-references). Computed from the laid-out page rects.
      WEBCORE_EXPORT const HashMap<String, unsigned>& targetPages() const;
-@@ -241,10 +251,18 @@
+@@ -241,10 +251,18 @@ private:
      mutable Vector<String> m_pageNames;
      mutable bool m_footnotesComputed { false };
      mutable Vector<std::pair<unsigned, Footnote>> m_footnotes; // (page, footnote)
@@ -496,6 +499,7 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
  
  } // namespace WebCore
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 0295946a..4c84055a 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 @@ -35,6 +35,7 @@
@@ -506,7 +510,7 @@ diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Sou
  #include <WebCore/FontSelector.h>
  #include <cstdio>
  #include <cstdlib>
-@@ -1043,84 +1044,50 @@
+@@ -1043,84 +1044,50 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                  graphicsContext.setStrokeColor(Color::black);
                  graphicsContext.setStrokeThickness(0.5f);
                  if (!pageVertical) {

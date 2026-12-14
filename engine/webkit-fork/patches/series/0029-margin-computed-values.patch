@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 1d837ac..5aeff3f 100644
+index de4e2a24..aa3bfe2e 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -32,6 +32,12 @@
@@ -345,11 +345,11 @@ index 1d837ac..5aeff3f 100644
 +    }
 +
      HashMap<AtomString, size_t> boxIndexByName;
-     for (auto* pageRule : collector.matchedPageRules()) {
+     for (auto& pageRule : collector.matchedPageRules()) {
          for (auto& childRule : pageRule->childRules()) {
              if (auto* margin = dynamicDowncast<StyleRuleMargin>(childRule.get())) {
                  auto name = margin->name();
-+                MarginResolveContext context { *document, *pageRule, *margin, rootFontSize, pageWidth, pageHeight };
++                MarginResolveContext context { *document, pageRule.get(), *margin, rootFontSize, pageWidth, pageHeight };
 +                auto fontShorthand = expandFontShorthand(resolveMarginVariables(margin->properties().getPropertyValue(CSSPropertyFont), context), *document);
 +                auto fontLonghand = [&](CSSPropertyID id) -> String {
 +                    for (auto& [property, value] : fontShorthand) {

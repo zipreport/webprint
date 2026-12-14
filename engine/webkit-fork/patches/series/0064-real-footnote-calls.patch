@@ -1,45 +1,8 @@
-diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
---- a/Source/WebCore/page/PrintContext.h
-+++ b/Source/WebCore/page/PrintContext.h
-@@ -204,6 +204,8 @@
-         // the call's line with the note; `Block` is parsed but treated as Auto
-         // until the flow rework lands (documented in plans/013).
-         FootnotePolicy policy { FootnotePolicy::Auto };
-+        // The note element, so a dropped note can hide its generated call.
-+        RefPtr<Element> element;
-         // Set when truncation leaves no line: the note is dropped from both the
-         // footnote area and its call marker.
-         bool dropped { false };
-@@ -317,6 +319,25 @@
-     };
-     Vector<RunningElementStyle> m_runningElementStyles;
-     Vector<RefPtr<Element>> m_runningElementClones;
-+
-+    // WebPrint (plan 014): during print, a note element is rewritten to its call
-+    // marker so the call is real inline content (reserved advance, direction,
-+    // layout placement). The body text and original style are captured here and
-+    // restored in end(); the collector measures the captured body.
-+    struct FootnoteCallRewrite {
-+        RefPtr<Element> element;
-+        String bodyText;
-+        String originalStyle;
-+        bool hadStyle { false };
-+        unsigned number { 0 };
-+        float insetLeft { 0 };
-+        float insetRight { 0 };
-+        Vector<RunningTextRun> runs; // captured before the DOM rewrite
-+    };
-+    Vector<FootnoteCallRewrite> m_footnoteCallRewrites;
-+    void rewriteFootnoteCalls();
-+    void restoreFootnoteCalls();
-+    const FootnoteCallRewrite* footnoteCallRewriteFor(const Element*) const;
-     Vector<float> m_runningElementWidths; // CSS px candidates (plan 011)
-     float m_runningElementWidth { 0 }; // CSS px; 0 = disabled
-     void restoreRunningElementStyles();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index fbc36201..96519dc2 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -571,6 +571,10 @@
+@@ -571,6 +571,10 @@ void PrintContext::begin(float width, float height)
          }
      }
  
@@ -50,7 +13,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      // This changes layout, so callers need to make sure that they don't paint to screen while in printing mode.
      frame->setPrinting(true, minLayoutSize, originalPageSize, maximumShrinkFactor() / minimumShrinkFactor(), AdjustViewSize::Yes);
  }
-@@ -1500,6 +1504,131 @@
+@@ -1500,6 +1504,131 @@ void PrintContext::measureFootnoteLines(Footnote& footnote, float contentWidthCs
      footnote.reservedHeight = footnote.lines.size() * footnote.lineSpacing;
  }
  
@@ -182,7 +145,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
  void PrintContext::collectFootnoteData(float contentWidth)
  {
      // Called once per page-rect computation, before the solver. Populates the
-@@ -1533,16 +1662,27 @@
+@@ -1533,16 +1662,27 @@ void PrintContext::collectFootnoteData(float contentWidth)
                      number = static_cast<unsigned>(std::max(0, *it->value.resetValue));
              }
              if (isFootnoteStyle(renderElement->style())) {
@@ -212,7 +175,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                      applyFootnotePseudo(*element, PseudoElementType::FootnoteCall, footnote.call, number, String::number(number));
                      applyFootnotePseudo(*element, PseudoElementType::FootnoteMarker, footnote.marker, number,
                          makeString(String::number(number), ". "_s));
-@@ -1563,7 +1703,10 @@
+@@ -1563,7 +1703,10 @@ void PrintContext::collectFootnoteData(float contentWidth)
                          markerRun.family = markerFamily.trim(isASCIIWhitespace<UChar>);
                          footnote.runs.append(WTF::move(markerRun));
                      }
@@ -224,7 +187,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  }
                  measureFootnoteLines(footnote,
                      std::max(1.0f, contentWidth - footnote.insetLeft - footnote.insetRight));
-@@ -1585,15 +1728,19 @@
+@@ -1585,15 +1728,19 @@ void PrintContext::collectFootnoteData(float contentWidth)
                  // margin no longer disqualifies the note. Borders/top-bottom
                  // margins and non-horizontal writing still fall back.
                  const auto& zoomFactor = style.usedZoomForLength();
@@ -252,7 +215,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                      || !style.marginTop().isKnownZero()
                      || !style.marginBottom().isKnownZero()
                      || hasBorder(style.borderTopStyle(), style.borderTopWidth())
-@@ -1807,8 +1954,16 @@
+@@ -1807,8 +1954,16 @@ void PrintContext::computeFootnotes() const
                      ? static_cast<size_t>(remaining / footnote.lineSpacing) : 0;
                  if (fits < footnote.lines.size())
                      footnote.lines.shrink(fits);
@@ -270,7 +233,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  height = footnote.lines.size() * footnote.lineSpacing;
              }
              RELEASE_LOG(Printing, "WebPrint footnote %u shrunk to %.0f%% (%zu lines)", footnote.number, scale * 100.0f, footnote.lines.size());
-@@ -1827,6 +1982,23 @@
+@@ -1827,6 +1982,23 @@ void PrintContext::computeFootnotes() const
      // Operator-controlled debug sink, equivalent to WEBPRINT_TARGET_PAGES_FILE:
      // test-only, read from the process environment, and must never be exposed
      // to or influenced by untrusted document input.
@@ -294,7 +257,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      if (const char* dumpPath = getenv("WEBPRINT_FOOTNOTE_DUMP")) {
          if (FILE* file = fopen(dumpPath, "w")) {
              // Metadata records start with `meta <key> <value>`; read_dump()
-@@ -2407,6 +2579,7 @@
+@@ -2407,6 +2579,7 @@ void PrintContext::end()
      m_isPrinting = false;
      frame->setPrinting(false, FloatSize(), FloatSize(), 0, AdjustViewSize::Yes);
      restoreRunningElementStyles();
@@ -302,10 +265,50 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      m_linkedDestinations = nullptr;
  }
  
+diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+index 192d45ac..742a15f2 100644
+--- a/Source/WebCore/page/PrintContext.h
++++ b/Source/WebCore/page/PrintContext.h
+@@ -204,6 +204,8 @@ public:
+         // the call's line with the note; `Block` is parsed but treated as Auto
+         // until the flow rework lands (documented in plans/013).
+         FootnotePolicy policy { FootnotePolicy::Auto };
++        // The note element, so a dropped note can hide its generated call.
++        RefPtr<Element> element;
+         // Set when truncation leaves no line: the note is dropped from both the
+         // footnote area and its call marker.
+         bool dropped { false };
+@@ -317,6 +319,25 @@ private:
+     };
+     Vector<RunningElementStyle> m_runningElementStyles;
+     Vector<RefPtr<Element>> m_runningElementClones;
++
++    // WebPrint (plan 014): during print, a note element is rewritten to its call
++    // marker so the call is real inline content (reserved advance, direction,
++    // layout placement). The body text and original style are captured here and
++    // restored in end(); the collector measures the captured body.
++    struct FootnoteCallRewrite {
++        RefPtr<Element> element;
++        String bodyText;
++        String originalStyle;
++        bool hadStyle { false };
++        unsigned number { 0 };
++        float insetLeft { 0 };
++        float insetRight { 0 };
++        Vector<RunningTextRun> runs; // captured before the DOM rewrite
++    };
++    Vector<FootnoteCallRewrite> m_footnoteCallRewrites;
++    void rewriteFootnoteCalls();
++    void restoreFootnoteCalls();
++    const FootnoteCallRewrite* footnoteCallRewriteFor(const Element*) const;
+     Vector<float> m_runningElementWidths; // CSS px candidates (plan 011)
+     float m_runningElementWidth { 0 }; // CSS px; 0 = disabled
+     void restoreRunningElementStyles();
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 3e71dae2..34b7bf5a 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -1297,40 +1297,10 @@
+@@ -1297,40 +1297,10 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                      }
                  }
  

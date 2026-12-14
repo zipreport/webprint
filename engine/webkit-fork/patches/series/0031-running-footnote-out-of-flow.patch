@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
-index 22cfcc2..b9aff96 100644
+index 22cfcc21..b9aff967 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
 +++ b/Source/WebCore/css/parser/CSSParser.cpp
 @@ -2047,8 +2047,10 @@ bool CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule

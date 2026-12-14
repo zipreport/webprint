@@ -1,7 +1,8 @@
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
+index 1f9d2f42..ebcc025d 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
-@@ -278,11 +278,7 @@
+@@ -278,11 +278,7 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
          if (measuredInkEnd > blockDirectionStart)
              solverContentEnd = std::min(blockDirectionEnd, measuredInkEnd);
  
@@ -14,7 +15,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
              struct Slice {
                  int top { 0 };
                  int height { 0 };
-@@ -295,37 +291,42 @@
+@@ -295,37 +291,42 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
              const int minimumPageHeight = std::max(1, pageLogicalHeight / 4);
              const int separatorHeight = 6;
              bool converged = false;
@@ -76,7 +77,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  if (stable) {
                      for (size_t i = 0; i < slices.size(); ++i) {
                          if (slices[i].top != nextSlices[i].top || slices[i].height != nextSlices[i].height) {
-@@ -335,8 +336,10 @@
+@@ -335,8 +336,10 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
                      }
                  }
                  slices = WTF::move(nextSlices);
@@ -87,7 +88,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                      break;
                  }
              }
-@@ -363,6 +366,8 @@
+@@ -363,6 +366,8 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
                      m_pageRects = basePageRects;
                  m_footnoteReflowFallback = true;
                  m_nonconverged = true;
@@ -96,7 +97,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
                  RELEASE_LOG(Printing, "WebPrint footnotes: pagination did not converge; using %zu bounded slices", m_pageRects.size());
              } else {
                  m_pageRects.clear();
-@@ -370,6 +375,8 @@
+@@ -370,6 +375,8 @@ void PrintContext::computePageRectsWithPageSizeInternal(const FloatSize& pageSiz
                      ? inlineDirectionStart : inlineDirectionStart - pageLogicalWidth;
                  for (auto& slice : slices)
                      m_pageRects.append(IntRect(pageLogicalLeft, slice.top, pageLogicalWidth, slice.height));
@@ -105,7 +106,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
              }
          }
      }
-@@ -1064,6 +1071,13 @@
+@@ -1064,6 +1071,13 @@ Vector<PrintContext::Footnote> PrintContext::footnotesForPage(int pageIndex) con
      if (!m_footnotesComputed)
          computeFootnotes();
      Vector<Footnote> result;
@@ -119,7 +120,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      for (auto& entry : m_footnotes) {
          if (static_cast<int>(entry.first) == pageIndex + 1)
              result.append(entry.second);
-@@ -1176,6 +1190,8 @@
+@@ -1176,6 +1190,8 @@ void PrintContext::collectFootnoteData(float contentWidth)
      // candidate notes and their measured heights; computeFootnotes() later only
      // assigns pages and truncates.
      m_footnotes.clear();
@@ -128,7 +129,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      m_footnotesComputed = false;
      m_allFootnotesSupported = true;
      RefPtr frame = this->frame();
-@@ -1249,12 +1265,140 @@
+@@ -1249,12 +1265,140 @@ bool PrintContext::footnoteReflowSupported() const
          && m_oneTilePerPage && m_allFootnotesSupported;
  }
  
@@ -269,7 +270,7 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      // Assign pages from the final page rects and make call coordinates
      // page-local. Measurement is already done: do not measure again here.
      for (auto& entry : m_footnotes) {
-@@ -1319,6 +1463,7 @@
+@@ -1319,6 +1463,7 @@ void PrintContext::computeFootnotes() const
          footnote.reservedHeight = height;
          remainingByPage.set(page, remaining - height);
      }
@@ -278,9 +279,10 @@ diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintCon
      // Debug dump for tests/inspection: `page reserved lineSpacing lines text`.
      // Truncate once per print job, then append one record per page with notes.
 diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintContext.h
+index 5464bfb5..0d7c6ee0 100644
 --- a/Source/WebCore/page/PrintContext.h
 +++ b/Source/WebCore/page/PrintContext.h
-@@ -170,10 +170,14 @@
+@@ -170,10 +170,14 @@ public:
          // footnote area and its call marker.
          bool dropped { false };
          // One line model shared by the reservation solver and the painter.
@@ -295,7 +297,7 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      };
      WEBCORE_EXPORT Vector<Footnote> footnotesForPage(int pageIndex) const;
  
-@@ -264,6 +268,13 @@
+@@ -264,6 +268,13 @@ private:
      mutable Vector<String> m_pageNames;
      mutable bool m_footnotesComputed { false };
      mutable Vector<std::pair<unsigned, Footnote>> m_footnotes; // (page, footnote)
@@ -310,9 +312,10 @@ diff --git a/Source/WebCore/page/PrintContext.h b/Source/WebCore/page/PrintConte
      void collectFootnoteData(float contentWidth);
      void measureFootnoteLines(Footnote&, float contentWidthCssPx) const;
 diff --git a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
+index 421dca1e..5395d44a 100644
 --- a/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/gtk/WebPrintOperationGtk.cpp
-@@ -1188,7 +1188,9 @@
+@@ -1188,7 +1188,9 @@ void WebPrintOperationGtk::renderPage(int pageNumber)
                  for (auto& fn : footnotes) {
                      // A note truncated to zero lines is dropped entirely: it
                      // must not leave a call marker pointing at nothing.

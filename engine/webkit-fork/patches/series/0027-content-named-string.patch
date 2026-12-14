@@ -1,5 +1,5 @@
 diff --git a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
-index 05051ef..b728af4 100644
+index 05051ef3..b728af45 100644
 --- a/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 +++ b/Source/WebCore/css/parser/CSSPropertyParserConsumer+Content.cpp
 @@ -281,7 +281,10 @@ static std::optional<CSS::Content> consumeUnresolvedContent(CSSParserTokenRange&
@@ -30,7 +30,7 @@ index 05051ef..b728af4 100644
          default:
              break;
 diff --git a/Source/WebCore/css/values/content/CSSContent.cpp b/Source/WebCore/css/values/content/CSSContent.cpp
-index 10a4047..572d095 100644
+index 10a4047a..572d0957 100644
 --- a/Source/WebCore/css/values/content/CSSContent.cpp
 +++ b/Source/WebCore/css/values/content/CSSContent.cpp
 @@ -24,6 +24,11 @@
@@ -95,7 +95,7 @@ index 10a4047..572d095 100644
  
  Ref<DeprecatedCSSOMValue> DeprecatedCSSOMValueCreation<ContentCounterFunction>::operator()(CSSValuePool&, CSSStyleDeclaration& owner, const ContentCounterFunction& value)
 diff --git a/Source/WebCore/css/values/content/CSSContent.h b/Source/WebCore/css/values/content/CSSContent.h
-index db29ad6..70d0883 100644
+index db29ad6d..70d0883e 100644
 --- a/Source/WebCore/css/values/content/CSSContent.h
 +++ b/Source/WebCore/css/values/content/CSSContent.h
 @@ -109,6 +109,15 @@ struct ContentQuote {
@@ -135,7 +135,7 @@ index db29ad6..70d0883 100644
  // MARK: - DeprecatedCSSOMValue Creation
  
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 98249f7..1d837ac 100644
+index 745a8943..de4e2a24 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -429,16 +429,7 @@ static String marginContentText(const StyleRuleMargin& margin, int pageIndex, si
@@ -157,10 +157,10 @@ index 98249f7..1d837ac 100644
          }
          unsigned identStart = i;
 diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-index 1ebd384..95b3107 100644
+index dbe59d3f..7f9434d4 100644
 --- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 +++ b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-@@ -167,6 +167,14 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
+@@ -170,6 +170,14 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
      return createRenderer<RenderCounter>(document, value);
  }
  
@@ -176,7 +176,7 @@ index 1ebd384..95b3107 100644
  {
      // Phase 2 placeholder: renders empty until the page number is resolved in a
 diff --git a/Source/WebCore/style/values/content/StyleContent.cpp b/Source/WebCore/style/values/content/StyleContent.cpp
-index b96dbce..05984b9 100644
+index b96dbce1..05984b94 100644
 --- a/Source/WebCore/style/values/content/StyleContent.cpp
 +++ b/Source/WebCore/style/values/content/StyleContent.cpp
 @@ -37,6 +37,23 @@
@@ -233,7 +233,7 @@ index b96dbce..05984b9 100644
              );
          });
 diff --git a/Source/WebCore/style/values/content/StyleContent.h b/Source/WebCore/style/values/content/StyleContent.h
-index 2298952..4e9adc4 100644
+index 2298952d..4e9adc4c 100644
 --- a/Source/WebCore/style/values/content/StyleContent.h
 +++ b/Source/WebCore/style/values/content/StyleContent.h
 @@ -100,13 +100,24 @@ struct ContentTargetCounter {

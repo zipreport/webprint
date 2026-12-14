@@ -53,7 +53,7 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
   (veraPDF), `overlay.py` (styled header/footer bands).
 
 ### 2.6 Native paged media — the WebKit fork (the core deliverable)
-Implemented **in WebKit** (WebCore/WebKitGTK **2.54.1**; 2.52.6 support dropped), JS off, no polyfill:
+Implemented **in WebKit** (WebCore/WebKitGTK **2.54.5**; older lines archived), JS off, no polyfill:
 - **`@page` margin boxes** — all 16 (`@top-*`, `@bottom-*`, corners, rotated
   left/right), `counter(page)`/`counter(pages)`, per-box `font-size`/`color`,
   `:first`/`:left`/`:right`/`:nth(An+B)`/`:blank`, named pages
@@ -146,13 +146,14 @@ repository, tracked in git at `git@github.com:zipreport/webprint.git`.
 `git@github.com:zipreport/zwebkitgtk.git` (**private**). Current state:
 
 ```
-master                          integrated fork (2.54.1 base + delta)
-webprint/paged-media-2.54       reviewable feature branch on 2.54.1
-webkitgtk-2.54.1 (tag)/upstream pristine upstream base
+master                          integrated fork (2.54.5 base + delta)
+webprint/paged-media-2.54       reviewable feature branch on 2.54.5
+webkitgtk-2.54.5 (tag)/upstream pristine upstream base
 ```
 
-- Base = pristine `webkitgtk-2.54.1.tar.xz` (sha256 pinned), committed as the
-  upstream snapshot and tagged `webkitgtk-2.54.1`.
+- Base = pristine `webkitgtk-2.54.5.tar.xz` (sha256 pinned), committed as the
+  upstream snapshot and tagged `webkitgtk-2.54.5`. `PIN` names the release;
+  image CI builds that tarball with the series.
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
@@ -165,7 +166,7 @@ webkitgtk-2.54.1 (tag)/upstream pristine upstream base
 Goal: keep our delta **small, isolated, and rebasable** so we can track WebKit
 releases with bounded effort, and upstream what is generally useful.
 
-1. **Git-based fork (done).** The fork is cloned from tag `webkitgtk-2.54.1`
+1. **Git-based fork (done).** The fork is cloned from tag `webkitgtk-2.54.5`
    with the delta on `webprint/paged-media-2.54`; the patch series is generated
    from those logical commits. The tarball flow (`rebase.sh`) is the fallback.
 2. **Keep the delta surgical.** Prefer additive files (`CSSMarginRule.*`,
@@ -184,7 +185,7 @@ releases with bounded effort, and upstream what is generally useful.
    other engine with native margin boxes) → veraPDF → security + perf gates.
 6. **Patch hygiene.** Ship the `patches/series/` series (or `git format-patch`
    output) rather than an extracted tree; tag fork releases
-   (`webprint-2.54.1-r1`) so engine and worker pin a known WebKit revision +
+   (`webprint-2.54.5-r1`) so engine and worker pin a known WebKit revision +
    patch series.
 7. **Licensing.** WebCore is **LGPL-2.1** (some BSD/MIT). A modified fork imposes
    source-availability obligations on redistribution; track them before any
@@ -200,7 +201,7 @@ The 68-patch series is grouped by concern rather than as one blob:
 - **Footnotes** — parsing/pseudos, page-bottom area, call marker, reflow
   reservation, fit and margin layout.
 - **Writing modes** — vertical margin boxes and vertical footnotes.
-- **Engine fixes** — 2.54.1 API adaptation, multicol height normalisation,
+- **Engine fixes** — 2.54.x API adaptation, multicol height normalisation,
   margin-content hang, and page-declaration ordering.
 
 ## 5. Remaining work
@@ -276,7 +277,7 @@ The 68-patch series is grouped by concern rather than as one blob:
   `run-full-suite` (untrusted code is not run automatically on the runner).
   Until a runner is registered (`vars.WEBKIT_RUNNER_AVAILABLE` unset), the same
   job runs **manually** with `GTK4=ON ./scripts/ci-build-test.sh`: it builds the
-  pinned image (`zwebkitgtk:2.54.1-gtk4-ON`), starts container `webkit-ci`
+  pinned image (`zwebkitgtk:2.54.5-gtk4-ON`), starts container `webkit-ci`
   with the worktree mounted at `/work`, installs the test tooling, and runs
   `tests/run_all.py` under xvfb. Requirements: Docker, the verified tarball in
   `engine/webkit-fork/cache`, and headroom for the WebKit build (`ninja -j8`

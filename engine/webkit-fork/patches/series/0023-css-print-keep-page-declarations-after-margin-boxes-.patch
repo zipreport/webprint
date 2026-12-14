@@ -1,20 +1,3 @@
-From 399f98ec7dc995ea69055abfdd8a65671b2b3484 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Mon, 19 Oct 2026 18:26:43 +0100
-Subject: [PATCH 23/26] css,print: keep page declarations after margin boxes;
- cascade box properties
-
-- Page declarations accumulate across nested margin at-rules instead of being
-  wrapped as nested declarations (size/margin after a margin box were dropped).
-- Margin-box cascade merges per property (a higher-priority rule only overrides
-  properties it declares); content is preserved.
-- target-counter placeholder is a space, not "0".
----
- Source/WebCore/css/parser/CSSParser.cpp       |  5 +++
- Source/WebCore/page/PrintContext.cpp          | 39 +++++++++++++++++--
- .../RenderTreeUpdaterGeneratedContent.cpp     |  2 +-
- 3 files changed, 42 insertions(+), 4 deletions(-)
-
 diff --git a/Source/WebCore/css/parser/CSSParser.cpp b/Source/WebCore/css/parser/CSSParser.cpp
 index 118ad4cd..7ffaf84e 100644
 --- a/Source/WebCore/css/parser/CSSParser.cpp
@@ -32,7 +15,7 @@ index 118ad4cd..7ffaf84e 100644
          // For @function we always use the declaration block.
          if (!initialDeclarationBlock && ruleType != StyleRuleType::Function) {
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 4d2e7318..934c9964 100644
+index 8e1938c3..fe5ef275 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -763,6 +763,9 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -43,7 +26,7 @@ index 4d2e7318..934c9964 100644
 +        return !margin.properties().getPropertyValue(id).isEmpty();
 +    };
      HashMap<AtomString, size_t> boxIndexByName;
-     for (auto* pageRule : collector.matchedPageRules()) {
+     for (auto& pageRule : collector.matchedPageRules()) {
          for (auto& childRule : pageRule->childRules()) {
 @@ -788,9 +791,39 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
                      box.fontWeight = 700;
@@ -89,10 +72,10 @@ index 4d2e7318..934c9964 100644
                      boxes.append(WTF::move(box));
                  }
 diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-index 4610aae0..1ebd384c 100644
+index 9f3eeb3e..dbe59d3f 100644
 --- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 +++ b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-@@ -171,7 +171,7 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Targe
+@@ -174,7 +174,7 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Targe
  {
      // Phase 2 placeholder: renders empty until the page number is resolved in a
      // later layout pass (Phase 3).
@@ -101,6 +84,3 @@ index 4610aae0..1ebd384c 100644
      contentRenderer->setAltText(altText);
      return contentRenderer;
  }
--- 
-2.53.0
-

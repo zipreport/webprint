@@ -1,20 +1,5 @@
-From b985c0c2c5ec282b2e6e07fcf54c331eddd4b9a1 Mon Sep 17 00:00:00 2001
-From: JPinheiro <jpinheiro@blackshield.pt>
-Date: Mon, 19 Oct 2026 16:00:05 +0100
-Subject: [PATCH 21/26] print: margin-box sizing precedence
- (width/min-width/max-width)
-
-Read width/height/min/max from the margin rule; resolve the used width per CSS
-2.1 10.4 (min-width wins over max-width), place the sized box using the box
-type alignment, and align text within it.
----
- Source/WebCore/page/PrintContext.cpp          |  6 +++++
- Source/WebCore/page/PrintContext.h            |  7 ++++++
- .../WebPage/gtk/WebPrintOperationGtk.cpp      | 22 +++++++++++++++++++
- 3 files changed, 35 insertions(+)
-
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index 0bbb6b56..3bd2a9d2 100644
+index c368cf8b..3ce75d9c 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -773,6 +773,12 @@ Vector<PrintContext::MarginBox> PrintContext::marginBoxesForPage(int pageIndex,
@@ -81,6 +66,3 @@ index 3bb7d544..b79005e5 100644
                  float x = anchor == Anchor::Left ? left : (anchor == Anchor::Right ? right : (left + right) / 2.0f);
                  float fpx = box.fontSize > 0 ? box.fontSize : 12.0f; // CSS px (~9pt)
                  double fontSize = fpx * m_yDPI / 96.0;
--- 
-2.53.0
-

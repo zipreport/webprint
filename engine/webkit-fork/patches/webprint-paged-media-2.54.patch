@@ -24,7 +24,7 @@ index 481eb62ddda9dc29b65a0843739017287730f6ca..26f6bb8beff042e579d1cd39b744ef6e
  
      style/values/counter-styles/StyleCounterStyle.h
 diff --git a/Source/WebCore/Sources.txt b/Source/WebCore/Sources.txt
-index 8556bcbe58ec5eb694e4b5041400a09ebeaeb439..a5a53ceb32a5fce240bb78ab0e140fbe64b9991a 100644
+index 8cde05b7adad243510877f959297c529cf1a216c..d141a0fce1811d90b5228575aa3655ccd42f6686 100644
 --- a/Source/WebCore/Sources.txt
 +++ b/Source/WebCore/Sources.txt
 @@ -952,6 +952,7 @@ css/CSSKeyframesRule.cpp
@@ -43,7 +43,7 @@ index 8556bcbe58ec5eb694e4b5041400a09ebeaeb439..a5a53ceb32a5fce240bb78ab0e140fbe
  style/values/content/StyleQuotes.cpp
  style/values/counter-styles/StyleCounterStyle.cpp
  style/values/css2/StyleZIndex.cpp
-@@ -5396,3 +5398,4 @@ JSXRWebGLBinding.cpp
+@@ -5395,3 +5397,4 @@ JSXRWebGLBinding.cpp
  JSXRWebGLLayerInit.cpp
  JSXRWebGLSubImage.cpp
  JSXSLTProcessor.cpp
@@ -1505,7 +1505,7 @@ index 5c1ccb6c464613f047ee552032c1ba2c63415430..55c8f936107859be904b943f3132a161
  private:
      void preparePlacedFloats();
 diff --git a/Source/WebCore/page/PrintContext.cpp b/Source/WebCore/page/PrintContext.cpp
-index bb751e12490e4cdbeacf06b59251549383ff2208..0e89acdb5182306c7ce048f1cb19418cd466d302 100644
+index bb751e12490e4cdbeacf06b59251549383ff2208..a90f66f22546ce987122570636096b0c2cbf8212 100644
 --- a/Source/WebCore/page/PrintContext.cpp
 +++ b/Source/WebCore/page/PrintContext.cpp
 @@ -27,16 +27,58 @@
@@ -2285,7 +2285,7 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..0e89acdb5182306c7ce048f1cb19418c
 +    auto scan = [&](Style::RuleSet* rules) {
 +        if (!rules)
 +            return;
-+        for (auto* pageRule : rules->pageRules()) {
++        for (auto& pageRule : rules->pageRules()) {
 +            for (auto& child : pageRule->childRules()) {
 +                auto* margin = dynamicDowncast<StyleRuleMargin>(child.ptr());
 +                if (!margin)
@@ -3709,11 +3709,11 @@ index bb751e12490e4cdbeacf06b59251549383ff2208..0e89acdb5182306c7ce048f1cb19418c
 +    }
 +
 +    HashMap<AtomString, size_t> boxIndexByName;
-+    for (auto* pageRule : collector.matchedPageRules()) {
++    for (auto& pageRule : collector.matchedPageRules()) {
 +        for (auto& childRule : pageRule->childRules()) {
 +            if (auto* margin = dynamicDowncast<StyleRuleMargin>(childRule.get())) {
 +                auto name = margin->name();
-+                MarginResolveContext context { *document, *pageRule, *margin, rootFontSize, pageWidth, pageHeight };
++                MarginResolveContext context { *document, pageRule.get(), *margin, rootFontSize, pageWidth, pageHeight };
 +                auto fontShorthand = expandFontShorthand(resolveMarginVariables(margin->properties().getPropertyValue(CSSPropertyFont), context), *document);
 +                auto fontLonghand = [&](CSSPropertyID id) -> String {
 +                    for (auto& [property, value] : fontShorthand) {
@@ -4275,10 +4275,10 @@ index bede3e41b6ab0aaa9b4891b9be1ce207f2b16a4b..3bbe4211df91d728014045ff577558e3
      Auto,
      Avoid,
 diff --git a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-index 9ff489aeb2ade9fbc9599e767429897e7139ff7b..95b3107d4a7ac760e0b9dd8b6e543dbe014f7cca 100644
+index 7f533793e6e47820bfb5c3e72197ec1814e77e93..7f9434d4f8efdf2224671f9ca4c77b78a87e57ae 100644
 --- a/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
 +++ b/Source/WebCore/rendering/updating/RenderTreeUpdaterGeneratedContent.cpp
-@@ -167,6 +167,23 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
+@@ -170,6 +170,23 @@ static RenderPtr<RenderObject> createContentRenderer(const Style::Content::Count
      return createRenderer<RenderCounter>(document, value);
  }
  
@@ -4303,7 +4303,7 @@ index 9ff489aeb2ade9fbc9599e767429897e7139ff7b..95b3107d4a7ac760e0b9dd8b6e543dbe
  {
      auto contentRenderer = createRenderer<RenderQuote>(document, Style::ComputedStyle::createStyleInheritingFromPseudoStyle(pseudoStyle), value.quote);
 diff --git a/Source/WebCore/style/PageRuleCollector.cpp b/Source/WebCore/style/PageRuleCollector.cpp
-index 1aae149649d7548b4442339a748b544ad30680c3..396837fcb018677ea1aef590714b0b71f5a46adc 100644
+index 7f4c47b3cc93067d292759c11b468d37f61997aa..c8a2347ee49aac0ee72cff5b72bfe7b01c05a392 100644
 --- a/Source/WebCore/style/PageRuleCollector.cpp
 +++ b/Source/WebCore/style/PageRuleCollector.cpp
 @@ -61,37 +61,39 @@ WTF::String PageRuleCollector::pageName(int /* pageIndex */) const
@@ -4334,7 +4334,7 @@ index 1aae149649d7548b4442339a748b544ad30680c3..396837fcb018677ea1aef590714b0b71
      if (!rules)
          return;
  
-     Vector<StyleRulePage*> matchedPageRules;
+     Vector<Ref<StyleRulePage>> matchedPageRules;
 -    matchPageRulesForList(matchedPageRules, rules->pageRules(), isLeftPage, isFirstPage, pageName);
 +    matchPageRulesForList(matchedPageRules, rules->pageRules(), isLeftPage, isFirstPage, pageName, isBlankPage, pageIndex);
      if (matchedPageRules.isEmpty())
@@ -4365,16 +4365,14 @@ index 1aae149649d7548b4442339a748b544ad30680c3..396837fcb018677ea1aef590714b0b71
              {
                  return false;
              }
-@@ -111,17 +115,18 @@ static bool NODELETE checkPageSelectorComponents(const CSSSelector& selector, bo
+@@ -111,15 +115,16 @@ static bool NODELETE checkPageSelectorComponents(const CSSSelector& selector, bo
      return true;
  }
  
--void PageRuleCollector::matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName)
-+void PageRuleCollector::matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex)
+-void PageRuleCollector::matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName)
++void PageRuleCollector::matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex)
  {
-     for (unsigned i = 0; i < rules.size(); ++i) {
-         RefPtr rule = rules[i];
- 
+     for (auto& rule : rules) {
 -        if (!checkPageSelectorComponents(rule->selector(), isLeftPage, isFirstPage, pageName))
 +        if (!checkPageSelectorComponents(rule->selector(), isLeftPage, isFirstPage, pageName, isBlankPage, pageIndex))
              continue;
@@ -4389,7 +4387,7 @@ index 1aae149649d7548b4442339a748b544ad30680c3..396837fcb018677ea1aef590714b0b71
  
          // Add this rule to our list of matched rules.
 diff --git a/Source/WebCore/style/PageRuleCollector.h b/Source/WebCore/style/PageRuleCollector.h
-index ad9f2c3ea9166e0fc46674808465246197813ca4..3df1f9a4686c0ac6498e992105d3bff3469e78f5 100644
+index 4299affe11dc82fe8f7bd9289d238d94ac0847ef..230335dde6cdd50e1fa0c695b07c8b90b076d379 100644
 --- a/Source/WebCore/style/PageRuleCollector.h
 +++ b/Source/WebCore/style/PageRuleCollector.h
 @@ -39,21 +39,25 @@ public:
@@ -4400,7 +4398,7 @@ index ad9f2c3ea9166e0fc46674808465246197813ca4..3df1f9a4686c0ac6498e992105d3bff3
 +    void matchAllPageRules(int pageIndex, bool isBlankPage = false, const WTF::String& pageNameOverride = nullString());
      const MatchResult& matchResult() const LIFETIME_BOUND { return m_result; }
  
-+    const Vector<StyleRulePage*>& matchedPageRules() const { return m_matchedPageRules; }
++    const Vector<Ref<StyleRulePage>>& matchedPageRules() const { return m_matchedPageRules; }
 +
  private:
      bool NODELETE isLeftPage(int pageIndex) const;
@@ -4409,14 +4407,14 @@ index ad9f2c3ea9166e0fc46674808465246197813ca4..3df1f9a4686c0ac6498e992105d3bff3
      WTF::String NODELETE pageName(int pageIndex) const;
  
 -    void matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
--    void matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
+-    void matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName);
 +    void matchPageRules(RuleSet* rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex);
-+    void matchPageRulesForList(Vector<StyleRulePage*>& matchedRules, const Vector<StyleRulePage*>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex);
++    void matchPageRulesForList(Vector<Ref<StyleRulePage>>& matchedRules, const Vector<Ref<StyleRulePage>>& rules, bool isLeftPage, bool isFirstPage, const WTF::String& pageName, bool isBlankPage, int pageIndex);
  
      ScopeRuleSets& m_ruleSets;
      WritingMode m_rootWritingMode;
  
-+    Vector<StyleRulePage*> m_matchedPageRules;
++    Vector<Ref<StyleRulePage>> m_matchedPageRules;
 +
      const Ref<MatchResult> m_result;
  };
@@ -5011,10 +5009,10 @@ index c4f56263c090f6e374404ea302f6a59b573cb64f..9d269827f6ad5d8b5136aa089fa5cad6
  {
      switch (e) {
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-index 7d968b19da166740df23eee2a90ad87ef7041b79..ec015f46cb8fc71669238e5c591d61a28a4bfd10 100644
+index 979839e2396326ac68091ad651bc76e80a3f925f..d39840ddc050a59198bc3b96fe7d1afe1e2e4076 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-@@ -6986,6 +6986,34 @@ void WebPage::beginPrinting(FrameIdentifier frameID, const PrintInfo& printInfo)
+@@ -7003,6 +7003,34 @@ void WebPage::beginPrinting(FrameIdentifier frameID, const PrintInfo& printInfo)
  
      auto computedPageSize = printContext->computedPageSize(FloatSize(printInfo.availablePaperWidth, printInfo.availablePaperHeight), printInfo.margin);
  
