@@ -91,5 +91,5 @@ is unchanged when it is off.
 
 - `webprint_status.md` — current state, limitations, remaining work.
 - `docs/upstream-proposal.md` — proposed upstream split and open questions.
-- `engine/webkit-fork/UPSTREAM.md` — pin, fork branches, rebase procedure.
+- `zipreport/zwebkitgtk` (`zwebkitgtk/UPSTREAM.md`) — pin, fork branches, rebase procedure; `engine/webkit.lock` pins the release here.
 - `docs/adr/0001-licensing.md`, `docs/licensing-signoff.md` — licensing.

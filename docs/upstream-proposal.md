@@ -12,8 +12,8 @@ and stay out.
 ## Delta
 
 - Base: WebKitGTK 2.54.1, 50 source files, ~4.2k lines
-  (`engine/webkit-fork/patches/webprint-paged-media-2.54.patch`, with a
-  reviewable split in `engine/webkit-fork/patches/series/`).
+  (`zwebkitgtk/patches/webprint-paged-media-2.54.patch` (in `zipreport/zwebkitgtk`), with a
+  reviewable split in `zwebkitgtk/patches/series/`).
 - Gated at runtime by the `WebPrintPagedMedia` setting, so default WebKit
   behaviour is unchanged when it is off.
 
@@ -59,7 +59,7 @@ Each step can land with tests and no behaviour change until the paint step.
   `test_target_pages.py`, `test_footnotes.py`, `test_vertical.py`,
   `tests/differential/test_differential.py` (native vs Paged.js).
 - The fork patch series applies cleanly to the pristine 2.54.1 tarball
-  (`engine/webkit-fork/rebase.sh`).
+  (`zwebkitgtk/rebase.sh`).
 - WPT skeletons are in `docs/wpt/` (margin boxes, cascade, `string-set`,
   running elements, named pages), with candidate print-reftest names in
   `docs/wpt/README.md`.

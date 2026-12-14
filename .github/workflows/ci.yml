@@ -31,16 +31,16 @@ jobs:
         run: python -m compileall -q api engine pdf runtime tests
       - name: Shell syntax
         run: |
-          for f in scripts/*.sh engine/webkit-fork/*.sh; do bash -n "$f"; done
+          for f in scripts/*.sh engine/*.sh; do bash -n "$f"; done
       - name: WebKit-independent PDF tests
         run: |
           python tests/pdf/test_outline.py
           python tests/pdf/test_outline_destinations.py
           python tests/pdf/test_overlay.py
 
-  # Full build + suite. Needs a self-hosted runner with Docker and the pinned
-  # source tarball cached in engine/webkit-fork/cache (a WebKit build is too
-  # large for GitHub-hosted runners).
+  # Full build + suite. Needs a self-hosted runner with Docker and a checkout
+  # of zipreport/zwebkitgtk beside this worktree (../zwebkitgtk, or set
+  # ZWEBKITGTK_DIR); a WebKit build is too large for GitHub-hosted runners.
   build-test:
     runs-on: [self-hosted, webkit]
     # Authorization is explicit twice over: the dispatcher must tick
@@ -61,6 +61,5 @@ jobs:
         with:
           name: test-logs
           path: |
-            engine/webkit-fork/build/*.log
-            engine/webkit-fork/build254/*.log
+            test-logs/*.log
           if-no-files-found: ignore

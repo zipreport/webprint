@@ -15,11 +15,6 @@ benchmark/features/_out/
 out6/
 .webprint-overlay-tmp/
 
-# WebKit fork build volume + vendored source tarball.
-# The fork itself lives in its own git repo: zipreport/zwebkitgtk
-engine/webkit-fork/build/
-engine/webkit-fork/cache/
-
 # python
 __pycache__/
 *.pyc

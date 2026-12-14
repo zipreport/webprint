@@ -8,7 +8,7 @@ against the components below. This file is an inventory; it is not legal advice.
 
 | component | where | license | notes |
 |---|---|---|---|
-| WebKitGTK (fork of WebKit) | `engine/webkit-fork`, `libwebkitgtk-6.0.so` | **LGPL-2.1-or-later** (WebCore, JavaScriptCore) and **BSD-2-Clause** (WebKit/GTK API layer, parts of WTF) | **Modified** by this project (see the fork repo `zipreport/zwebkitgtk`). Linked dynamically. |
+| WebKitGTK (fork of WebKit) | `zwebkitgtk` fork (`zipreport/zwebkitgtk`), `libwebkitgtk-6.0.so` | **LGPL-2.1-or-later** (WebCore, JavaScriptCore) and **BSD-2-Clause** (WebKit/GTK API layer, parts of WTF) | **Modified** by this project (see the fork repo `zipreport/zwebkitgtk`). Linked dynamically. |
 | Paged.js | `engine/vendor/paged.polyfill.js` | MIT | vendored, pinned by sha256 in the engine. |
 | pypdf | `pdf/` | BSD-3-Clause | Python dependency. |
 | reportlab | `pdf/` | BSD-3-Clause | Python dependency. |

@@ -47,7 +47,7 @@ def cpp_config():
                               ("WEBPRINT_BUILD_CMD", build)) if not v]
     if missing:
         sys.exit("--with-cpp needs " + " and ".join(missing) +
-                 " (e.g. WEBPRINT_FORK_SRC=engine/webkit-fork/build/webkitgtk-2.54.1 "
+                 " (e.g. WEBPRINT_FORK_SRC=/build/webkitgtk-2.54.5 "
                  "WEBPRINT_BUILD_CMD='docker exec -w /build/build254 webkit-dev ninja -j3')")
     if not os.path.isdir(src):
         sys.exit(f"WEBPRINT_FORK_SRC is not a directory: {src}")

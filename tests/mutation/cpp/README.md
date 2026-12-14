@@ -6,8 +6,8 @@ automatically:
 
 ```sh
 # inside the build container (two rebuilds per mutation).
-# The source tree follows PIN (engine/webkit-fork/PIN).
-docker exec -w /work -e WEBPRINT_FORK_SRC=/build/webkitgtk-$(cat engine/webkit-fork/PIN) \
+# The source tree follows the pinned WebKitGTK version in engine/webkit.lock.
+docker exec -w /work -e WEBPRINT_FORK_SRC=/build/webkitgtk-$(sed -n 's/^WEBKIT_VERSION=//p' engine/webkit.lock) \
   -e WEBPRINT_BUILD_CMD='ninja -C /build/build254 -j3' <runtime env...> \
   webkit-dev xvfb-run -a python3 tests/mutation/run_mutations.py --with-cpp
 ```
@@ -125,7 +125,7 @@ catch it.
 
 ## Adding a mutation
 
-1. Make the edit against the built tree (`engine/webkit-fork/build/webkitgtk-<ver>`).
+1. Make the edit against the built tree (the zwebkitgtk checkout build tree (`zwebkitgtk/build/webkitgtk-<ver>`)).
 2. Run the suite; note the first failing check.
 3. Record the mutation here with the exact edit and that check.
 4. Revert the edit and rebuild (or keep a stashed copy) so the tree is clean:

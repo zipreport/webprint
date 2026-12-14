@@ -9,14 +9,14 @@ so documents do not need a JavaScript pagination polyfill.
 
 | Path | Contents |
 |---|---|
-| `engine/` | Headless WebKitGTK print engine, warm sessions, `target-counter()` helper |
+| `engine/` | Headless WebKitGTK print engine, warm sessions, `target-counter()` helper, runtime staging (`setup-runtime.sh`) and `webkit.lock` |
 | `api/` | `webprint_render.py` command-line interface |
 | `runtime/` | Warm worker (reused view, recycling, overlays, post-processing) |
 | `pdf/` | Outline, metadata/PDF-A post-processing, validation, styled overlay merge |
 | `scripts/` | Build/test/render entry points and the sandbox wrapper |
 | `tests/` | Render, differential, runtime, security and PDF test modules |
 | `benchmark/` | Deterministic corpus, competitor harness and results |
-| `engine/webkit-fork/` | WebKitGTK pin, patch series, rebase/build tooling |
+| `zipreport/zwebkitgtk` | independent ZWebKitGTK fork: source history, 69-patch series, build/release tooling |
 | `docs/` | Architecture notes, upstream proposal, licensing checklist, ADRs |
 
 Start with [`docs/architecture/overview.md`](docs/architecture/overview.md) for
@@ -29,8 +29,10 @@ The engine links the from-source WebKitGTK build and runs inside its Docker
 image:
 
 ```bash
-# Build the pinned WebKitGTK release (engine/webkit-fork/PIN) with the series
-cd engine/webkit-fork && GTK4=ON ./build.sh
+# Build the pinned ZWebKitGTK fork image (tooling lives in zipreport/zwebkitgtk;
+# engine/webkit.lock pins the release)
+git clone git@github.com:zipreport/zwebkitgtk.git ../zwebkitgtk
+(cd ../zwebkitgtk/zwebkitgtk && GTK4=ON ./build.sh)
 
 # Render HTML -> PDF
 ./scripts/webprint6.sh render page.html -o out.pdf

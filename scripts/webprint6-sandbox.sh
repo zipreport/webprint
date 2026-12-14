@@ -13,6 +13,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ZWEBKITGTK_DIR="${ZWEBKITGTK_DIR:-$ROOT/../zwebkitgtk}"
+HOST_BUILD="${WEBPRINT_BUILD_HOST:-$ZWEBKITGTK_DIR/zwebkitgtk/build}"
 IMAGE="${WEBPRINT_IMAGE:-zwebkitgtk:dev}"
 DEFAULT_NAME="webkit-dev-$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)"
 NAME="${WEBPRINT_CONTAINER:-$DEFAULT_NAME}"
@@ -21,16 +23,19 @@ ENTRY="${WEBPRINT_ENTRY:-/work/api/webprint_render.py}"
 
 if ! docker inspect -f '{{.State.Running}}' "$NAME" >/dev/null 2>&1; then
   docker rm -f "$NAME" >/dev/null 2>&1 || true
+  if [ ! -d "$HOST_BUILD" ]; then
+    echo "ZWebKitGTK build tree not found at $HOST_BUILD (see zipreport/zwebkitgtk)" >&2
+    exit 1
+  fi
   docker run -d --name "$NAME" \
     -v "$ROOT:/work" \
-    -v "$ROOT/engine/webkit-fork/build:/build" \
-    -v "$ROOT/engine/webkit-fork/cache:/cache:ro" \
+    -v "$HOST_BUILD:/build" \
     "$IMAGE" sleep infinity >/dev/null
 elif [ "$(docker inspect -f '{{.State.Running}}' "$NAME")" != "true" ]; then
   docker start "$NAME" >/dev/null
 fi
 
-docker exec "$NAME" bash /work/engine/webkit-fork/setup-runtime.sh >/dev/null
+docker exec "$NAME" bash /work/engine/setup-runtime.sh >/dev/null
 
 # The engine runs as an unprivileged user inside bwrap with no net namespace.
 exec docker exec -w /work \

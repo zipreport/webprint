@@ -26,9 +26,9 @@ variables are required because only the operator knows the build:
 
 ```sh
 # run inside the build container so the test sees the built engine.
-# The source tree and build dir follow PIN (engine/webkit-fork/PIN).
+# The source tree follows the pinned WebKitGTK version in engine/webkit.lock.
 docker exec -w /work \
-  -e WEBPRINT_FORK_SRC=/build/webkitgtk-$(cat engine/webkit-fork/PIN) \
+  -e WEBPRINT_FORK_SRC=/build/webkitgtk-$(sed -n 's/^WEBKIT_VERSION=//p' engine/webkit.lock) \
   -e WEBPRINT_BUILD_CMD='ninja -C /build/build254 -j3' \
   <runtime env...> webkit-dev xvfb-run -a \
   python3 tests/mutation/run_mutations.py --with-cpp --only cpp-running-element-reflow

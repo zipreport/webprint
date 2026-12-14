@@ -139,27 +139,29 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.5**; older lines archived), 
 ## 3. How the new code is managed
 
 **Application code** (`engine/`, `api/`, `runtime/`, `pdf/`, `scripts/`,
-`benchmark/`, `tests/`) and the fork tooling/patches are plain files in this
-repository, tracked in git at `git@github.com:zipreport/webprint.git`.
+`benchmark/`, `tests/`) is plain files in this repository, tracked in git at
+`git@github.com:zipreport/webprint.git`. `engine/webkit.lock` pins the fork
+release consumed by the engine.
 
 **The WebKit fork is a git repository:**
-`git@github.com:zipreport/zwebkitgtk.git` (**private**). Current state:
+`git@github.com:zipreport/zwebkitgtk.git` (ZWebKitGTK). Current state:
 
 ```
 master                          integrated fork (2.54.5 base + delta)
 webprint/paged-media-2.54       reviewable feature branch on 2.54.5
 webkitgtk-2.54.5 (tag)/upstream pristine upstream base
+zwebkitgtk-2.54.5-r2 (tag)      fork release (69 patches)
 ```
 
 - Base = pristine `webkitgtk-2.54.5.tar.xz` (sha256 pinned), committed as the
-  upstream snapshot and tagged `webkitgtk-2.54.5`. `PIN` names the release;
-  image CI builds that tarball with the series.
+  upstream snapshot and tagged `webkitgtk-2.54.5`. `zwebkitgtk/PIN` names the
+  release; the fork tooling and patch series live under `zwebkitgtk/` in that repo.
 - Our changes are **logical commits** (not one blob), so rebases and review are
-  manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
-- The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**69 patches**) and the aggregated
-  `patches/webprint-paged-media-2.54.patch` (**52 files**) are kept as portable
-  artifacts equivalent to the commits.
+  manageable. `zwebkitgtk/UPSTREAM.md` records the branch layout.
+- The Docker toolchain (`zwebkitgtk:dev`) and the fork build tree remain in the
+  zwebkitgtk checkout; the patch series `zwebkitgtk/patches/series/` (**69
+  patches**) and the aggregated `zwebkitgtk/patches/webprint-paged-media-2.54.patch`
+  (**52 files**) are kept as portable artifacts equivalent to the commits.
 
 ## 4. Upstream merge strategy (proposed)
 
@@ -281,11 +283,12 @@ The 69-patch series is grouped by concern rather than as one blob:
   job runs **manually** with `GTK4=ON ./scripts/ci-build-test.sh`: it builds the
   pinned image (`zwebkitgtk:2.54.5-gtk4-ON`), starts container `webkit-ci`
   with the worktree mounted at `/work`, installs the test tooling, and runs
-  `tests/run_all.py` under xvfb. Requirements: Docker, the verified tarball in
-  `engine/webkit-fork/cache`, and headroom for the WebKit build (`ninja -j8`
-  peaks well above 8 GB; set `JOBS=2` on a memory-tight host). The build context
-  must include the tarball — `engine/webkit-fork/.dockerignore` deliberately
-  ignores only `build/`. First full image run (2026-11-14): built the pinned
+  `tests/run_all.py` under xvfb. Requirements: Docker, a `zipreport/zwebkitgtk`
+  checkout beside this worktree (`../zwebkitgtk`, or `ZWEBKITGTK_DIR`) with the
+  verified tarball in `zwebkitgtk/cache`, and headroom for the WebKit build
+  (`ninja -j8` peaks well above 8 GB; set `JOBS=2` on a memory-tight host).
+  The build context must include the tarball — `zwebkitgtk/.dockerignore`
+  deliberately ignores only `build/`. First full image run (2026-11-14): built the pinned
   image and passed **19/19 modules inside it**, with the golden baselines
   matching at zero cell delta; re-run after the footnote patches (0058–0060,
   60-patch series) stays 19/19. Also validated on a dedicated build host
@@ -319,8 +322,8 @@ The 69-patch series is grouped by concern rather than as one blob:
 ## 6. How to run (quick reference)
 
 ```
-# build the WebKit fork (Docker); GTK4=ON builds the 6.0 ABI we use
-cd engine/webkit-fork && GTK4=ON ./build.sh
+# build the ZWebKitGTK fork (Docker); GTK4=ON builds the 6.0 ABI we use
+(cd ../zwebkitgtk/zwebkitgtk && GTK4=ON ./build.sh)
 # render (container, from-source 6.0)
 ./scripts/webprint6.sh render page.html -o out.pdf [--paged]
 # styled header/footer overlay

@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
-# CI: build the pinned WebKitGTK 6.0 fork image and run the full test suite
+# CI: build the pinned ZWebKitGTK 6.0 fork image and run the full test suite
 # against the image's own build (no host build tree). Intended for a
-# self-hosted runner with Docker and a cached source tarball in
-# engine/webkit-fork/cache.
+# self-hosted runner with Docker and a checkout of zipreport/zwebkitgtk.
 #   GTK4=ON bash scripts/ci-build-test.sh            # default (ninja -j8)
 #   JOBS=2 GTK4=ON bash scripts/ci-build-test.sh     # memory-constrained host
+#   WEBPRINT_SKIP_BUILD=1 WEBPRINT_CI_IMAGE=zwebkitgtk:... bash scripts/ci-build-test.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PIN="$(cat "$ROOT/engine/webkit-fork/PIN")"
-IMAGE="zwebkitgtk:${PIN}-gtk4-ON"
+ZWEBKITGTK_DIR="${ZWEBKITGTK_DIR:-$ROOT/../zwebkitgtk}"
+TOOLS="$ZWEBKITGTK_DIR/zwebkitgtk"
+PIN="$(cat "$TOOLS/PIN")"
+IMAGE="${WEBPRINT_CI_IMAGE:-zwebkitgtk:${PIN}-gtk4-ON}"
+CI_TAG="${WEBPRINT_CI_TAG:-zwebkitgtk:ci}"
 CI_NAME="${WEBPRINT_CI_CONTAINER:-webkit-ci}"
 
-echo "== building $IMAGE =="
-GTK4=ON "$ROOT/engine/webkit-fork/build.sh"
-docker tag "$IMAGE" zwebkitgtk:ci
+if [ "${WEBPRINT_SKIP_BUILD:-0}" != "1" ]; then
+  echo "== building $IMAGE =="
+  [ -x "$TOOLS/build.sh" ] || { echo "zwebkitgtk tooling not found at $TOOLS (set ZWEBKITGTK_DIR)" >&2; exit 1; }
+  GTK4=ON "$TOOLS/build.sh"
+fi
+docker tag "$IMAGE" "$CI_TAG"
 
 docker rm -f "$CI_NAME" >/dev/null 2>&1 || true
-docker run -d --name "$CI_NAME" -v "$ROOT:/work" zwebkitgtk:ci sleep infinity
+docker run -d --name "$CI_NAME" -v "$ROOT:/work" "$CI_TAG" sleep infinity
 trap 'docker rm -f "$CI_NAME" >/dev/null 2>&1 || true' EXIT
 
 echo "== installing test tooling =="
@@ -30,7 +36,7 @@ docker exec "$CI_NAME" bash -c '
 '
 
 # The image builds into /build (cmake -B /build).
-docker exec -e BUILD_DIR=/build "$CI_NAME" bash /work/engine/webkit-fork/setup-runtime.sh
+docker exec -e BUILD_DIR=/build "$CI_NAME" bash /work/engine/setup-runtime.sh
 docker exec "$CI_NAME" bash /work/scripts/bootstrap-verapdf.sh >/dev/null 2>&1 || true
 
 echo "== running tests =="
