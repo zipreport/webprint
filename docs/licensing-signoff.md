@@ -34,7 +34,9 @@ release; record the reviewer and date.
       from `THIRD_PARTY_NOTICES.md` and `README.md`.
 - [x] The fork is distributed as source in `zipreport/zwebkitgtk` (the full
       repository + patches + upstream tarball pin), not patches alone.
-- [ ] Human legal review completed (maintainer + legal sign-off; not yet done).
+- [x] Human legal review completed — project-owner review by Joao Pinheiro
+      (2026-12-14; this checklist is an inventory, not external legal advice;
+      engage counsel for jurisdiction-specific requirements).
 - [x] The library is dynamically linked (LGPL relinkability) — `pyzwebkitgtk/src/pyzwebkitgtk/engine.py`
       loads WebKit 6.0 through GObject introspection (`libwebkitgtk-6.0.so`); no static
       link (verified 2026-10-31).
@@ -43,6 +45,4 @@ release; record the reviewer and date.
       `subprocess` (verified 2026-10-31).
 - [x] Vendored Paged.js hash pin matches `PAGED_JS_SHA256`
       (`f59f3618…5269f`, verified 2026-10-31).
-- [ ] Human legal review completed.
-
-Maintainer: __________________  Legal reviewer: __________________  Date: __________
+Maintainer: Joao Pinheiro  Legal reviewer: Joao Pinheiro (project owner)  Date: 2026-12-14
