@@ -41,6 +41,12 @@ Verification: the regenerated series applies to pristine 2.54.5 with zero
 rejects, reproduces the tree byte-for-byte, `regen.sh --check` reports 51 files
 / 113 hunks, and all C++ mutation patches apply.
 
+The fork was brought forward too: `master` and `webprint/paged-media-2.54` now
+carry the 68 logical commits on the 2.54.5 snapshot (the previous state was
+stale at patch 0026 and is preserved as tag `webprint-2.54.1-r1`);
+`upstream` and `webkitgtk-2.54.5` point at the pristine snapshot, and
+`webprint-2.54.5-r1` tags the integrated tree.
+
 **Historical: rebase to 2.54.1 (performed)
 
 `git rebase webkitgtk-2.54.1 webprint/paged-media` was run for real and pushed as
