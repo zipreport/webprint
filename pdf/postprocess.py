@@ -120,8 +120,13 @@ def _add_output_intent_and_xmp(src, dst, part):
     if reader.metadata:
         writer.add_metadata({k: v for k, v in reader.metadata.items() if v})
     # PDF/A 6.1.3: the trailer must carry a two-element file /ID.
-    file_id = ByteStringObject(os.urandom(16))
-    writer._ID = ArrayObject([file_id, file_id])
+    # pypdf <= 7.3 stored it in `_ID`; 7.4 renamed the state to
+    # `_file_identifiers` and exposes the public generate_file_identifiers().
+    if hasattr(writer, "generate_file_identifiers"):
+        writer.generate_file_identifiers()
+    else:
+        file_id = ByteStringObject(os.urandom(16))
+        writer._ID = ArrayObject([file_id, file_id])
 
     icc_stream = DecodedStreamObject()
     icc_stream.set_data(icc)

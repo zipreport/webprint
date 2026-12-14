@@ -104,6 +104,13 @@ def main():
     c.check("outline has headings", walk(r.outline) >= 2)
     c.check("pdfaid XMP", b"pdfaid" in raw and b"pdfaid:part" in raw)
     c.check("output intent", b"/OutputIntent" in raw)
+    # PDF/A 6.1.3: the trailer must carry a two-element file /ID. Pinned here
+    # directly so a pypdf rename (7.3 `_ID` -> 7.4 `_file_identifiers`) cannot
+    # silently drop it when veraPDF is unavailable.
+    ids = r.trailer.get("/ID")
+    c.check("trailer file identifier",
+            ids is not None and isinstance(ids, list) and len(ids) == 2,
+            str(ids))
     c.check("text preserved", "Alpha Section" in text and "Beta Subsection" in text)
 
     if validate_mod.available():
