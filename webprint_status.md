@@ -299,6 +299,17 @@ The 68-patch series is grouped by concern rather than as one blob:
   missing `python3-gi` in the tooling step (every engine-backed module died at
   `import gi`); the script and `setup-runtime.sh` now install `python3-gi`,
   `gir1.2-gtk-4.0` and `fonts-dejavu-core`.
+  **WebKitGTK 2.54.5 run (2026-12-14, 68-patch rebased series):** image built
+  from the new pin, **24/24** modules, `footnotes: 57/57`,
+  `footnote_gaps: 11 passed, 4 skipped`, `postprocess: 12/12`, `golden: 4/4`
+  (same single-cell tolerance), zero `FAIL` lines. The run also exposed a
+  pypdf 7.4 break: it renamed `PdfWriter._ID` to `_file_identifiers`, so the
+  `writer._ID` assignment became a no-op and PDF/A-2b failed clause 6.1.3
+  (missing trailer `/ID`); `pdf/postprocess.py` now calls
+  `generate_file_identifiers()` when present and the trailer `/ID` is pinned
+  directly in `tests/pdf/test_postprocess.py`.
+  The interactive dev container is still at 2.54.1; rebuild it at the pin
+  before local iteration (image CI is authoritative).
 
 ## 6. How to run (quick reference)
 
