@@ -28,7 +28,10 @@ Review: `git log webkitgtk-2.54.5..webprint/paged-media-2.54` and
 ## Rebase to 2.54.5 (performed)
 
 The 68-patch series was replayed onto the 2.54.5 tarball and regenerated, so
-every patch applies with `patch --fuzz=0` from pristine source.
+every patch applies with `patch --fuzz=0` from pristine source. A 69th patch
+(`0069-print-target-counter-measure-only-pass`) was added afterwards: the
+target-counter pass 1 is measure-only (page map dump, no page painting) and
+pass 2 reuses the loaded page with a user style sheet.
 
 Upstream drift (2.54.2–2.54.5) touched 12 of our 51 files. Only
 `Source/WebCore/style/PageRuleCollector.{h,cpp}` conflicted: upstream
@@ -109,8 +112,9 @@ reproducible: `git rebase webkitgtk-2.54.1 webprint/paged-media`.
    (Equivalent source: WebKit/WebKit tags `webkitgtk-<ver>` via the GitHub
    API.)
 2. **Rebase.** `./rebase.sh <ver>` fetches+checksums the new tarball, extracts it,
-   and re-applies the 68-patch `patches/series/*.patch` (3-way `git apply`, then
-   `patch -p1` fallback), reporting conflicts. Conflicts are expected only in the ~10
+   and re-applies the 69-patch `patches/series/*.patch` with GNU
+   `patch --forward --fuzz=0`, reporting conflicts and reject counts. Conflicts
+   are expected only in the ~10
    non-additive files (parser, `StyleRule.h`, `StyleComputedStyleBase.h`,
    `PrintContext.cpp`, `WebPrintOperationGtk.cpp`).
 3. **Verify.** Build in Docker (`build.sh`, ccache) and run the gates below.

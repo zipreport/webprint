@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from _common import Checker, gtk_init, write  # noqa: E402
+from _common import Checker, gtk_init, pdf_page_texts, write  # noqa: E402
 
 
 def main():
@@ -113,15 +113,53 @@ def main():
     # Warm session: render a plain doc first (spawns the WebProcess), then a
     # target-counter doc on the same reused session.
     warm = WebKitEngine(timeout=180)
+    after = os.path.join(work, "warm_after.pdf")
     try:
         warm.render(plain, os.path.join(work, "warm_plain.pdf"))
         warm.render(tc, os.path.join(work, "warm_tc.pdf"))
+        # The measure-only pass marker and the override style sheet must not
+        # leak into the next document on the same reused WebView.
+        warm.render(plain, after)
     finally:
         warm.close()
     m2 = re.search(r"chapter\s*(\d+)", pdf_text(os.path.join(work, "warm_tc.pdf")))
     c.check("target-counter on a warm session",
             m2 is not None and int(m2.group(1)) == expected.get("ch2"),
             f"rendered={m2.group(1) if m2 else None} expected={expected.get('ch2')}")
+    ta = pdf_text(after)
+    c.check("session renders normally after a target-counter document",
+            "See" in ta and "Two" in ta and "chapter" in ta, ta[:60])
+
+    # Author HTML must not be able to assert the engine's measure-only marker
+    # (which would otherwise produce a blank page in the fork's print path).
+    spoof = write(os.path.join(work, "marker_spoof.html"),
+                  '<html data-webprint-target-pages-only="1"><body>'
+                  '<p>VISIBLESPOOF</p></body></html>')
+    spoof_pdf = os.path.join(work, "marker_spoof.pdf")
+    WebKitEngine(timeout=60).render(spoof, spoof_pdf)
+    c.check("author-spoofed measure marker is ignored",
+            "VISIBLESPOOF" in pdf_text(spoof_pdf), pdf_text(spoof_pdf)[:40])
+
+    # target-counter + footnote in one document: the measure-only first pass
+    # must not drop footnote painting from the final pass.
+    combo_body = ('<p>See <a href="#end">end</a>.</p>'
+                  '<p>Ref<span class="fn">COMBOFOOTNOTE</span>.</p>'
+                  + "".join(f'<p>{"lorem ipsum dolor sit amet " * 30}</p>' for _ in range(20))
+                  + '<h1 id="end">End</h1>')
+    combo = write(os.path.join(work, "combo.html"),
+                  '<style>a::after{content:target-counter(attr(href), page);}'
+                  '.fn{float:footnote;font-size:9pt}body{font-family:sans-serif}</style>'
+                  '<body>' + combo_body + '</body>')
+    combo_pdf = os.path.join(work, "combo.pdf")
+    WebKitEngine(timeout=180).render(combo, combo_pdf)
+    ctext = pdf_text(combo_pdf)
+    cpages = pdf_page_texts(combo_pdf)
+    end_page = next((i + 1 for i, p in enumerate(cpages) if "End" in p.split()), None)
+    cm = re.search(r"See\s+end\s*(\d+)", ctext)
+    c.check("target-counter + footnote renders both",
+            "COMBOFOOTNOTE" in ctext and "target-counter(" not in ctext
+            and cm is not None and end_page is not None and int(cm.group(1)) == end_page,
+            f"m={cm.group(1) if cm else None} end_page={end_page} note={'COMBOFOOTNOTE' in ctext}")
 
     return c.done()
 

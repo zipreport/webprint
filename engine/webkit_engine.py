@@ -465,6 +465,7 @@ class WebKitSession:
         self._start_print = None
         self.blocked_assets = 0
         self._extra_style = ""
+        self._measure_only = False
         self._ready_received = False
         self.served_bytes = 0
         self._budget_exceeded = False
@@ -566,6 +567,23 @@ class WebKitSession:
             charset = "utf-8"
             s = data.decode("utf-8", "replace")
         changed = False
+        # Never let author HTML assert the engine's measure-only print marker.
+        marker_re = r"\s+data-webprint-target-pages-only(?:\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+))?"
+
+        def strip_marker(match):
+            return re.sub(marker_re, "", match.group(0), flags=re.I)
+
+        stripped = re.sub(r"<[^>]+>", strip_marker, s)
+        if stripped != s:
+            s = stripped
+            changed = True
+        if self._measure_only:
+            # Fork print path: dump the target page map and skip painting.
+            marked, n = re.subn(r"<html\b",
+                                '<html data-webprint-target-pages-only="1"', s, count=1, flags=re.I)
+            if n:
+                s = marked
+                changed = True
         if not self.paged:
             normalized = _strip_inline_multicol_heights(s)
             if normalized != s:
@@ -684,13 +702,18 @@ class WebKitSession:
                 target_counter = None
             if pseudo:
                 import tempfile
+                started = time.perf_counter()
                 first_dir = tempfile.mkdtemp(prefix="wp_tc1_")
                 try:
                     # The dump path was fixed at session creation, so it works
                     # even when the WebProcess was spawned by an earlier render.
-                    self._render_once(html_path, os.path.join(first_dir, "out.pdf"),
-                                      base_uri, page_size, margin_mm,
-                                      max(1, int(deadline - time.monotonic())), dpi)
+                    self._measure_only = True
+                    try:
+                        first = self._render_once(html_path, os.path.join(first_dir, "out.pdf"),
+                                                  base_uri, page_size, margin_mm,
+                                                  max(1, int(deadline - time.monotonic())), dpi)
+                    finally:
+                        self._measure_only = False
                     page_map = target_counter.read_page_map(self._target_pages_file)
                 finally:
                     shutil.rmtree(first_dir, ignore_errors=True)
@@ -699,18 +722,42 @@ class WebKitSession:
                     raise RenderError("could not resolve target-counter (page map unavailable)")
                 overrides = target_counter.build_overrides(html_text, page_map, pseudo)
                 if overrides:
-                    self._extra_style = multicol_style + overrides
+                    # Pass 2 reuses the loaded page: inject the overrides as a
+                    # user style sheet and print again instead of reloading the
+                    # document. A reload would re-serve and re-parse the HTML
+                    # for no benefit (the DOM is unchanged apart from the
+                    # generated ::after content).
+                    eff_size, eff_margins, eff_orientation = self._page_params(
+                        html_path, base_uri, page_size, margin_mm)
                     try:
-                        return self._render_once(html_path, out_pdf, base_uri,
-                                                 page_size, margin_mm,
-                                                 max(1, int(deadline - time.monotonic())), dpi)
+                        res = self._print_loaded(
+                            out_pdf, eff_size, eff_margins, eff_orientation, dpi,
+                            max(1, int(deadline - time.monotonic())), overrides)
                     finally:
                         self._extra_style = ""
+                    res.load_s = first.load_s
+                    res.print_s = first.print_s + res.print_s
+                    res.total_s = time.perf_counter() - started
+                    return res
         try:
             return self._render_once(html_path, out_pdf, base_uri, page_size,
                                      margin_mm, max(1, int(deadline - time.monotonic())), dpi)
         finally:
             self._extra_style = ""
+
+    @staticmethod
+    def _page_params(html_path, base_uri, page_size, margin_mm):
+        """Effective page size/margins/orientation for a document."""
+        eff_size, eff_margins = page_size, margin_mm
+        eff_orientation = None
+        if not base_uri:
+            p_size, p_margins = parse_page_css(html_path)
+            if eff_size is None:
+                eff_size = p_size
+            if eff_margins is None:
+                eff_margins = p_margins
+            eff_orientation = parse_page_orientation(html_path)
+        return eff_size, eff_margins, eff_orientation
 
     def _render_once(self, html_path, out_pdf, base_uri=None, page_size=None,
                      margin_mm=None, timeout=60, dpi=None):
@@ -748,15 +795,8 @@ class WebKitSession:
             self._main_uri_name = "__webprint_doc__.html"
             uri = self._allowed_uri = f"{SERVE_SCHEME}://local/{self._main_uri_name}"
 
-        eff_size, eff_margins = page_size, margin_mm
-        eff_orientation = None
-        if not base_uri:
-            p_size, p_margins = parse_page_css(html_path)
-            if eff_size is None:
-                eff_size = p_size
-            if eff_margins is None:
-                eff_margins = p_margins
-            eff_orientation = parse_page_orientation(html_path)
+        eff_size, eff_margins, eff_orientation = self._page_params(
+            html_path, base_uri, page_size, margin_mm)
 
         loop = GLib.MainLoop()
         st = {"t0": time.perf_counter(), "t_load": None, "error": None,
@@ -874,6 +914,127 @@ class WebKitSession:
         print_s = (total - load_s) if st["t_load"] else 0.0
         return RenderResult(out_pdf, os.path.getsize(out_pdf), load_s, print_s,
                             total, pages, rss, hwm,
+                            blocked_assets=self.blocked_assets,
+                            paged_ready=self._ready_received)
+
+    def _print_loaded(self, out_pdf, page_size, margin_mm, orientation, dpi,
+                      timeout, extra_css=""):
+        """Print the already-loaded document again, optionally with extra CSS
+        injected as a user style sheet. Used by the target-counter second pass:
+        avoids reloading/re-serving/re-parsing the document."""
+        if self._dead:
+            self._reset_view()
+            self._dead = False
+        self._ensure()
+        WebKitSession._active = self
+        out_pdf = os.path.abspath(out_pdf)
+        if os.path.exists(out_pdf):
+            os.remove(out_pdf)
+
+        loop = GLib.MainLoop()
+        st = {"t0": time.perf_counter(), "error": None}
+
+        def stop():
+            if loop.is_running():
+                loop.quit()
+
+        op = WebKit2.PrintOperation.new(self._web)
+        settings = Gtk.PrintSettings()
+        settings.set("printer", "Print to File")
+        settings.set("output-uri", pathlib.Path(out_pdf).as_uri())
+        settings.set("output-file-format", "pdf")
+        if dpi:
+            settings.set_resolution(int(dpi))
+            settings.set_resolution_xy(int(dpi), int(dpi))
+        op.set_print_settings(settings)
+        if page_size or margin_mm is not None or orientation:
+            op.set_page_setup(self._page_setup(page_size, margin_mm, orientation))
+        op.connect("finished", lambda *a: stop())
+        op.connect("failed", lambda o, e: (st.__setitem__("error", e.message), stop()))
+        st["op"] = op
+
+        def on_timeout():
+            st["error"] = st["error"] or f"timeout after {timeout}s"
+            try:
+                op.cancel()
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                self._web.terminate_web_process()
+            except Exception:  # noqa: BLE001
+                pass
+            self._dead = True
+            stop()
+            return False
+
+        ucm = self._web.get_user_content_manager()
+        sheet = None
+        if extra_css:
+            sheet = WebKit2.UserStyleSheet.new(
+                extra_css, WebKit2.UserContentInjectedFrames.TOP_FRAME,
+                WebKit2.UserStyleLevel.USER, None, None)
+            ucm.add_style_sheet(sheet)
+
+        tid = GLib.timeout_add_seconds(timeout, on_timeout)
+        started = [False]
+        sid = [None]
+
+        def start():
+            sid[0] = None
+            if not started[0]:
+                started[0] = True
+                op.print_()
+            return False
+
+        # Give the style sheet a main-loop turn to trigger style recalc before
+        # printing when overrides were injected.
+        if extra_css:
+            sid[0] = GLib.idle_add(start)
+        else:
+            start()
+        try:
+            loop.run()
+        finally:
+            if sid[0] is not None:
+                GLib.source_remove(sid[0])
+            GLib.source_remove(tid)
+            if sheet is not None:
+                try:
+                    ucm.remove_style_sheet(sheet)
+                except Exception:  # noqa: BLE001
+                    pass
+            if WebKitSession._active is self:
+                WebKitSession._active = None
+
+        total = time.perf_counter() - st["t0"]
+        if st["error"]:
+            if os.path.exists(out_pdf):
+                try:
+                    os.remove(out_pdf)
+                except OSError:
+                    pass
+            raise RenderError(st["error"])
+        if self._budget_exceeded:
+            if os.path.exists(out_pdf):
+                try:
+                    os.remove(out_pdf)
+                except OSError:
+                    pass
+            raise RenderError(f"asset budget exceeded ({self.served_bytes} bytes)")
+        pages = _count_pages(out_pdf)
+        if self.policy.max_pages and pages < 0:
+            raise RenderError("could not determine page count")
+        if self.policy.max_pages and pages > self.policy.max_pages:
+            try:
+                os.remove(out_pdf)
+            except OSError:
+                pass
+            raise RenderError(f"page limit exceeded ({pages} > {self.policy.max_pages})")
+        if not os.path.exists(out_pdf):
+            raise RenderError("no PDF produced")
+        rss, hwm = process_rss_mb()
+        return RenderResult(out_pdf, os.path.getsize(out_pdf), 0.0, total, total,
+                            pages, rss, hwm,
                             blocked_assets=self.blocked_assets,
                             paged_ready=self._ready_received)
 

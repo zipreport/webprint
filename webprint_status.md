@@ -157,8 +157,8 @@ webkitgtk-2.54.5 (tag)/upstream pristine upstream base
 - Our changes are **logical commits** (not one blob), so rebases and review are
   manageable. `engine/webkit-fork/UPSTREAM.md` records the branch layout.
 - The Docker toolchain (`zwebkitgtk:dev`) and the in-tree build remain; the
-  tarball patch series `patches/series/` (**68 patches**) and the aggregated
-  `patches/webprint-paged-media-2.54.patch` (**51 files**) are kept as portable
+  tarball patch series `patches/series/` (**69 patches**) and the aggregated
+  `patches/webprint-paged-media-2.54.patch` (**52 files**) are kept as portable
   artifacts equivalent to the commits.
 
 ## 4. Upstream merge strategy (proposed)
@@ -192,12 +192,14 @@ releases with bounded effort, and upstream what is generally useful.
    commercial ship (dynamically link or isolate as needed).
 
 ### Feature split (landed)
-The 68-patch series is grouped by concern rather than as one blob:
+The 69-patch series is grouped by concern rather than as one blob:
 - **Page model** — margin at-rules, `CSSMarginRule`/`CSSPageRule`, cascade,
   named pages, `:nth()`/`:blank`, sizing and `vertical-align`.
 - **Running content** — `string-set`/`string()` modes and
   `content: element(name)` (styled runs, images, boxes, positions, subtree).
-- **Cross-references** — typed `target-counter()` and the per-page element map.
+- **Cross-references** — typed `target-counter()` and the per-page element map;
+  patch 0069 makes pass 1 measure-only and reuses the loaded page for pass 2
+  (showcase render CPU ~278 → ~194 ms, ~30%).
 - **Footnotes** — parsing/pseudos, page-bottom area, call marker, reflow
   reservation, fit and margin layout.
 - **Writing modes** — vertical margin boxes and vertical footnotes.
@@ -308,8 +310,11 @@ The 68-patch series is grouped by concern rather than as one blob:
   (missing trailer `/ID`); `pdf/postprocess.py` now calls
   `generate_file_identifiers()` when present and the trailer `/ID` is pinned
   directly in `tests/pdf/test_postprocess.py`.
-  The interactive dev container is still at 2.54.1; rebuild it at the pin
-  before local iteration (image CI is authoritative).
+  The interactive dev container has been rebuilt at 2.54.5 (`/build/build254`;
+  the old 2.54.1 build is kept at `/build/build254-2.54.1`).
+  **Patch 0069 (target-counter measure-only pass + page reuse)** was verified
+  locally on the 2.54.5 build: 24/24 modules, target_pages 11/11, Paged.js
+  7/7; image CI for the 69-patch series is pending.
 
 ## 6. How to run (quick reference)
 
