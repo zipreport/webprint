@@ -222,7 +222,7 @@ The 69-patch series is grouped by concern rather than as one blob:
 - **`target-counter()`** stays two-pass by design: forward references make a
   single-pass resolution circular.
 - **Upstreaming is not a deliverable for this fork.** `docs/upstream-proposal.md`
-  is kept as an optional artifact; human licensing sign-off is pending before public binary/image distribution.
+  is kept as an optional artifact; project-owner licensing sign-off was recorded 2026-12-14 (external counsel review recommended where required).
 
 ### Known limitations (deferred)
 
