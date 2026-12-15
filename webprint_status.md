@@ -319,7 +319,13 @@ The 69-patch series is grouped by concern rather than as one blob:
   the old 2.54.1 build is kept at `/build/build254-2.54.1`).
   **Patch 0069 (target-counter measure-only pass + page reuse)** was verified
   locally on the 2.54.5 build: 24/24 modules, target_pages 11/11, Paged.js
-  7/7; image CI for the 69-patch series is pending.
+  7/7. The clean 69-patch image was built and the full suite re-run against it
+  (**24/24**, 0 FAIL lines) and published to GHCR:
+  `ghcr.io/zipreport/zwebkitgtk:2.54.5-r2@sha256:47db51607ce55c0991b823bd63b7c9e2f7561baf307e808cca6ccada898d52c3`
+  (pinned in `engine/webkit.lock`). WebPrint CI now pulls that image digest by
+  default (`WEBPRINT_SKIP_BUILD=1`), checking out public `pyzwebkitgtk` for the
+  bindings. Note: the GHCR org package visibility must be set to public in the
+  GitHub UI for anonymous pulls.
 
 ## 6. How to run (quick reference)
 

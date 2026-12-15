@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# CI: build the pinned ZWebKitGTK 6.0 fork image and run the full test suite
-# against the image's own build (no host build tree). Intended for a
-# self-hosted runner with Docker and a checkout of zipreport/zwebkitgtk.
-#   GTK4=ON bash scripts/ci-build-test.sh            # default (ninja -j8)
-#   JOBS=2 GTK4=ON bash scripts/ci-build-test.sh     # memory-constrained host
+# CI: run the full test suite against the pinned ZWebKitGTK 6.0 image.
+# By default it uses the published image digest from engine/webkit.lock
+# (no local WebKit compile); set WEBPRINT_SKIP_BUILD=0 to rebuild from the
+# sibling zipreport/zwebkitgtk checkout instead.
+#   bash scripts/ci-build-test.sh                    # pull pinned image + suite
+#   WEBPRINT_SKIP_BUILD=0 GTK4=ON bash scripts/ci-build-test.sh  # rebuild image
 #   WEBPRINT_SKIP_BUILD=1 WEBPRINT_CI_IMAGE=zwebkitgtk:... bash scripts/ci-build-test.sh
 set -euo pipefail
 
@@ -11,21 +12,28 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZWEBKITGTK_DIR="${ZWEBKITGTK_DIR:-$ROOT/../zwebkitgtk}"
 PYZWEBKITGTK_DIR="${PYZWEBKITGTK_DIR:-$ROOT/../pyzwebkitgtk}"
 TOOLS="$ZWEBKITGTK_DIR/zwebkitgtk"
-PIN="$(cat "$TOOLS/PIN")"
-IMAGE="${WEBPRINT_CI_IMAGE:-zwebkitgtk:${PIN}-gtk4-ON}"
-CI_TAG="${WEBPRINT_CI_TAG:-zwebkitgtk:ci}"
+LOCK="$ROOT/engine/webkit.lock"
 CI_NAME="${WEBPRINT_CI_CONTAINER:-webkit-ci}"
 
-if [ "${WEBPRINT_SKIP_BUILD:-0}" != "1" ]; then
+if [ "${WEBPRINT_SKIP_BUILD:-1}" = "1" ]; then
+  LOCK_IMAGE="$(sed -n 's/^ZWEBKITGTK_IMAGE=//p' "$LOCK" 2>/dev/null || true)"
+  IMAGE="${WEBPRINT_CI_IMAGE:-$LOCK_IMAGE}"
+  [ -n "$IMAGE" ] || { echo "no image pin: set WEBPRINT_CI_IMAGE or ZWEBKITGTK_IMAGE in engine/webkit.lock" >&2; exit 1; }
+  if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "== pulling $IMAGE =="
+    docker pull "$IMAGE"
+  fi
+else
+  PIN="$(cat "$TOOLS/PIN")"
+  IMAGE="${WEBPRINT_CI_IMAGE:-zwebkitgtk:${PIN}-gtk4-ON}"
   echo "== building $IMAGE =="
   [ -x "$TOOLS/build.sh" ] || { echo "zwebkitgtk tooling not found at $TOOLS (set ZWEBKITGTK_DIR)" >&2; exit 1; }
   GTK4=ON "$TOOLS/build.sh"
 fi
-docker tag "$IMAGE" "$CI_TAG"
 
 [ -d "$PYZWEBKITGTK_DIR/src/pyzwebkitgtk" ] || { echo "pyzwebkitgtk checkout not found at $PYZWEBKITGTK_DIR (set PYZWEBKITGTK_DIR)" >&2; exit 1; }
 docker rm -f "$CI_NAME" >/dev/null 2>&1 || true
-docker run -d --name "$CI_NAME" -v "$ROOT:/work" -v "$PYZWEBKITGTK_DIR:/pyzwebkitgtk:ro" "$CI_TAG" sleep infinity
+docker run -d --name "$CI_NAME" -v "$ROOT:/work" -v "$PYZWEBKITGTK_DIR:/pyzwebkitgtk:ro" "$IMAGE" sleep infinity
 trap 'docker rm -f "$CI_NAME" >/dev/null 2>&1 || true' EXIT
 
 echo "== installing test tooling =="

@@ -38,10 +38,9 @@ jobs:
           python tests/pdf/test_outline_destinations.py
           python tests/pdf/test_overlay.py
 
-  # Full build + suite. Needs a self-hosted runner with Docker and checkouts
-  # of zipreport/zwebkitgtk (../zwebkitgtk, or ZWEBKITGTK_DIR) and
-  # zipreport/pyzwebkitgtk (../pyzwebkitgtk, or PYZWEBKITGTK_DIR) beside this
-  # worktree; a WebKit build is too large for GitHub-hosted runners.
+  # Full suite against the pinned ZWebKitGTK image digest in engine/webkit.lock.
+  # Needs a self-hosted runner with Docker; no WebKit compile is done here.
+  # pyzwebkitgtk is checked out from the public sibling repository.
   build-test:
     runs-on: [self-hosted, webkit]
     # Authorization is explicit twice over: the dispatcher must tick
@@ -54,7 +53,15 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-      - name: Build WebKitGTK fork image and run the suite
+      - name: Checkout pyzwebkitgtk bindings
+        uses: actions/checkout@v4
+        with:
+          repository: zipreport/pyzwebkitgtk
+          path: pyzwebkitgtk
+      - name: Run full suite against the pinned ZWebKitGTK image
+        env:
+          WEBPRINT_SKIP_BUILD: "1"
+          PYZWEBKITGTK_DIR: ${{ github.workspace }}/pyzwebkitgtk
         run: bash scripts/ci-build-test.sh
       - name: Upload test logs
         if: failure()
