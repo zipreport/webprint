@@ -88,7 +88,7 @@ def main():
             "max_doc_mb=64" in repr(real) and "max_asset_mb=64" in repr(real), repr(real))
 
     res = E.RenderResult("x.pdf", 10, 1.0, 2.0, 3.0, 4, rss_mb=5.0, hwm_mb=6.0,
-                         blocked_assets=1, paged_ready=True)
+                         blocked_assets=1)
     d = res.as_dict()
     c.check("RenderResult.as_dict includes memory and blocked assets",
             d["pages"] == 4 and d["blocked_assets"] == 1 and d["rss_mb"] == 5.0, str(d))
@@ -119,33 +119,6 @@ def main():
     E.WebKitSession._dispatch(req)
     c.check("a request with no session finishes empty",
             req.finished is not None, str(req.finished))
-
-    # --- vendor asset check -------------------------------------------------
-    try:
-        E._verify_vendor()
-        ok = True
-    except E.RenderError:
-        ok = False
-    c.check("the pinned vendored Paged.js verifies", ok)
-
-    saved_dir, saved_sha = E.VENDOR_DIR, E.PAGED_JS_SHA256
-    try:
-        E.VENDOR_DIR = os.path.join(work, "no-vendor")
-        try:
-            E._verify_vendor()
-            c.check("a missing vendored asset is refused", False)
-        except E.RenderError as e:
-            c.check("a missing vendored asset is refused", "missing" in str(e), str(e)[:60])
-
-        E.VENDOR_DIR = work
-        write(os.path.join(work, "paged.polyfill.js"), "tampered")
-        try:
-            E._verify_vendor()
-            c.check("a tampered vendored asset is refused", False)
-        except E.RenderError as e:
-            c.check("a tampered vendored asset is refused", "does not match" in str(e), str(e)[:60])
-    finally:
-        E.VENDOR_DIR, E.PAGED_JS_SHA256 = saved_dir, saved_sha
 
     return c.done()
 

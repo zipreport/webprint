@@ -1,7 +1,8 @@
 # Test coverage (Python layer)
 
 Measured 2026-11-16 on the 68-patch engine (2.54.1 GTK4, dev container), across
-**all 24 test modules**, with child-process tracing enabled.
+all 24 test modules at the time (the Paged.js fallback and differential modules
+were later removed; see the note below), with child-process tracing enabled.
 
 ## How to reproduce
 
@@ -63,8 +64,7 @@ python3 -m coverage report -m --include="engine/*,pdf/*,api/*,runtime/*"
   (`tests/engine/test_engine_units.py`): `@page` discovery with linked/missing
   stylesheets, orientation, multicol normalisation (inline and stylesheet, with
   clipping preserved), policy/result accessors, CSS block helpers, the pinned
-  Paged.js hash check (missing and tampered), and a request arriving with no
-  active session.
+  a request arriving with no active session.
 
 ## What remains (all deliberate)
 
@@ -85,4 +85,6 @@ python3 -m coverage report -m --include="engine/*,pdf/*,api/*,runtime/*"
 - Coverage is not a gate: the suite is gated on behaviour, including a 15-entry
   mutation catalogue that proves the tests can fail.
 - Re-run the command above after adding modules; the numbers move with the
-  module list because `tests/run_all.py` discovers by glob.
+  module list because `tests/run_all.py` discovers by glob. The bindings now
+  live in the separate `pyzwebkitgtk` project; this measurement predates both
+  that move and the Paged.js fallback removal (current suite: 22 modules).

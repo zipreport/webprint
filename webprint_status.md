@@ -24,7 +24,7 @@ justification is **feature gaps** (native CSS Paged Media), not speed.
 - `zipreport/pyzwebkitgtk` (`engine.py`/`target_counter.py` bindings): headless
   **WebKitGTK** (now **6.0 / GTK4**) print path, vector **Skia/PDF**, embedded/subset
   fonts, selectable text. `WebKitSession` (reusable view) + `WebKitEngine`. Security
-  policy; `--paged` (Paged.js) fallback. `engine/webkit_engine.py` and
+  policy (JS off by default; optional `--js`/`--ready-message`). `engine/webkit_engine.py` and
   `engine/target_counter.py` here are compatibility shims that import the sibling
   `pyzwebkitgtk` project (mounted at `/pyzwebkitgtk` in the container).
 - `api/webprint_render.py`: CLI (`render in.html -o out.pdf …`).
@@ -88,7 +88,7 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.5**; older lines archived), 
 - **Vertical writing modes** — pagination, rotated/wrapped margin boxes and
   footnotes.
 - Milestones: M1 (parse+CSSOM) → M3a (paint spike) → M3 (all boxes + style) →
-  M4 (`string-set`). Measured ~2.7x faster than Paged.js, native speed.
+  M4 (`string-set`). Measured native speed (the earlier Paged.js fallback was retired 2026-12-15).
 
 ### 2.7 Styled HTML overlay
 - `scripts/webprint-overlay.sh` + `pdf/overlay.py`: render header/footer as
@@ -99,11 +99,11 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.5**; older lines archived), 
 ### 2.8 Test suite
 - `scripts/webprint-test.sh` runs `tests/run_all.py` in the build container
   (WebKit 6.0 env + xvfb). Modules: `render/` (native margin boxes, string-set,
-  `@page` sizes, target pages, footnotes, vertical), `differential/` (native vs
-  Paged.js), `security/` (policy, network), `runtime/` (warm worker), `pdf/`
-  (outline, destinations, overlay, postprocess + veraPDF). State: **24/24
-  modules pass** (2026-11-15, `WEBPRINT_STRICT_TESTS=1`, 61-patch 2.54.1 GTK4
-  engine on the build host), plus the mutation catalogue below.
+  `@page` sizes, target pages, footnotes, vertical), `security/` (policy,
+  network), `runtime/` (warm worker), `pdf/` (outline, destinations, overlay,
+  postprocess + veraPDF). State: **22/22 modules pass** (2026-12-15,
+  `WEBPRINT_STRICT_TESTS=1`, 69-patch 2.54.5 GTK4 engine; the Paged.js fallback
+  and its differential module were removed), plus the mutation catalogue below.
 - **All 16 margin boxes** are asserted geometrically by
   `tests/render/test_margin_boxes.py`: horizontal boxes and corners via
   `pdftotext -bbox` word coordinates (band, third, corner square, anchor per box
@@ -123,7 +123,7 @@ Implemented **in WebKit** (WebCore/WebKitGTK **2.54.5**; older lines archived), 
   `@top-left corner { … }` / `@top-left, @top-right { … }` were accepted and
   painted as `@top-left`. Patch 0056 rejects a non-empty margin at-rule prelude.
 - **Python coverage** (`docs/test-coverage.md`, measured 2026-11-16): 64% over
-  all 24 modules with child-process tracing (engine 89%, outline 92%,
+  all 24 modules then present with child-process tracing (engine 89%, outline 92%,
   overlay 88%, postprocess 89%, stamp 99%, validate 99%, CLI 98%, worker 83%;
   **90% total**). `WEBPRINT_COVERAGE=1` makes the harness flush coverage before its
   intentional hard exit.
@@ -318,9 +318,10 @@ The 69-patch series is grouped by concern rather than as one blob:
   The interactive dev container has been rebuilt at 2.54.5 (`/build/build254`;
   the old 2.54.1 build is kept at `/build/build254-2.54.1`).
   **Patch 0069 (target-counter measure-only pass + page reuse)** was verified
-  locally on the 2.54.5 build: 24/24 modules, target_pages 11/11, Paged.js
-  7/7. The clean 69-patch image was built and the full suite re-run against it
-  (**24/24**, 0 FAIL lines) and published to GHCR:
+  locally on the 2.54.5 build: 24/24 modules at the time (the Paged.js fallback
+  was since removed; now 22/22), target_pages 11/11. The clean 69-patch image
+  was built and the full suite re-run against it (24/24 before fallback
+  removal, 22/22 after; 0 FAIL lines) and published to GHCR:
   `ghcr.io/zipreport/zwebkitgtk:2.54.5-r2@sha256:47db51607ce55c0991b823bd63b7c9e2f7561baf307e808cca6ccada898d52c3`
   (pinned in `engine/webkit.lock`). WebPrint CI now pulls that image digest by
   default (`WEBPRINT_SKIP_BUILD=1`), checking out public `pyzwebkitgtk` for the
@@ -333,7 +334,7 @@ The 69-patch series is grouped by concern rather than as one blob:
 # build the ZWebKitGTK fork (Docker); GTK4=ON builds the 6.0 ABI we use
 (cd ../zwebkitgtk/zwebkitgtk && GTK4=ON ./build.sh)
 # render (container, from-source 6.0)
-./scripts/webprint6.sh render page.html -o out.pdf [--paged]
+./scripts/webprint6.sh render page.html -o out.pdf [--js]
 # styled header/footer overlay
 ./scripts/webprint-overlay.sh page.html out.pdf header.html footer.html
 # post-process (metadata/outline/PDF-A) + validate

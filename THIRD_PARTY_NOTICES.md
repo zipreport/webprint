@@ -10,7 +10,6 @@ against the components below. Full license texts are collected in
 | Component | Where | License | License text / notes |
 |---|---|---|---|
 | WebKitGTK / ZWebKitGTK (fork of WebKit) | `zipreport/zwebkitgtk`, `libwebkitgtk-6.0.so` | **LGPL-2.1-or-later** (WebCore, JavaScriptCore) and **BSD-2-Clause** (WebKit/GTK API layer, parts of WTF) | dynamically linked; modified fork source: `zipreport/zwebkitgtk`; texts: `licenses/LGPL-2.1.txt` and root `LICENSE` of the fork |
-| Paged.js v0.4.3 | `pyzwebkitgtk` (`src/pyzwebkitgtk/vendor/paged.polyfill.js`) | MIT, Copyright (c) 2018 Adam Hyde | `licenses/MIT-Paged.js.txt`; full notice also shipped in the package `vendor/` |
 | pypdf | `pdf/` | BSD-3-Clause | `licenses/BSD-3-Clause-pypdf.txt` |
 | reportlab | `pdf/` | BSD-3-Clause | `licenses/BSD-3-Clause-reportlab.txt` |
 | ZipReport product brochure example | `benchmark/corpus/zipreport_product_brochure/` (benchmark corpus B8) | MIT, Copyright © 2020–2026 João Pinheiro | `licenses/MIT-ZipReport-brochure.txt`; sample adapted into the benchmark corpus |
@@ -44,7 +43,7 @@ corresponding source.
   corresponding release tag plus the upstream WebKitGTK tarball pinned in
   `zwebkitgtk/PIN`/`SHA256SUMS`.
 - Python bindings: `zipreport/pyzwebkitgtk` (LGPL-2.1-or-later; wheel includes
-  `LICENSE` and the Paged.js notice).
+  `LICENSE`).
 - Ghostscript, veraPDF, OpenJDK, poppler: their upstream releases/distribution
   packages; ship their license texts and source pointers with any redistributed
   container/binary.

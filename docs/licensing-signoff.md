@@ -11,7 +11,6 @@ release; record the reviewer and date.
 | WebPrint engine/worker/app | LGPL-2.1-or-later | our code | source + notice |
 | WebKitGTK fork (`libwebkitgtk-6.0`) | LGPL-2.1 (WebCore/JSC), BSD-2 (API) | dynamically linked | source offer + notices, relinkable |
 | WebKitGTK upstream | same as above | base | notices |
-| Paged.js | MIT | vendored JS (`pyzwebkitgtk/src/pyzwebkitgtk/vendor`) | attribution + full MIT notice in `licenses/MIT-Paged.js.txt` and package vendor license |
 | pypdf | BSD-3-Clause | PDF post-process | attribution |
 | reportlab | BSD-3-Clause | PDF generation helpers | attribution (`licenses/BSD-3-Clause-reportlab.txt`) |
 | ZipReport brochure sample | MIT | benchmark corpus B8 | attribution (`licenses/MIT-ZipReport-brochure.txt`) |
@@ -43,6 +42,4 @@ release; record the reviewer and date.
 - [x] No AGPL/GPL tool is linked in-process or bundled into WebPrint binaries —
       Ghostscript, veraPDF and poppler are invoked as separate processes via
       `subprocess` (verified 2026-10-31).
-- [x] Vendored Paged.js hash pin matches `PAGED_JS_SHA256`
-      (`f59f3618…5269f`, verified 2026-10-31).
 Maintainer: Joao Pinheiro  Legal reviewer: Joao Pinheiro (project owner)  Date: 2026-12-14

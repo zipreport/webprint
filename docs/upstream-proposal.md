@@ -56,8 +56,7 @@ Each step can land with tests and no behaviour change until the paint step.
 ## Testing evidence
 
 - `tests/render/test_native_paged.py`, `test_page_sizes.py`,
-  `test_target_pages.py`, `test_footnotes.py`, `test_vertical.py`,
-  `tests/differential/test_differential.py` (native vs Paged.js).
+  `test_target_pages.py`, `test_footnotes.py`, `test_vertical.py`.
 - The fork patch series applies cleanly to the pristine 2.54.1 tarball
   (`zwebkitgtk/rebase.sh`).
 - WPT skeletons are in `docs/wpt/` (margin boxes, cascade, `string-set`,

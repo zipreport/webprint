@@ -1,5 +1,8 @@
 # Native CSS Paged Media (margin boxes) in WebKitGTK — implementation plan
 
+> Historical plan. The Paged.js fallback (`--paged`) was retired on 2026-12-15;
+> native ZWebKitGTK is the only paging path.
+
 **Goal:** render standards CSS paged-media — `@page` margin boxes, page counters,
 running content — **natively** in the WebPrint WebKit port, so headers/footers
 are stylable, authored in the document's own CSS, work with JavaScript **off**,

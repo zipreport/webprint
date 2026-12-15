@@ -2,7 +2,7 @@
 # Run the WebPrint engine on the from-source WebKitGTK 6.0 build, inside the
 # Ubuntu 24.04 build container (the 6.0 libs link ICU 74, not the host's 78).
 #
-#   ./scripts/webprint6.sh render page.html -o out.pdf [--paged ...]
+#   ./scripts/webprint6.sh render page.html -o out.pdf [--js ...]
 #   WEBPRINT_ENTRY=/work/runtime/worker.py ./scripts/webprint6.sh --jobs jobs.json
 set -euo pipefail
 

@@ -2,7 +2,7 @@
 """Build a static, self-contained benchmark page from the zipreport
 product_brochure example (examples/reports/product_brochure).
 
-The upstream example is a Jinja template that (a) loads Paged.js from a CDN and
+The upstream example is a Jinja template that (a) loads a client-side pagination library from a CDN and
 (b) calls JS chart helpers via zipreport's `|png(...)` filter. For a
 JS-free, offline, deterministic benchmark we render the template with Jinja,
 replace the chart helpers with inline SVG, and inline the CSS.

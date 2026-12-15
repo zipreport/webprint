@@ -38,15 +38,12 @@ def main(argv=None):
     r.add_argument("--dpi", type=int, default=None,
                    help="print resolution in dpi (default: GTK backend, ~300)")
     r.add_argument("--ready-message", default=None,
-                   help="wait for this script message before printing (e.g. Paged.js ready)")
-    r.add_argument("--paged", action="store_true",
-                   help="enable CSS paged media via the vendored Paged.js polyfill "
-                        "(JS on; supports @page margin boxes, running elements, counters)")
+                   help="wait for this script message before printing (page-ready signal)")
     args = ap.parse_args(argv)
 
     if args.cmd == "render":
         asset_mb = args.max_asset_mb if args.max_asset_mb is not None else args.max_doc_mb
-        policy = SecurityPolicy(js=args.js or args.paged,
+        policy = SecurityPolicy(js=args.js,
                                 max_doc_bytes=int(args.max_doc_mb * 1024 * 1024),
                                 max_asset_bytes=int(asset_mb * 1024 * 1024),
                                 max_pages=args.max_pages,
@@ -54,7 +51,7 @@ def main(argv=None):
         engine = WebKitEngine(timeout=args.timeout, page_size=args.page_size,
                               margin_mm=args.margin, policy=policy,
                               bundle_root=args.bundle_root, dpi=args.dpi,
-                              ready_message=args.ready_message, paged=args.paged)
+                              ready_message=args.ready_message)
         base, ext = os.path.splitext(os.path.abspath(args.output))
         results = []
         t_all = time.perf_counter()

@@ -17,8 +17,8 @@
    (GPL-2.0), and a Java runtime. Shelling out to a separate executable is not a
    combined work, so these do not relicense WebPrint. A distributed image must
    still carry their license texts and a pointer to their source.
-4. **Permissively licensed dependencies** (Paged.js MIT; pypdf/reportlab BSD;
-   DejaVu/Noto/URW fonts) require only attribution.
+4. **Permissively licensed dependencies** (pypdf/reportlab BSD; DejaVu/Noto/URW
+   fonts) require only attribution.
 
 ## Consequences
 

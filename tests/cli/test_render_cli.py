@@ -111,12 +111,6 @@ def main():
             proc.returncode == 0 and blocked >= 1,
             f"rc={proc.returncode} blocked={blocked} stderr={proc.stderr.strip()[:60]}")
 
-    # --- --paged runs -------------------------------------------------------
-    pout = os.path.join(work, "paged.pdf")
-    proc = run(["render", html, "-o", pout, "--paged"])
-    c.check("--paged renders", proc.returncode == 0 and os.path.exists(pout),
-            (proc.stderr or proc.stdout)[-80:])
-
     # --- unknown subcommand -------------------------------------------------
     proc = run(["frobnicate"])
     c.check("unknown subcommand exits 2", proc.returncode == 2,

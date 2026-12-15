@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native CSS Paged Media (the WebKit fork): @page margin boxes and
-string-set/string() running content, rendered without Paged.js.
+string-set/string() running content, rendered natively.
 
 Exercises the fork's parse -> CSSOM -> paint path. Requires the from-source
 WebKitGTK 6.0 build that carries the fork patches (scripts/webprint6.sh sets the

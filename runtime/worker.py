@@ -116,8 +116,6 @@ def main(argv=None):
     ap.add_argument("--max-docs", type=int, default=0, help="0 = unlimited")
     ap.add_argument("--max-rss-mb", type=float, default=0, help="0 = unlimited")
     ap.add_argument("--js", action="store_true")
-    ap.add_argument("--paged", action="store_true",
-                    help="CSS paged media via bundled Paged.js (JS on)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--pdfa", default="none", choices=["none", "2b", "3b"])
     ap.add_argument("--outline", default="none", choices=["none", "auto"])
@@ -140,7 +138,7 @@ def main(argv=None):
 
     jobs = json.load(open(args.jobs))
     Gtk.init()
-    session = WebKitSession(policy=SecurityPolicy(js=args.js or args.paged), paged=args.paged)
+    session = WebKitSession(policy=SecurityPolicy(js=args.js))
     mypid = os.getpid()
 
     # uncounted warmup to reach steady state
